@@ -1,0 +1,59 @@
+# Fase 1: solo PostgreSQL. api, app, bot y backups se suman en fases siguientes.
+name: el-chanchito
+
+services:
+  db:
+    # La versión vive en una sola variable del .env (POSTGRES_IMAGE_TAG).
+    image: postgres:${POSTGRES_IMAGE_TAG:-18.7-alpine}
+    container_name: chanchito-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?definir POSTGRES_DB en .env}
+      POSTGRES_USER: ${POSTGRES_USER:?definir POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?definir POSTGRES_PASSWORD en .env}
+      MIGRATOR_DB_USER: ${MIGRATOR_DB_USER:?definir MIGRATOR_DB_USER en .env}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?definir MIGRATOR_DB_PASSWORD en .env}
+      APP_DB_USER: ${APP_DB_USER:?definir APP_DB_USER en .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?definir APP_DB_PASSWORD en .env}
+      DBT_DB_USER: ${DBT_DB_USER:?definir DBT_DB_USER en .env}
+      DBT_DB_PASSWORD: ${DBT_DB_PASSWORD:?definir DBT_DB_PASSWORD en .env}
+      TZ: America/Argentina/Buenos_Aires
+      PGTZ: America/Argentina/Buenos_Aires
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C.UTF-8"
+    command:
+      - postgres
+      - -c
+      - timezone=America/Argentina/Buenos_Aires
+      - -c
+      - log_timezone=America/Argentina/Buenos_Aires
+    ports:
+      # Solo localhost: la base nunca se expone fuera de la máquina.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Se ejecuta únicamente en el primer arranque (volumen vacío).
+      - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  adminer:
+    image: adminer:latest
+    container_name: chanchito-adminer
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ADMINER_DEFAULT_SERVER: db
+      ADMINER_DESIGN: herver
+    ports:
+      - "127.0.0.1:8040:8080"
+
+volumes:
+  pgdata:
+    name: chanchito-pgdata
+

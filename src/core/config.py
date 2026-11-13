@@ -1,0 +1,46 @@
+"""Application settings loaded from environment variables (and the local ``.env``)."""
+
+from functools import lru_cache
+from typing import Final
+
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REQUIRED_DB_SCHEME: Final = "postgresql+psycopg://"
+
+
+class Settings(BaseSettings):
+    """Runtime configuration. Secrets are wrapped in ``SecretStr`` to keep them out of logs."""
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        frozen=True,
+    )
+
+    database_url: SecretStr
+    """Connection used by the application (least-privilege ``app`` role)."""
+
+    migrations_database_url: SecretStr | None = None
+    """Connection used by Alembic (schema owner role). Falls back to ``database_url``."""
+
+    @field_validator("database_url", "migrations_database_url")
+    @classmethod
+    def _require_psycopg_driver(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is not None and not value.get_secret_value().startswith(REQUIRED_DB_SCHEME):
+            raise ValueError(f"Database URLs must use the '{REQUIRED_DB_SCHEME}' scheme.")
+        return value
+
+    @property
+    def effective_migrations_url(self) -> str:
+        """URL Alembic should connect with."""
+        url = self.migrations_database_url or self.database_url
+        return url.get_secret_value()
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return the process-wide settings instance."""
+    return Settings()  # type: ignore[call-arg]  # values come from the environment
+
