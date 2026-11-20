@@ -19,7 +19,7 @@ down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-SCHEMA = "app"
+SCHEMA = "negocio"
 MONEY = sa.Numeric(14, 2)
 
 CATEGORIES = (

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     database_url: SecretStr
-    """Connection used by the application (least-privilege ``app`` role)."""
+    """Connection used by the application (least-privilege ``chanchito_app`` role)."""
 
     migrations_database_url: SecretStr | None = None
     """Connection used by Alembic (schema owner role). Falls back to ``database_url``."""

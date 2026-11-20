@@ -1,4 +1,4 @@
-"""ORM mapping of the operational schema ``app``.
+"""ORM mapping of the operational schema ``negocio``.
 
 Python attributes are in English (project convention); table and column names are in
 Spanish, as defined in the project brief, so the database stays readable for analysts and

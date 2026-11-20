@@ -6,7 +6,7 @@ from alembic import context
 from sqlalchemy.engine import Connection
 
 from core.config import get_settings
-from core.db import APP_SCHEMA, Base, create_db_engine
+from core.db import OPERATIONAL_SCHEMA, Base, create_db_engine
 from repositories import models  # noqa: F401  # registers every table on Base.metadata
 
 config = context.config
@@ -19,14 +19,14 @@ target_metadata = Base.metadata
 def _include_name(name: str | None, type_: str, _parent_names: object) -> bool:
     # Only the operational schema is managed here; `analytics` belongs to dbt.
     if type_ == "schema":
-        return name == APP_SCHEMA
+        return name == OPERATIONAL_SCHEMA
     return True
 
 
 def _configure(**kwargs: object) -> None:
     context.configure(
         target_metadata=target_metadata,
-        version_table_schema=APP_SCHEMA,
+        version_table_schema=OPERATIONAL_SCHEMA,
         include_schemas=True,
         include_name=_include_name,
         compare_type=True,
@@ -48,7 +48,9 @@ def run_migrations_offline() -> None:
 
 def run_migrations_online() -> None:
     """Apply migrations against the database."""
-    engine = create_db_engine(get_settings().effective_migrations_url)
+    # With `public` as the default schema, Alembic always sees `negocio` by its explicit
+    # name (instead of None), so `alembic check` compares like with like.
+    engine = create_db_engine(get_settings().effective_migrations_url, search_path="public")
     with engine.connect() as connection:
         _run_with_connection(connection)
     engine.dispose()

@@ -15,7 +15,7 @@ from sqlalchemy.exc import ProgrammingError
 
 from core.clock import TIMEZONE_NAME
 from core.config import get_settings
-from core.db import create_db_engine
+from core.db import OPERATIONAL_SCHEMA, create_db_engine
 
 ROLE_QUERY = text(
     """
@@ -30,7 +30,7 @@ ROLE_QUERY = text(
     """
 )
 # Probe DDL inside a transaction that is always rolled back: nothing is left behind.
-DDL_PROBE = text("CREATE TABLE app.ddl_probe (id integer)")
+DDL_PROBE = text(f"CREATE TABLE {OPERATIONAL_SCHEMA}.ddl_probe (id integer)")
 
 
 def _report(ok: bool, message: str) -> bool:
