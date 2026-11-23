@@ -17,10 +17,10 @@ el-chanchito/
 ├── docker/postgres/initdb/  ← script que corre la 1ª vez que arranca la base
 ├── alembic.ini + migrations/← historial versionado del esquema de la base
 ├── src/
-│   ├── core/                ← "infraestructura": config, reloj, conexión a DB, errores
-│   ├── domain/              ← reglas de negocio PURAS (cuotas, dinero, meses)
+│   ├── core/                ← infraestructura: config, conexión DB, errores
+│   ├── domain/              ← reglas de negocio (cuotas, dinero, meses)
 │   ├── repositories/        ← cómo se ven las tablas desde Python (ORM)
-│   ├── services/ api/ app/  ← vacíos por ahora (casos de uso, FastAPI, Streamlit)
+│   ├── services/ api/ app/  ← casos de uso, FastAPI, Streamlit
 └── tests/                   ← pruebas automáticas
 ```
 
@@ -42,8 +42,8 @@ flowchart LR
 
 ## 1. Entorno de Python: `uv`, `.python-version`, `pyproject.toml`
 
-- [.python-version](file:///home/joaquin/proyectos/el-chanchito/.python-version): una sola línea, `3.12`. uv lo lee y usa (o descarga) esa versión. Es el **único lugar** donde se define la versión de Python (así lo pide el brief).
-- [pyproject.toml](file:///home/joaquin/proyectos/el-chanchito/pyproject.toml): el archivo estándar de un proyecto Python moderno. Tiene varias secciones:
+- [.python-version](<ruta_proyecto>/el-chanchito/.python-version): una sola línea, `3.12`. uv lo lee y usa (o descarga) esa versión. Es el **único lugar** donde se define la versión de Python (así lo pide el brief).
+- [pyproject.toml](<ruta_proyecto>/el-chanchito/pyproject.toml): el archivo estándar de un proyecto Python moderno. Tiene varias secciones:
 
 | Sección | Qué hace |
 | --- | --- |
@@ -60,90 +60,84 @@ flowchart LR
 
 ## 2. Base de datos en Docker
 
-### [docker-compose.yml](file:///home/joaquin/proyectos/el-chanchito/docker-compose.yml)
+### [docker-compose.yml](<ruta_proyecto>/el-chanchito/docker-compose.yml)
 
 Define un único servicio, `db`:
 
-- `image: postgres:${POSTGRES_IMAGE_TAG:-16-alpine}`: imagen oficial con versión fija. La versión se toma del `.env` (si no está, usa `16-alpine`). "alpine" es una variante liviana.
+- `image: postgres:${POSTGRES_IMAGE_TAG:-18.7-alpine}`: imagen oficial con versión fija. La versión se toma del `.env`. "alpine" es una variante liviana.
 - `environment`: le pasa al contenedor usuarios y contraseñas. La sintaxis `${VAR:?mensaje}` significa: "si falta esta variable en el `.env`, frená y mostrá el mensaje". Así no arranca a medias.
 - `TZ`, `PGTZ` y `command: -c timezone=...`: la zona horaria de Buenos Aires en tres niveles (sistema operativo del contenedor, cliente y servidor Postgres).
 - `ports: "127.0.0.1:5432:5432"`: el `127.0.0.1` hace que la base **solo** sea accesible desde tu compu, no desde la red (pedido de seguridad del brief).
 - `volumes`:
-  - `pgdata:/var/lib/postgresql/data` es un **volumen con nombre**: los datos sobreviven aunque borres el contenedor.
+  - `pgdata:/var/lib/postgresql` es un **volumen con nombre**: los datos sobreviven aunque borres el contenedor.
   - `./docker/postgres/initdb:/docker-entrypoint-initdb.d` monta los scripts de inicialización. La imagen de Postgres ejecuta lo que haya en esa carpeta **solo la primera vez** (cuando el volumen está vacío).
 - `healthcheck`: cada 5 s corre `pg_isready`. Sirve para que `docker compose up --wait` espere hasta que la base esté lista de verdad.
 
 ### Script de inicialización: roles de mínimo privilegio
 
 Son dos archivos:
-- [01-roles-and-schemas.sh](file:///home/joaquin/proyectos/el-chanchito/docker/postgres/initdb/01-roles-and-schemas.sh): toma las contraseñas del entorno y se las pasa a `psql` como variables.
-- [01_roles_and_schemas.sql](file:///home/joaquin/proyectos/el-chanchito/docker/postgres/initdb/sql/01_roles_and_schemas.sql): el SQL de verdad.
+- [01-roles-and-schemas.sh](<ruta_proyecto>/el-chanchito/docker/postgres/initdb/01-roles-and-schemas.sh): toma las contraseñas del entorno y se las pasa a `psql` como variables.
+- [01_roles_and_schemas.sql](<ruta_proyecto>/el-chanchito/docker/postgres/initdb/sql/01_roles_and_schemas.sql): el SQL de verdad.
 
 **¿Por qué un `.sh` además del `.sql`?** Un `.sql` puro no puede leer variables de entorno, y las contraseñas no deben quedar escritas en el repo. El `.sh` las inyecta con `--set app_password=...` y en el SQL se usan como `:'app_password'`. psql se encarga de ponerles comillas bien (evita inyección SQL si una contraseña tiene caracteres raros).
 
-**¿Qué crea?** Dos **esquemas** (un esquema es como una carpeta dentro de la base) y tres **roles** (usuarios):
+**¿Qué crea?** 
+- Dos **esquemas**:  negocio (app) y analytics (modelos dbt) 
+- Tres **roles**:     
 
-```mermaid
-flowchart TB
-    subgraph db["Base el_chanchito"]
-        app_schema["esquema app (tablas operativas)"]
-        analytics["esquema analytics (modelos dbt)"]
-    end
-    migrator["chanchito_migrator"] -- "dueño: crea y modifica tablas" --> app_schema
-    appuser["chanchito_app"] -- "solo leer y escribir filas" --> app_schema
-    dbt["chanchito_dbt"] -- "solo lectura" --> app_schema
-    dbt -- "dueño" --> analytics
-    pg["postgres (superusuario)"] -. "solo mantenimiento" .-> db
+```
+[chanchito_migrator]      -- "dueño: crea y modifica tablas"  --> negocio
+[chanchito_app]           -- "solo leer y escribir filas"     --> negocio
+[chanchito_dbt]           -- "solo lectura"                   --> negocio
+[chanchito_dbt]           -- "dueño"                          --> analytics
+[postgres (superusuario)] -- "solo mantenimiento"             --> db
 ```
 
-- **Principio de mínimo privilegio:** si alguien encontrara un bug en la API, el rol `chanchito_app` no puede borrar tablas, solo filas.
-- `ALTER DEFAULT PRIVILEGES`: "cada tabla que cree el migrator en el futuro dale permisos automáticamente a app y a dbt". Sin esto habría que dar permisos a mano después de cada migración.
-- `CREATE EXTENSION btree_gist`: una extensión que hace falta para la regla de "vigencias que no se superpongan" (ver sección 6).
 
-> [!NOTE]
-> Esto lo agregué yo: el brief habla de un rol para la app, otro para dbt y el administrador. Sumé un cuarto, **migrator**, porque las migraciones necesitan crear tablas (DDL) y no quería darle ese permiso a la app ni usar el superusuario.
+- **Principio de mínimo privilegio:** si alguien encontrara un bug en la app, el rol `chanchito_app` no puede borrar tablas, solo modificar filas.
+- `ALTER DEFAULT PRIVILEGES`: el migrator en el futuro puede darle permisos automáticamente a app y a dbt.
+- `CREATE EXTENSION btree_gist`: una extensión que hace falta para la regla de "vigencias que no se superpongan" (ver sección 6).
 
 ---
 
-## 3. Secretos: `.env.example` y `.gitignore`
+## 3. Secretos: `.env.example`
 
-- [.env.example](file:///home/joaquin/proyectos/el-chanchito/.env.example) es una **plantilla** con contraseñas de mentira, y se versiona. Vos la copiás a `.env` y ponés las reales. El `.env` **nunca** va a git.
+- [.env.example](<ruta_proyecto>/el-chanchito/.env.example) es una **plantilla** con contraseñas de mentira, y se versiona. Vos la copiás a `.env` y ponés las reales.
 - `DATABASE_URL` tiene el formato `postgresql+psycopg://usuario:clave@host:puerto/base`. El `+psycopg` le indica a SQLAlchemy que use el driver psycopg 3.
 - Hay dos URLs: una para la app (rol con pocos permisos) y otra para Alembic (rol migrator).
-- [.gitignore](file:///home/joaquin/proyectos/el-chanchito/.gitignore) excluye `.env`, `data/private/` (tu `historico.csv` real), `.venv` y las cachés.
 
 ---
 
 ## 4. `src/core/`: la infraestructura
 
-### [clock.py](file:///home/joaquin/proyectos/el-chanchito/src/core/clock.py): el reloj único
+### [clock.py](<ruta_proyecto>/el-chanchito/src/core/clock.py): el reloj único
 Todo "ahora" o "hoy" del sistema tiene que salir de acá: `now()`, `today()`, `current_month()`.
 
 **¿Por qué?** `datetime.now()` sin zona usa la hora de la máquina. En un contenedor suele ser UTC: a las 22:00 de Buenos Aires ya es el día siguiente en UTC, y un gasto del 31 caería en el mes siguiente. Hay un test que prueba justo esto (`00:30 UTC` del 12 = `21:30` del 11 en Buenos Aires).
 
-### [config.py](file:///home/joaquin/proyectos/el-chanchito/src/core/config.py): configuración
+### [config.py](<ruta_proyecto>/el-chanchito/src/core/config.py): configuración
 Usa `pydantic-settings`: una clase `Settings` cuyos campos se llenan solos desde el `.env`.
 - `SecretStr`: si alguien hace `print(settings)`, la contraseña aparece como `**********` y no se filtra en logs.
 - Un validador exige que la URL empiece con `postgresql+psycopg://`.
 - `@lru_cache` en `get_settings()`: el `.env` se lee una sola vez y después se reutiliza.
 
-### [db.py](file:///home/joaquin/proyectos/el-chanchito/src/core/db.py): conexión a la base
+### [db.py](<ruta_proyecto>/el-chanchito/src/core/db.py): conexión a la base
 - `Base`: la clase madre de todos los modelos ORM. Tiene dos detalles:
-  - `schema="app"`: todas las tablas van al esquema `app`.
+  - `schema="negocio"`: todas las tablas van al esquema `negocio`.
   - `NAMING_CONVENTION`: los nombres de las restricciones siguen un patrón (`ck_ingresos_monto_positivo`) en lugar de nombres al azar. Así las migraciones son predecibles.
   - `type_annotation_map = {Decimal: Numeric(14, 2)}`: si un campo es `Decimal`, en la base es `NUMERIC(14,2)` (hasta 12 dígitos enteros y 2 decimales).
 - `create_db_engine`: el *engine* administra las conexiones. `pool_pre_ping` comprueba que la conexión siga viva antes de usarla, y `options=-c timezone=...` fuerza la zona horaria en cada sesión.
 - `session_scope()`: un **context manager** (se usa con `with`). Si todo sale bien hace `commit` y si hay un error hace `rollback`, así nunca queda una transacción a medias.
 
-### [exceptions.py](file:///home/joaquin/proyectos/el-chanchito/src/core/exceptions.py): errores propios
+### [exceptions.py](<ruta_proyecto>/el-chanchito/src/core/exceptions.py): errores propios
 Es una jerarquía: `ElChanchitoError` → `DomainError` → `InvalidInstallmentPlanError`. Después la API puede decir: "si es un `DomainError`, respondé 400 con el mensaje; si es otra cosa, es un bug (500)".
 
 ---
 
 ## 5. `src/domain/`: las reglas puras
 
-### [money.py](file:///home/joaquin/proyectos/el-chanchito/src/domain/money.py): dinero
-**¿Por qué no `float`?** Probá esto en Python:
+### [money.py](<ruta_proyecto>/el-chanchito/src/domain/money.py): dinero
+**¿Por qué no `float`?** Lo que sucede en Python:
 ```python
 >>> 0.1 + 0.2
 0.30000000000000004
@@ -157,7 +151,7 @@ Decimal('0.3')
 - `to_cents` / `from_cents`: pasan de `Decimal("12.34")` a `1234` (entero) y al revés. Los enteros nunca tienen errores de redondeo.
 - `round_to_cents`: redondeo comercial (`ROUND_HALF_UP`, el 5 sube), explícito.
 
-### [months.py](file:///home/joaquin/proyectos/el-chanchito/src/domain/months.py): aritmética de meses
+### [months.py](<ruta_proyecto>/el-chanchito/src/domain/months.py): aritmética de meses
 Un "mes" se representa como el **día 1** de ese mes (`date(2026, 11, 1)`). El truco de `add_months` es convertir el mes en un número corrido:
 
 ```
@@ -167,10 +161,10 @@ divmod(24325, 12) = (2027, 1) → enero es el índice 0+1 → febrero 2027
 ```
 Con esto el cambio de año sale solo, sin `if mes == 12`.
 
-### [enums.py](file:///home/joaquin/proyectos/el-chanchito/src/domain/enums.py): vocabularios cerrados
+### [enums.py](<ruta_proyecto>/el-chanchito/src/domain/enums.py): vocabularios cerrados
 `IncomeType.SALARY = "sueldo"`: el nombre está en inglés (es código) y el valor en español (se guarda en la base y se muestra al usuario). También están las 10 categorías del brief.
 
-### [installments.py](file:///home/joaquin/proyectos/el-chanchito/src/domain/installments.py): el motor de cuotas
+### [installments.py](<ruta_proyecto>/el-chanchito/src/domain/installments.py): el motor de cuotas
 
 **Entrada: `InstallmentPlan`** (modelo Pydantic). Valida todo al crearse:
 - `total_amount > 0`, entre 1 y 120 cuotas (`strict=True`: no acepta `"3"` ni `3.0`, solo `3`).
@@ -210,11 +204,11 @@ Todas son **funciones puras**: el mes se pasa como parámetro, no se lee el relo
 
 ## 6. `src/repositories/models.py`: las tablas vistas desde Python
 
-[models.py](file:///home/joaquin/proyectos/el-chanchito/src/repositories/models.py) usa el **ORM** de SQLAlchemy 2.0: cada clase es una tabla y cada atributo es una columna.
+[models.py](<ruta_proyecto>/el-chanchito/src/repositories/models.py) usa el **ORM** de SQLAlchemy 2.0: cada clase es una tabla y cada atributo es una columna.
 
 ```python
 amount: Mapped[Decimal] = mapped_column("monto")
-#  ↑ nombre en Python (inglés)      ↑ nombre real en la base (español, como el brief)
+#  ↑ nombre en Python (inglés)      ↑ nombre real en la base
 ```
 `Mapped[Decimal]` le dice el tipo a mypy y, por el mapa de `Base`, la columna queda como `NUMERIC(14,2)`. `Mapped[date | None]` significa que la columna admite NULL.
 
@@ -223,24 +217,21 @@ amount: Mapped[Decimal] = mapped_column("monto")
 **La regla de gastos fijos (`ExcludeConstraint`)**: "un mismo concepto no puede tener dos montos vigentes el mismo día".
 ```
 Alquiler  $300.000  vigente 2026-01-01 → 2026-06-30
-Alquiler  $350.000  vigente 2026-06-15 → NULL      ❌ se superponen del 15 al 30 de junio
+Alquiler  $350.000  vigente 2026-06-15 → NULL      se superponen del 15 al 30 de junio
 ```
 `daterange(vigente_desde, vigente_hasta, '[]')` arma un rango de fechas (`NULL` = sin fin) y `&&` significa "se superpone". Para combinarlo con la igualdad de texto hace falta `btree_gist`.
-
-> [!NOTE]
-> Esto también lo agregué yo: una tabla **`categorias`** (7ª tabla) con clave foránea desde los gastos. Así no se puede escribir "Comdia" por error. El brief pensaba las categorías como seed de dbt; con esta tabla la categoría ya se valida al momento de la carga.
 
 ---
 
 ## 7. Alembic: el historial de la base
 
-**Concepto:** una migración es como un commit de git, pero para la estructura de la base. Cada archivo tiene `upgrade()` (aplicar) y `downgrade()` (deshacer), y Alembic anota en la tabla `app.alembic_version` cuál fue la última que aplicó.
+**Concepto:** una migración es como un commit de git, pero para la estructura de la base. Cada archivo tiene `upgrade()` (aplicar) y `downgrade()` (deshacer), y Alembic anota en la tabla `negocio.alembic_version` cuál fue la última que aplicó.
 
-- [alembic.ini](file:///home/joaquin/proyectos/el-chanchito/alembic.ini): dónde están las migraciones y el formato de los nombres de archivo. **No** tiene la contraseña.
-- [env.py](file:///home/joaquin/proyectos/el-chanchito/migrations/env.py): lee la URL del migrator desde `Settings`, importa los modelos (para poder comparar el código con la base) y solo administra el esquema `app` (`analytics` es de dbt). Tiene dos modos:
+- [alembic.ini](<ruta_proyecto>/el-chanchito/alembic.ini): dónde están las migraciones y el formato de los nombres de archivo. **No** tiene la contraseña.
+- [env.py](<ruta_proyecto>/el-chanchito/migrations/env.py): lee la URL del migrator desde `Settings`, importa los modelos (para poder comparar el código con la base) y solo administra el esquema `negocio` (`analytics` es de dbt). Tiene dos modos:
   - *online*: se conecta y aplica.
   - *offline* (`--sql`): imprime el SQL sin conectarse, útil para revisarlo.
-- [20261112_0001_initial_schema.py](file:///home/joaquin/proyectos/el-chanchito/migrations/versions/20261112_0001_initial_schema.py): crea las 7 tablas, sus índices y restricciones, y carga los datos iniciales con `op.bulk_insert` (las 10 categorías, más `cotizacion_referencia = mep` y `moneda_base = ARS` en `configuracion`).
+- [20261112_0001_initial_schema.py](<ruta_proyecto>/el-chanchito/migrations/versions/20261112_0001_initial_schema.py): crea las 7 tablas, sus índices y restricciones, y carga los datos iniciales con `op.bulk_insert` (las 10 categorías, más `cotizacion_referencia = mep` y `moneda_base = ARS` en `configuracion`).
 
 **¿Por qué la migración repite valores en vez de importarlos del código?** Porque una migración es una **foto congelada**. Si mañana cambiás el enum en Python, la migración 0001 tiene que seguir creando exactamente lo mismo que creó hoy.
 
@@ -250,29 +241,31 @@ Alquiler  $350.000  vigente 2026-06-15 → NULL      ❌ se superponen del 15 al
 
 | Archivo | Qué prueba |
 | --- | --- |
-| [test_installments.py](file:///home/joaquin/proyectos/el-chanchito/tests/domain/test_installments.py) | Validaciones, los 3 modos, redondeo, cambio de año, cuota del mes, cuota finalizada y progreso. |
-| [test_money_and_months.py](file:///home/joaquin/proyectos/el-chanchito/tests/domain/test_money_and_months.py) | Centavos, redondeo y suma/resta de meses. |
-| [test_clock.py](file:///home/joaquin/proyectos/el-chanchito/tests/core/test_clock.py) | Zona horaria y el caso de las 00:30 UTC. |
-| [test_models_metadata.py](file:///home/joaquin/proyectos/el-chanchito/tests/repositories/test_models_metadata.py) | Que no exista ninguna columna `float` y que todos los montos sean `NUMERIC(14,2)`. |
+| `tests/domain/installments/test_validation.py` | Reglas de entrada de `InstallmentPlan` (rechazo de `float`, `datetime`, montos negativos, rangos). |
+| `tests/domain/installments/test_calculations.py` | Los 3 modos de precio (sin interés, recargo, monto real), invariante de redondeo y `split_amount`. |
+| `tests/domain/installments/test_schedule.py` | Numeración, cambio de año, cuota facturada en un mes y snapshot de progreso. |
+| `tests/domain/installments/helpers.py` | Helpers compartidos (`make_plan`, `amounts`, `months`). |
+| `tests/domain/test_money_and_months.py` | Centavos, redondeo y suma/resta de meses. |
+| `tests/core/test_clock.py` | Zona horaria y el caso de las 00:30 UTC. |
+| `tests/repositories/test_models_metadata.py` | Que no exista ninguna columna `float` y que todos los montos sean `NUMERIC(14,2)`. |
 
 Conceptos que vas a ver:
 - **Preparar / ejecutar / verificar**: cada test arma datos, llama a la función y comprueba el resultado.
-- `@pytest.mark.parametrize`: corre el mismo test con muchos valores. En `TestRoundingInvariant` se combinan 6 montos × 10 cantidades × 5 tasas = 300 casos que verifican "la suma da exacto".
+- `@pytest.mark.parametrize`: corre el mismo test con muchos valores. En `TestRoundingInvariant` se generan solo combinaciones factibles (`FEASIBLE`) cruzadas con 5 tasas para verificar que la suma da exacto.
 - `pytest.raises(ValidationError, match=...)`: verifica que algo **falle** y con qué mensaje.
 - `make_plan(**overrides)`: un helper que arma un plan por defecto y te deja cambiar solo lo que importa en cada test.
 
+Ver todos los comandos útiles en [`pytest_comandos.md`](pytest_comandos.md).
+
 ---
 
-## 9. Estado real ahora mismo
+## 9. Estado actualizado (cierre Día 1)
 
-> [!WARNING]
-> **Los tests todavía no están en verde.** La última corrida dio 432 que pasan, 13 que fallan y 20 omitidos. Te interrumpiste justo cuando los estaba arreglando. Las causas ya están identificadas:
-
-1. **Bug en el código (el importante):** para rechazar `float` y `datetime` lancé `TypeError`. Pydantic solo convierte en `ValidationError` los `ValueError`, así que el error salía "crudo". **Arreglo:** usar `ValueError`.
-2. **Bug en los tests:** esperaba el mensaje `"greater than 0"`, pero Pydantic dice `"greater than Decimal('0')"`. **Arreglo:** ajustar el texto que busca el test.
-3. **Bug en los tests:** una combinación imposible ($1 en 120 cuotas es menos de 1 centavo por cuota) se coló en un test. **Arreglo:** generar solo combinaciones válidas, en vez de omitir 20 casos con `skip`.
-
-Además, **Docker no está corriendo** en tu máquina (el daemon está apagado), así que todavía no probé que la base levante ni que la migración se aplique.
+> [!TIP]
+> **Todo en verde.** Ver el detalle completo de los ajustes en [`fase_1_esquema_y_tests.md`](fase_1_esquema_y_tests.md):
+> - **PostgreSQL 18.7** corriendo en Docker con esquema `negocio`, migración `0001` aplicada y `alembic check` sin diferencias.
+> - **`scripts/check_db.py`**: conexión verificada como `chanchito_app` (sin superusuario ni DDL).
+> - **Calidad**: `ruff check`, `ruff format --check`, `mypy` y `pytest` (451 tests) pasando en verde.
 
 ---
 

@@ -35,8 +35,8 @@ Requisitos: [uv](https://docs.astral.sh/uv/) y Docker con Compose v2.
 ```bash
 cp .env.example .env              # y cambiar las contraseñas
 uv sync                           # crea .venv con Python 3.12 y dependencias exactas (uv.lock)
-docker compose up -d --wait       # Postgres 16 con healthcheck
-uv run alembic upgrade head       # crea el esquema y carga categorías y configuración
+docker compose up -d --wait       # Postgres 18.7 con healthcheck
+uv run alembic upgrade head       # crea el esquema `negocio` y carga categorías y configuración
 uv run pytest                     # tests
 ```
 
@@ -44,7 +44,7 @@ Verificaciones de calidad:
 
 ```bash
 uv run ruff check . && uv run ruff format --check .
-uv run mypy src tests
+uv run mypy src tests scripts
 uv run pytest --cov
 ```
 

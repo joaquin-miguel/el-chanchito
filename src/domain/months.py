@@ -32,4 +32,3 @@ def months_between(start: date, end: date) -> int:
     Days are ignored. Negative when ``end`` is before ``start``.
     """
     return (end.year - start.year) * MONTHS_PER_YEAR + (end.month - start.month)
-

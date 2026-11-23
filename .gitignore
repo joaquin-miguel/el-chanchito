@@ -5,6 +5,8 @@
 
 # Datos personales
 data/private/
+docs/uso_prompt.md
+docs/guia_el_chanchito.md
 
 # Python
 __pycache__/

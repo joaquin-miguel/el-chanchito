@@ -15,7 +15,7 @@ from sqlalchemy.exc import ProgrammingError
 
 from core.clock import TIMEZONE_NAME
 from core.config import get_settings
-from core.db import create_db_engine
+from core.db import OPERATIONAL_SCHEMA, create_db_engine
 
 ROLE_QUERY = text(
     """
@@ -30,7 +30,7 @@ ROLE_QUERY = text(
     """
 )
 # Probe DDL inside a transaction that is always rolled back: nothing is left behind.
-DDL_PROBE = text("CREATE TABLE app.ddl_probe (id integer)")
+DDL_PROBE = text(f"CREATE TABLE {OPERATIONAL_SCHEMA}.ddl_probe (id integer)")
 
 
 def _report(ok: bool, message: str) -> bool:
@@ -53,9 +53,7 @@ def main() -> int:
             _report(not row.is_superuser, "no es superusuario"),
             _report(not row.can_create_db, "no puede crear bases"),
             _report(not row.can_create_role, "no puede crear roles"),
-            _report(
-                row.session_timezone == TIMEZONE_NAME, f"zona horaria: {row.session_timezone}"
-            ),
+            _report(row.session_timezone == TIMEZONE_NAME, f"zona horaria: {row.session_timezone}"),
         ]
         try:
             connection.execute(DDL_PROBE)
@@ -75,4 +73,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

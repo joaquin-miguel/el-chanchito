@@ -19,7 +19,7 @@ down_revision: str | None = None
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
-SCHEMA = "app"
+SCHEMA = "negocio"
 MONEY = sa.Numeric(14, 2)
 
 CATEGORIES = (
@@ -152,9 +152,7 @@ def upgrade() -> None:
         sa.CheckConstraint("monto > 0", name=op.f("ck_gastos_variables_monto_positivo")),
         schema=SCHEMA,
     )
-    op.create_index(
-        op.f("ix_gastos_variables_fecha"), "gastos_variables", ["fecha"], schema=SCHEMA
-    )
+    op.create_index(op.f("ix_gastos_variables_fecha"), "gastos_variables", ["fecha"], schema=SCHEMA)
     op.create_index(
         op.f("ix_gastos_variables_categoria_id"),
         "gastos_variables",
@@ -261,4 +259,3 @@ def downgrade() -> None:
     ):
         op.drop_table(table, schema=SCHEMA)
     # btree_gist is left installed: it is owned by the bootstrap, not by this revision.
-

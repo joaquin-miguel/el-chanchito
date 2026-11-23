@@ -26,7 +26,7 @@ PERCENT_DECIMAL_PLACES: Final = 4
 def reject_float(value: object) -> object:
     """Pydantic ``BeforeValidator`` that forbids ``float`` inputs for exact quantities."""
     if isinstance(value, float):
-        raise TypeError(
+        raise ValueError(
             "float is not allowed for exact quantities; use Decimal or a numeric string."
         )
     return value

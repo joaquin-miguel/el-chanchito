@@ -2,12 +2,12 @@
 
 from sqlalchemy import DateTime, Float, Numeric
 
-from core.db import APP_SCHEMA, Base
+from core.db import OPERATIONAL_SCHEMA, Base
 from domain.enums import DEFAULT_CATEGORIES
 from repositories import models  # noqa: F401  # registers tables
 
 EXPECTED_TABLES = {
-    f"{APP_SCHEMA}.{name}"
+    f"{OPERATIONAL_SCHEMA}.{name}"
     for name in (
         "categorias",
         "ingresos",
@@ -55,4 +55,3 @@ def test_timestamps_are_timezone_aware() -> None:
 def test_category_seed_respects_brief_limit() -> None:
     assert len(DEFAULT_CATEGORIES) == 10
     assert len(set(DEFAULT_CATEGORIES)) == len(DEFAULT_CATEGORIES)
-

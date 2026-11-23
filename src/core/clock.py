@@ -37,4 +37,3 @@ def to_local(moment: datetime) -> datetime:
     if moment.tzinfo is None or moment.utcoffset() is None:
         raise ValueError("Naive datetimes are not allowed; attach a timezone first.")
     return moment.astimezone(TIMEZONE)
-

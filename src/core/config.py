@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     database_url: SecretStr
-    """Connection used by the application (least-privilege ``app`` role)."""
+    """Connection used by the application (least-privilege ``chanchito_app`` role)."""
 
     migrations_database_url: SecretStr | None = None
     """Connection used by Alembic (schema owner role). Falls back to ``database_url``."""
@@ -42,5 +42,4 @@ class Settings(BaseSettings):
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     """Return the process-wide settings instance."""
-    return Settings()  # type: ignore[call-arg]  # values come from the environment
-
+    return Settings()

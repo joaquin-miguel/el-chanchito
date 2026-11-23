@@ -29,4 +29,3 @@ def test_to_local_rejects_naive_datetimes() -> None:
 
     with pytest.raises(ValueError, match="Naive"):
         to_local(naive)
-

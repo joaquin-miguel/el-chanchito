@@ -12,7 +12,8 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from core.clock import TIMEZONE_NAME
 from core.config import get_settings
 
-APP_SCHEMA: Final = "app"
+# Operational schema: tables written by the app (dbt owns `analytics`).
+OPERATIONAL_SCHEMA: Final = "negocio"
 
 MONEY_PRECISION: Final = 14
 MONEY_SCALE: Final = 2
@@ -30,20 +31,24 @@ NAMING_CONVENTION: Final = {
 class Base(DeclarativeBase):
     """Declarative base for every ORM model of the operational schema."""
 
-    metadata = MetaData(schema=APP_SCHEMA, naming_convention=NAMING_CONVENTION)
+    metadata = MetaData(schema=OPERATIONAL_SCHEMA, naming_convention=NAMING_CONVENTION)
     # Any ``Mapped[Decimal]`` without an explicit type is money: NUMERIC, never float.
     type_annotation_map = {  # noqa: RUF012  # SQLAlchemy reads this class attribute
         Decimal: Numeric(MONEY_PRECISION, MONEY_SCALE, asdecimal=True),
     }
 
 
-def create_db_engine(url: str) -> Engine:
-    """Build an engine whose sessions always run in the system timezone."""
-    return create_engine(
-        url,
-        pool_pre_ping=True,
-        connect_args={"options": f"-c timezone={TIMEZONE_NAME}"},
-    )
+def create_db_engine(url: str, *, search_path: str | None = None) -> Engine:
+    """Build an engine whose sessions always run in the system timezone.
+
+    Args:
+        url: SQLAlchemy URL (``postgresql+psycopg://...``).
+        search_path: optional override of the role's ``search_path`` for every session.
+    """
+    options = f"-c timezone={TIMEZONE_NAME}"
+    if search_path is not None:
+        options += f" -c search_path={search_path}"
+    return create_engine(url, pool_pre_ping=True, connect_args={"options": options})
 
 
 @lru_cache(maxsize=1)
@@ -76,4 +81,3 @@ def get_session() -> Iterator[Session]:
     """FastAPI dependency yielding a transactional session."""
     with session_scope() as session:
         yield session
-
