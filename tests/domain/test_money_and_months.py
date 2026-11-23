@@ -25,7 +25,7 @@ class TestMoney:
             to_cents(Decimal("0.001"))
 
     def test_reject_float(self) -> None:
-        with pytest.raises(TypeError, match="float"):
+        with pytest.raises(ValueError, match="float"):
             reject_float(0.1)
         assert reject_float(Decimal("0.1")) == Decimal("0.1")
 
@@ -58,4 +58,3 @@ class TestMonths:
     )
     def test_months_between(self, start: date, end: date, expected: int) -> None:
         assert months_between(start, end) == expected
-

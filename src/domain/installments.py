@@ -61,9 +61,7 @@ class InstallmentPlan(BaseModel):
     total_amount: PositiveMoney
     """Purchase amount before any surcharge."""
 
-    installment_count: int = Field(
-        ge=MIN_INSTALLMENT_COUNT, le=MAX_INSTALLMENT_COUNT, strict=True
-    )
+    installment_count: int = Field(ge=MIN_INSTALLMENT_COUNT, le=MAX_INSTALLMENT_COUNT, strict=True)
 
     first_installment_month: date
     """Month in which the first installment appears on the statement (normalized to day 1)."""
@@ -79,7 +77,7 @@ class InstallmentPlan(BaseModel):
     def _reject_datetime(cls, value: object) -> object:
         # A datetime would carry a time and maybe a timezone: ambiguous for a month.
         if isinstance(value, datetime):
-            raise TypeError("first_installment_month must be a date, not a datetime.")
+            raise ValueError("first_installment_month must be a date, not a datetime.")
         return value
 
     @field_validator("first_installment_month")

@@ -55,4 +55,3 @@ def test_timestamps_are_timezone_aware() -> None:
 def test_category_seed_respects_brief_limit() -> None:
     assert len(DEFAULT_CATEGORIES) == 10
     assert len(set(DEFAULT_CATEGORIES)) == len(DEFAULT_CATEGORIES)
-
