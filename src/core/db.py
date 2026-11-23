@@ -81,4 +81,3 @@ def get_session() -> Iterator[Session]:
     """FastAPI dependency yielding a transactional session."""
     with session_scope() as session:
         yield session
-

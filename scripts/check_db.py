@@ -53,9 +53,7 @@ def main() -> int:
             _report(not row.is_superuser, "no es superusuario"),
             _report(not row.can_create_db, "no puede crear bases"),
             _report(not row.can_create_role, "no puede crear roles"),
-            _report(
-                row.session_timezone == TIMEZONE_NAME, f"zona horaria: {row.session_timezone}"
-            ),
+            _report(row.session_timezone == TIMEZONE_NAME, f"zona horaria: {row.session_timezone}"),
         ]
         try:
             connection.execute(DDL_PROBE)
@@ -75,4 +73,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-

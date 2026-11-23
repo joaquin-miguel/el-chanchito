@@ -43,4 +43,3 @@ DEFAULT_CATEGORIES: tuple[str, ...] = (
     "Otros",
 )
 """Initial expense categories (the brief caps them at 10)."""
-
