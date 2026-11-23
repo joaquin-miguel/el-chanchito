@@ -35,9 +35,9 @@ máquina y con roles de mínimo privilegio. La aplicación nunca usa el superusu
 | Rol | Puede | No puede |
 | --- | --- | --- |
 | `postgres` (superusuario) | Todo. Solo para mantenimiento | La app nunca lo usa |
-| `chanchito_migrator` | Es el dueño del esquema `app`: crea y modifica tablas (corre Alembic) | Crear bases ni roles |
-| `chanchito_app` | Leer y escribir filas en `app` | Crear o borrar tablas, crear bases o roles |
-| `chanchito_dbt` | Leer `app`. Es el dueño del esquema `analytics` | Escribir en `app` |
+| `chanchito_migrator` | Es el dueño del esquema `negocio`: crea y modifica tablas (corre Alembic) | Crear bases ni roles |
+| `chanchito_app` | Leer y escribir filas en `negocio` | Crear o borrar tablas, crear bases o roles |
+| `chanchito_dbt` | Leer `negocio`. Es el dueño del esquema `analytics` | Escribir en `negocio` |
 
 `ALTER DEFAULT PRIVILEGES` hace que cada tabla nueva que cree el migrator ya tenga los permisos
 correctos para `app` y `dbt`, sin pasos manuales.
@@ -124,7 +124,7 @@ Resultado: OK
 | `docker compose exec db psql -U postgres -d chanchito` | Consola SQL como administrador |
 | `docker compose exec db psql -U postgres -c "\du"` | Lista los roles y sus atributos |
 | `docker compose down` | Apaga todo y **conserva** los datos |
-| `docker compose down -v` | ⚠️ Apaga todo y **borra el volumen** (todos los datos) |
+| `docker compose down -v` | Apaga todo y **borra el volumen** (todos los datos) |
 | Adminer: http://localhost:8040 | Visor web. Servidor `db`; entrar con `chanchito_app`, no con `postgres` |
 
 ## Problemas comunes
