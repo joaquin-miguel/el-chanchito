@@ -13,6 +13,9 @@ virtual `.venv` con Python 3.12 y las versiones fijadas en `uv.lock`.
 ```
 tests/
 ├── conftest.py                            ← fixture db_session (transacción real con rollback automático)
+├── api/
+│   ├── conftest.py                        ← fixture client (TestClient + override de get_session)
+│   └── test_api.py                        ← endpoints HTTP, códigos 201/404/422, CORS, /health y /docs
 ├── core/
 │   └── test_clock.py                      ← zona horaria única (Buenos Aires) y fechas naive
 ├── domain/
