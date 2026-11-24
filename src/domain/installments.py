@@ -22,7 +22,7 @@ the financed total exactly.
 from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
-from typing import Annotated, Final, Self
+from typing import Final, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -30,8 +30,8 @@ from core.exceptions import InvalidInstallmentPlanError
 from domain.money import (
     HUNDRED,
     ZERO,
-    Money,
-    Percentage,
+    NonNegativePercentage,
+    PositiveMoney,
     from_cents,
     round_to_cents,
     to_cents,
@@ -40,9 +40,6 @@ from domain.months import add_months, first_day_of_month, months_between
 
 MIN_INSTALLMENT_COUNT: Final = 1
 MAX_INSTALLMENT_COUNT: Final = 120
-
-PositiveMoney = Annotated[Money, Field(gt=ZERO)]
-NonNegativePercentage = Annotated[Percentage, Field(ge=ZERO)]
 
 
 class PricingMode(StrEnum):

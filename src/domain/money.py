@@ -39,6 +39,9 @@ Money = Annotated[
 ]
 """A monetary amount with at most two decimals that fits ``NUMERIC(14, 2)``."""
 
+PositiveMoney = Annotated[Money, Field(gt=ZERO)]
+"""A strictly positive monetary amount (``> 0``)."""
+
 Percentage = Annotated[
     Decimal,
     BeforeValidator(reject_float),
@@ -49,6 +52,9 @@ Percentage = Annotated[
     ),
 ]
 """A percentage (``12.5`` means 12.5 %) that fits ``NUMERIC(7, 4)``."""
+
+NonNegativePercentage = Annotated[Percentage, Field(ge=ZERO)]
+"""A percentage greater than or equal to zero (``>= 0``)."""
 
 
 def round_to_cents(amount: Decimal) -> Decimal:

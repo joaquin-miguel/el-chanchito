@@ -1,0 +1,234 @@
+"""Pydantic input/output schemas shared across the service layer and adapters (API, UI, bot).
+
+Validation lives here in a single place so neither FastAPI nor Streamlit nor the future
+Telegram bot have to repeat domain checks.
+"""
+
+from datetime import date, datetime
+from decimal import Decimal
+from typing import Annotated, Final, Self
+
+from pydantic import (
+    BaseModel,
+    BeforeValidator,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
+
+from core.clock import today
+from domain.enums import Currency, IncomeType
+from domain.installments import (
+    MAX_INSTALLMENT_COUNT,
+    MIN_INSTALLMENT_COUNT,
+    InstallmentPlan,
+)
+from domain.money import ZERO, NonNegativePercentage, PositiveMoney
+from domain.months import add_months, first_day_of_month
+
+CONCEPT_MAX_LENGTH: Final = 200
+CATEGORY_NAME_MAX_LENGTH: Final = 50
+
+
+def _reject_datetime(value: object) -> object:
+    """Forbid ``datetime`` where a calendar ``date`` is expected (avoids timezone ambiguity)."""
+    if isinstance(value, datetime):
+        raise ValueError("Expected a calendar date, not a datetime.")
+    return value
+
+
+def _strip_optional_text(value: object) -> object:
+    if isinstance(value, str):
+        stripped = value.strip()
+        return stripped or None
+    return value
+
+
+StrictDate = Annotated[date, BeforeValidator(_reject_datetime)]
+RequiredConcept = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=CONCEPT_MAX_LENGTH),
+]
+OptionalConcept = Annotated[
+    Annotated[str, Field(max_length=CONCEPT_MAX_LENGTH)] | None,
+    BeforeValidator(_strip_optional_text),
+]
+CategoryName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=CATEGORY_NAME_MAX_LENGTH),
+]
+
+
+# -----------------------------------------------------------------------------
+# Categories
+# -----------------------------------------------------------------------------
+class CategoryRead(BaseModel):
+    """An expense category available for movements."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    name: str
+
+
+# -----------------------------------------------------------------------------
+# Variable expenses
+# -----------------------------------------------------------------------------
+class VariableExpenseCreate(BaseModel):
+    """Payload to register a daily variable expense.
+
+    Minimal load defined in the brief: ``amount`` and ``category`` are required;
+    ``occurred_on`` defaults to today (Buenos Aires) and ``concept`` is optional.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    amount: PositiveMoney
+    category: CategoryName
+    occurred_on: StrictDate = Field(default_factory=today)
+    concept: OptionalConcept = None
+
+
+class VariableExpenseRead(BaseModel):
+    """A persisted variable expense."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    occurred_on: date
+    concept: str | None
+    category_id: int
+    category: str
+    amount: Decimal
+    created_at: datetime
+
+
+# -----------------------------------------------------------------------------
+# Incomes
+# -----------------------------------------------------------------------------
+class IncomeCreate(BaseModel):
+    """Payload to register an income movement."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    amount: PositiveMoney
+    concept: RequiredConcept
+    kind: IncomeType
+    currency: Currency = Currency.ARS
+    occurred_on: StrictDate = Field(default_factory=today)
+
+
+class IncomeRead(BaseModel):
+    """A persisted income movement."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    occurred_on: date
+    concept: str
+    kind: IncomeType
+    amount: Decimal
+    currency: Currency
+    created_at: datetime
+
+
+# -----------------------------------------------------------------------------
+# Installment purchases
+# -----------------------------------------------------------------------------
+class InstallmentPurchaseCreate(BaseModel):
+    """Payload to register a purchase paid in monthly installments."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    concept: RequiredConcept
+    category: CategoryName
+    total_amount: PositiveMoney
+    installment_count: int = Field(ge=MIN_INSTALLMENT_COUNT, le=MAX_INSTALLMENT_COUNT, strict=True)
+    first_installment_month: StrictDate
+    interest_rate_pct: NonNegativePercentage = ZERO
+    actual_installment_amount: PositiveMoney | None = None
+    purchase_date: StrictDate | None = None
+
+    @field_validator("first_installment_month")
+    @classmethod
+    def _normalize_first_month(cls, value: date) -> date:
+        return first_day_of_month(value)
+
+    @model_validator(mode="after")
+    def _validate_plan_and_purchase_date(self) -> Self:
+        # Delegate every schedule/feasibility rule to InstallmentPlan (single source of truth).
+        self.to_plan()
+        if self.purchase_date is not None and self.purchase_date >= add_months(
+            self.first_installment_month, 1
+        ):
+            raise ValueError("purchase_date cannot be later than first_installment_month.")
+        return self
+
+    def to_plan(self) -> InstallmentPlan:
+        """Build the pure domain ``InstallmentPlan`` corresponding to this input."""
+        return InstallmentPlan(
+            total_amount=self.total_amount,
+            installment_count=self.installment_count,
+            first_installment_month=self.first_installment_month,
+            interest_rate_pct=self.interest_rate_pct,
+            actual_installment_amount=self.actual_installment_amount,
+        )
+
+
+class InstallmentPurchaseRead(BaseModel):
+    """A persisted installment purchase with its computed financed total."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    concept: str
+    category_id: int
+    category: str
+    total_amount: Decimal
+    installment_count: int
+    first_installment_month: date
+    interest_rate_pct: Decimal
+    actual_installment_amount: Decimal | None
+    financed_total: Decimal
+    purchase_date: date | None
+    created_at: datetime
+
+
+# -----------------------------------------------------------------------------
+# Monthly summary
+# -----------------------------------------------------------------------------
+class MonthlyInstallmentItem(BaseModel):
+    """One installment billed in the summarized month."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    purchase_id: int
+    concept: str
+    category: str
+    number: int
+    count: int
+    label: str
+    amount: Decimal
+
+
+class MonthlySummary(BaseModel):
+    """Live snapshot of a calendar month (lightweight SQL, no dbt needed).
+
+    ``balance_ars`` reflects ARS cash flow (``income_ars - total_expenses``).
+    USD incomes are reported separately in ``income_usd`` so currencies are never mixed
+    without an explicit exchange rate (added in Phase 2).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    month: date
+    income_ars: Decimal
+    income_usd: Decimal
+    fixed_expenses: Decimal
+    variable_expenses: Decimal
+    installments: Decimal
+    total_expenses: Decimal
+    balance_ars: Decimal
+    installment_items: tuple[MonthlyInstallmentItem, ...]
