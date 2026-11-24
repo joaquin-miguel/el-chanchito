@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from core.exceptions import NotFoundError
 from domain.enums import Currency, IncomeType
+from domain.money import CENT
 from domain.schemas import (
     CategoryRead,
     IncomeCreate,
@@ -57,7 +58,7 @@ def register_variable_expense(
         concept=row.concept,
         category_id=category.id,
         category=category.name,
-        amount=row.amount,
+        amount=row.amount.quantize(CENT),
         created_at=row.created_at,
     )
 
@@ -77,7 +78,7 @@ def register_income(session: Session, data: IncomeCreate) -> IncomeRead:
         occurred_on=row.occurred_on,
         concept=row.concept,
         kind=IncomeType(row.kind),
-        amount=row.amount,
+        amount=row.amount.quantize(CENT),
         currency=Currency(row.currency.strip()),
         created_at=row.created_at,
     )
@@ -110,12 +111,16 @@ def register_installment_purchase(
         concept=row.concept,
         category_id=category.id,
         category=category.name,
-        total_amount=row.total_amount,
+        total_amount=row.total_amount.quantize(CENT),
         installment_count=row.installment_count,
         first_installment_month=row.first_installment_month,
         interest_rate_pct=row.interest_rate_pct,
-        actual_installment_amount=row.actual_installment_amount,
-        financed_total=plan.financed_total,
+        actual_installment_amount=(
+            row.actual_installment_amount.quantize(CENT)
+            if row.actual_installment_amount is not None
+            else None
+        ),
+        financed_total=plan.financed_total.quantize(CENT),
         purchase_date=row.purchase_date,
         created_at=row.created_at,
     )

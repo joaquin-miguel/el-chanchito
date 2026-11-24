@@ -25,6 +25,12 @@ class Settings(BaseSettings):
     migrations_database_url: SecretStr | None = None
     """Connection used by Alembic (schema owner role). Falls back to ``database_url``."""
 
+    cors_origins: tuple[str, ...] = (
+        "http://localhost:8501",
+        "http://127.0.0.1:8501",
+    )
+    """Allowed CORS origins (closed to local Streamlit by default; override in ``.env``)."""
+
     @field_validator("database_url", "migrations_database_url")
     @classmethod
     def _require_psycopg_driver(cls, value: SecretStr | None) -> SecretStr | None:
