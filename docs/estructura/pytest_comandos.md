@@ -12,17 +12,22 @@ virtual `.venv` con Python 3.12 y las versiones fijadas en `uv.lock`.
 
 ```
 tests/
+├── conftest.py                            ← fixture db_session (transacción real con rollback automático)
 ├── core/
 │   └── test_clock.py                      ← zona horaria única (Buenos Aires) y fechas naive
 ├── domain/
 │   ├── test_money_and_months.py           ← centavos, redondeo HALF_UP y suma/resta de meses
+│   ├── test_schemas.py                    ← validación de esquemas Pydantic de entrada
 │   └── installments/                      ← suite del motor de cuotas (dividida por tema)
 │       ├── helpers.py                     ← make_plan(), amounts(), months()
 │       ├── test_validation.py             ← reglas de entrada (rechazo de float, rangos, etc.)
 │       ├── test_calculations.py           ← sin interés, recargo, monto real e invariante de redondeo
 │       └── test_schedule.py               ← cronograma, cambio de año, cuota del mes y progreso
-└── repositories/
-    └── test_models_metadata.py            ← guardas sobre el ORM (sin Float, NUMERIC(14,2), TZ)
+├── repositories/
+│   └── test_models_metadata.py            ← guardas sobre el ORM (sin Float, NUMERIC(14,2), TZ)
+└── services/
+    ├── test_movements.py                  ← registro de gastos, ingresos y cuotas contra Postgres
+    └── test_summary.py                    ← resumen mensual (fijos con vigencia, variables, cuotas, sobrante)
 ```
 
 > **Dato útil sobre `conftest.py`:** si alguna vez necesitás compartir *fixtures* entre varios
