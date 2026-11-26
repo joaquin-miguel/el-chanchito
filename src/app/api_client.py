@@ -1,0 +1,215 @@
+"""HTTP client for the Streamlit UI to talk exclusively to FastAPI.
+
+The UI never touches SQLAlchemy or services directly: every read and write goes through
+this client with the configured Bearer token.
+"""
+
+from datetime import date
+from typing import Any, Final
+
+import httpx2
+from pydantic import TypeAdapter
+
+from core.exceptions import ElChanchitoError
+from domain.enums import Currency, IncomeType
+from domain.schemas import (
+    CategoryRead,
+    IncomeRead,
+    InstallmentPurchaseRead,
+    MonthlySummary,
+    VariableExpenseRead,
+)
+
+DEFAULT_TIMEOUT_SECONDS: Final = 10
+_CATEGORY_LIST_ADAPTER = TypeAdapter(list[CategoryRead])
+
+_FIELD_LABELS_ES: Final[dict[str, str]] = {
+    "amount": "monto",
+    "category": "categoría",
+    "concept": "concepto",
+    "occurred_on": "fecha",
+    "kind": "tipo",
+    "currency": "moneda",
+    "total_amount": "monto total",
+    "installment_count": "cantidad de cuotas",
+    "first_installment_month": "mes de primera cuota",
+    "interest_rate_pct": "recargo (%)",
+    "actual_installment_amount": "monto real por cuota",
+    "purchase_date": "fecha de compra",
+    "month": "mes",
+}
+
+
+class ApiClientError(ElChanchitoError):
+    """Error communicating with the FastAPI backend, carrying a user-facing message."""
+
+    def __init__(self, message: str, *, status_code: int | None = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+
+
+def _format_validation_detail(detail: Any) -> str:
+    """Turn FastAPI's 422 ``detail`` (string or list of Pydantic errors) into readable Spanish."""
+    if isinstance(detail, str):
+        return detail
+    if isinstance(detail, list):
+        messages: list[str] = []
+        for item in detail:
+            if not isinstance(item, dict):
+                continue
+            loc = item.get("loc", ())
+            raw_field = str(loc[-1]) if loc else ""
+            field_label = _FIELD_LABELS_ES.get(raw_field, raw_field)
+            msg = str(item.get("msg", "valor inválido"))
+            messages.append(f"{field_label}: {msg}" if field_label else msg)
+        if messages:
+            return "Revisá los datos ingresados — " + "; ".join(messages)
+    return "Los datos ingresados no son válidos."
+
+
+class ChanchitoApiClient:
+    """Synchronous HTTP client bound to one API base URL and Bearer token."""
+
+    def __init__(
+        self,
+        base_url: str,
+        api_token: str,
+        *,
+        timeout: int = DEFAULT_TIMEOUT_SECONDS,
+        transport: httpx2.BaseTransport | None = None,
+    ) -> None:
+        self._base_url = base_url.rstrip("/")
+        self._headers = {"Authorization": f"Bearer {api_token}"}
+        self._timeout = timeout
+        self._transport = transport
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: dict[str, str] | None = None,
+        json_body: dict[str, Any] | None = None,
+    ) -> Any:
+        try:
+            with httpx2.Client(
+                base_url=self._base_url,
+                headers=self._headers,
+                timeout=self._timeout,
+                transport=self._transport,
+            ) as http:
+                response = http.request(method, path, params=params, json=json_body)
+        except httpx2.RequestError as error:
+            raise ApiClientError(
+                f"No se pudo conectar con la API en {self._base_url}. "
+                "Verificá que el servidor (uvicorn) esté corriendo."
+            ) from error
+
+        self._check_response(response)
+        return response.json()
+
+    def _check_response(self, response: httpx2.Response) -> None:
+        if response.is_success:
+            return
+
+        detail: Any = None
+        try:
+            payload = response.json()
+            if isinstance(payload, dict):
+                detail = payload.get("detail")
+        except ValueError:
+            detail = None
+
+        code = response.status_code
+        if code == 401:
+            raise ApiClientError(
+                "Error de autenticación (401): revisá que API_TOKEN en tu .env "
+                "coincida con el de la API.",
+                status_code=code,
+            )
+        if code == 404:
+            msg = detail if isinstance(detail, str) else "Recurso no encontrado."
+            raise ApiClientError(msg, status_code=code)
+        if code == 422:
+            raise ApiClientError(_format_validation_detail(detail), status_code=code)
+        if code >= 500:
+            raise ApiClientError(
+                "La API devolvió un error interno (500). Revisá la consola donde corre uvicorn.",
+                status_code=code,
+            )
+        raise ApiClientError(f"Error inesperado de la API (HTTP {code}).", status_code=code)
+
+    def get_categories(self) -> list[CategoryRead]:
+        """Fetch all available expense categories."""
+        data = self._request("GET", "/api/v1/categories")
+        return _CATEGORY_LIST_ADAPTER.validate_python(data)
+
+    def get_monthly_summary(self, month: date | None = None) -> MonthlySummary:
+        """Fetch the live financial summary for ``month`` (or current month if omitted)."""
+        params = {"month": month.strftime("%Y-%m")} if month is not None else None
+        data = self._request("GET", "/api/v1/summary", params=params)
+        return MonthlySummary.model_validate(data)
+
+    def create_variable_expense(
+        self,
+        *,
+        amount: str,
+        category: str,
+        occurred_on: date,
+        concept: str | None = None,
+    ) -> VariableExpenseRead:
+        """Register a variable expense through the API."""
+        payload: dict[str, Any] = {
+            "amount": amount,
+            "category": category,
+            "occurred_on": occurred_on.isoformat(),
+            "concept": concept,
+        }
+        data = self._request("POST", "/api/v1/expenses/variable", json_body=payload)
+        return VariableExpenseRead.model_validate(data)
+
+    def create_income(
+        self,
+        *,
+        amount: str,
+        concept: str,
+        kind: IncomeType,
+        currency: Currency,
+        occurred_on: date,
+    ) -> IncomeRead:
+        """Register an income movement through the API."""
+        payload: dict[str, Any] = {
+            "amount": amount,
+            "concept": concept,
+            "kind": kind.value,
+            "currency": currency.value,
+            "occurred_on": occurred_on.isoformat(),
+        }
+        data = self._request("POST", "/api/v1/incomes", json_body=payload)
+        return IncomeRead.model_validate(data)
+
+    def create_installment_purchase(
+        self,
+        *,
+        concept: str,
+        category: str,
+        total_amount: str,
+        installment_count: int,
+        first_installment_month: date,
+        interest_rate_pct: str = "0",
+        actual_installment_amount: str | None = None,
+        purchase_date: date | None = None,
+    ) -> InstallmentPurchaseRead:
+        """Register an installment purchase plan through the API."""
+        payload: dict[str, Any] = {
+            "concept": concept,
+            "category": category,
+            "total_amount": total_amount,
+            "installment_count": installment_count,
+            "first_installment_month": first_installment_month.isoformat(),
+            "interest_rate_pct": interest_rate_pct,
+            "actual_installment_amount": actual_installment_amount,
+            "purchase_date": purchase_date.isoformat() if purchase_date is not None else None,
+        }
+        data = self._request("POST", "/api/v1/installments", json_body=payload)
+        return InstallmentPurchaseRead.model_validate(data)
