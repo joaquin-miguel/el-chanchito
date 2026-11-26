@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     migrations_database_url: SecretStr | None = None
     """Connection used by Alembic (schema owner role). Falls back to ``database_url``."""
 
+    api_token: SecretStr
+    """Bearer token required by ``/api/v1`` endpoints (single-user API key)."""
+
     cors_origins: tuple[str, ...] = (
         "http://localhost:8501",
         "http://127.0.0.1:8501",
@@ -36,6 +39,13 @@ class Settings(BaseSettings):
     def _require_psycopg_driver(cls, value: SecretStr | None) -> SecretStr | None:
         if value is not None and not value.get_secret_value().startswith(REQUIRED_DB_SCHEME):
             raise ValueError(f"Database URLs must use the '{REQUIRED_DB_SCHEME}' scheme.")
+        return value
+
+    @field_validator("api_token")
+    @classmethod
+    def _require_non_blank_token(cls, value: SecretStr) -> SecretStr:
+        if not value.get_secret_value().strip():
+            raise ValueError("API_TOKEN must not be empty.")
         return value
 
     @property

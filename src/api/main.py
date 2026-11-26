@@ -5,12 +5,12 @@ Run locally with::
     uv run uvicorn api.main:app --reload
 """
 
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import text
 
-from api.dependencies import DbSession
+from api.dependencies import DbSession, verify_api_token
 from api.errors import register_exception_handlers
 from api.routers import categories, movements, summary
 from core.config import get_settings
@@ -61,8 +61,12 @@ def create_app() -> FastAPI:
         session.execute(text("SELECT 1"))
         return HealthResponse(status="ok", database="ok")
 
-    # Single mount point for all v1 endpoints (Step 5b attaches Bearer auth right here).
-    api_v1 = APIRouter(prefix=API_V1_PREFIX)
+    # Single mount point for all v1 endpoints: Bearer auth is enforced once here,
+    # while /health stays public for Docker healthchecks.
+    api_v1 = APIRouter(
+        prefix=API_V1_PREFIX,
+        dependencies=[Depends(verify_api_token)],
+    )
     api_v1.include_router(categories.router)
     api_v1.include_router(movements.router)
     api_v1.include_router(summary.router)

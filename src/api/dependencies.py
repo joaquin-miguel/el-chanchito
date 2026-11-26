@@ -1,16 +1,45 @@
-"""FastAPI dependency wiring.
+"""FastAPI dependency wiring: database session and Bearer token authentication.
 
-Database sessions are injected per request from here. In Step 5b (Bearer token auth),
-the authentication dependency will also live in this module and be attached once to
-the versioned router.
+All API authentication lives in ``verify_api_token`` so it stays isolated in a single
+point and can evolve later without touching any endpoint.
 """
 
+import secrets
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from core.config import get_settings
 from core.db import get_session
 
 DbSession = Annotated[Session, Depends(get_session)]
 """Transactional SQLAlchemy session scoped to a single HTTP request."""
+
+# auto_error=False lets us always return HTTP 401 (with WWW-Authenticate) instead of
+# FastAPI's default behavior when the Authorization header is missing.
+_bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def verify_api_token(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer_scheme)],
+) -> None:
+    """Verify the Bearer token against ``API_TOKEN`` from settings in constant time.
+
+    Raises:
+        HTTPException: 401 Unauthorized when the header is missing, uses another scheme,
+            or the token does not match.
+    """
+    expected_token = get_settings().api_token.get_secret_value()
+    is_valid = (
+        credentials is not None
+        and credentials.scheme.lower() == "bearer"
+        and secrets.compare_digest(credentials.credentials, expected_token)
+    )
+    if not is_valid:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token de acceso inválido o ausente.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
