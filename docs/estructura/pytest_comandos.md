@@ -108,9 +108,9 @@ uv run pytest --collect-only -q       # versión compacta
 uv run pytest --fixtures              # lista los fixtures disponibles
 ```
 
-En `TestRoundingInvariant`, `FEASIBLE` genera solo las combinaciones válidas (donde cada cuota
-recibe al menos 1 centavo) y las cruza con 5 tasas de interés: así cada caso recolectado es una
-verificación real, sin casos omitidos (`skipped`).
+En `TestRoundingInvariant`, `ROUNDING_CASES` define 8 casos borde con nombres legibles
+(`classic-100-in-3`, `prime-11-high-precision-rate`, `max-numeric-14-2-and-120`, etc.), así cada
+caso recolectado es claro y mantiene el 100% de cobertura sobre `domain/installments.py`.
 
 ---
 
