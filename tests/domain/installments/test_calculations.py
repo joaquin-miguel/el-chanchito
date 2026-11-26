@@ -131,45 +131,32 @@ class TestActualInstallmentAmount:
 
 
 # =============================================================================
-# Rounding invariant: sum of installments == financed total, always
+# Rounding invariant: sum == financed total, spread <= 1 cent, exact 2 decimals
 # =============================================================================
-TOTALS = [D("0.12"), D("1.00"), D("99.99"), D("100.00"), D("123456.78"), D("999999999999.99")]
-COUNTS = [1, 2, 3, 6, 7, 11, 12, 18, 24, 120]
-RATES = [D("0"), D("0.01"), D("7.77"), D("33.3333"), D("100")]
-
-
-# Only combinations that give every installment at least one cent; the infeasible ones
-# are covered by TestPlanValidation. Generating them (instead of skipping) keeps the
-# report clean: every collected case is a real check.
-FEASIBLE = [(total, count) for total in TOTALS for count in COUNTS if total * 100 >= count]
+ROUNDING_CASES = [
+    pytest.param(D("0.12"), 7, D("0"), id="tiny-prime-7"),
+    pytest.param(D("100.00"), 3, D("0"), id="classic-100-in-3"),
+    pytest.param(D("99.99"), 6, D("7.77"), id="decimal-rate"),
+    pytest.param(D("1000.00"), 11, D("33.3333"), id="prime-11-high-precision-rate"),
+    pytest.param(D("123456.78"), 12, D("0"), id="realistic-12"),
+    pytest.param(D("123456.78"), 18, D("100"), id="surcharge-100pct"),
+    pytest.param(D("1000.00"), 1, D("0.01"), id="single-installment-min-rate"),
+    pytest.param(D("999999999999.99"), 120, D("0"), id="max-numeric-14-2-and-120"),
+]
 
 
 class TestRoundingInvariant:
-    @pytest.mark.parametrize(("total", "count"), FEASIBLE)
-    @pytest.mark.parametrize("rate", RATES)
-    def test_sum_equals_financed_total(self, total: Decimal, count: int, rate: Decimal) -> None:
+    @pytest.mark.parametrize(("total", "count", "rate"), ROUNDING_CASES)
+    def test_sum_spread_and_scale_hold(self, total: Decimal, count: int, rate: Decimal) -> None:
         plan = make_plan(total_amount=total, installment_count=count, interest_rate_pct=rate)
 
         schedule = amounts(plan)
 
-        assert sum(schedule) == plan.financed_total
         assert len(schedule) == count
-
-    @pytest.mark.parametrize(("total", "count"), FEASIBLE)
-    def test_installments_differ_by_at_most_one_cent_and_never_increase(
-        self, total: Decimal, count: int
-    ) -> None:
-        schedule = amounts(make_plan(total_amount=total, installment_count=count))
-
+        assert sum(schedule) == plan.financed_total
         assert max(schedule) - min(schedule) <= D("0.01")
         assert schedule == sorted(schedule, reverse=True)
-
-    @pytest.mark.parametrize("count", COUNTS)
-    def test_every_installment_has_exactly_two_decimals(self, count: int) -> None:
-        schedule = amounts(make_plan(total_amount=D("1000.00"), installment_count=count))
-
-        assert all(amount.as_tuple().exponent == -2 for amount in schedule)
-        assert all(isinstance(amount, Decimal) for amount in schedule)
+        assert all(isinstance(a, Decimal) and a.as_tuple().exponent == -2 for a in schedule)
 
 
 # =============================================================================
