@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from api.dependencies import DbSession, verify_api_token
 from api.errors import register_exception_handlers
-from api.routers import categories, movements, summary
+from api.routers import categories, fixed_expenses, movements, summary
 from core.config import get_settings
 
 API_V1_PREFIX = "/api/v1"
@@ -44,7 +44,7 @@ def create_app() -> FastAPI:
         CORSMiddleware,
         allow_origins=list(settings.cors_origins),
         allow_credentials=False,
-        allow_methods=["GET", "POST"],
+        allow_methods=["GET", "POST", "PUT", "PATCH"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -68,6 +68,7 @@ def create_app() -> FastAPI:
         dependencies=[Depends(verify_api_token)],
     )
     api_v1.include_router(categories.router)
+    api_v1.include_router(fixed_expenses.router)
     api_v1.include_router(movements.router)
     api_v1.include_router(summary.router)
     application.include_router(api_v1)
