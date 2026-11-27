@@ -1,0 +1,133 @@
+"""Unit tests for Streamlit formatting and input-normalization helpers."""
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+
+from app.formatting import (
+    evaluate_budget_health,
+    format_ars,
+    format_month_label,
+    format_percent,
+    format_usd,
+    normalize_decimal_input,
+    progress_percent,
+    usage_percentage,
+)
+from domain.schemas import MonthlySummary
+
+D = Decimal
+
+
+def _make_summary(
+    *,
+    income_ars: str,
+    fixed: str = "0.00",
+    installments: str = "0.00",
+    variable: str = "0.00",
+) -> MonthlySummary:
+    inc = D(income_ars)
+    fix = D(fixed)
+    inst = D(installments)
+    var = D(variable)
+    total = fix + inst + var
+    return MonthlySummary(
+        month=date(2026, 11, 1),
+        income_ars=inc,
+        income_usd=D("0.00"),
+        fixed_expenses=fix,
+        variable_expenses=var,
+        installments=inst,
+        total_expenses=total,
+        balance_ars=inc - total,
+        installment_items=(),
+    )
+
+
+class TestFormatting:
+    def test_formats_ars_and_usd_in_argentine_style(self) -> None:
+        assert format_ars(D("1234567.89")) == "$ 1.234.567,89"
+        assert format_ars(D("-500.00")) == "-$ 500,00"
+        assert format_usd(D("250.5")) == "USD 250,50"
+
+    def test_formats_spanish_month_label(self) -> None:
+        assert format_month_label(date(2026, 11, 1)) == "Noviembre 2026"
+
+    @pytest.mark.parametrize(
+        ("raw", "expected"),
+        [
+            ("2500", "2500"),
+            ("2500,50", "2500.50"),
+            ("$ 1.250,50", "1250.50"),
+            ("  1250.50 ", "1250.50"),
+        ],
+    )
+    def test_normalizes_decimal_inputs_without_float(self, raw: str, expected: str) -> None:
+        assert normalize_decimal_input(raw) == expected
+
+    @pytest.mark.parametrize("bad", ["", "   ", "abc", "NaN", "Infinity"])
+    def test_rejects_invalid_decimal_inputs(self, bad: str) -> None:
+        with pytest.raises(ValueError, match="valor"):
+            normalize_decimal_input(bad)
+
+    def test_usage_percentage_and_clamped_progress(self) -> None:
+        assert usage_percentage(D("100.00"), D("0.00")) is None
+        assert progress_percent(None) == 0
+
+        pct = usage_percentage(D("315033.34"), D("1000000.00"))
+        assert pct == D("31.5")
+        assert progress_percent(pct) == 32
+
+        over = usage_percentage(D("1200.00"), D("1000.00"))
+        assert over == D("120.0")
+        assert progress_percent(over) == 100
+        assert format_percent(D("31.5")) == "31,5 %"
+
+
+class TestBudgetHealth503020:
+    def test_zero_income_triggers_no_alerts(self) -> None:
+        health = evaluate_budget_health(_make_summary(income_ars="0.00", variable="5000.00"))
+
+        assert health.committed_pct is None
+        assert health.variable_pct is None
+        assert health.savings_pct is None
+        assert not health.committed_over_limit
+        assert not health.variable_over_limit
+        assert not health.savings_on_target
+
+    def test_exact_50_30_20_boundaries_are_healthy(self) -> None:
+        # 300k fixed + 200k installments = 50%, 300k variable = 30%, 200k balance = 20%.
+        health = evaluate_budget_health(
+            _make_summary(
+                income_ars="1000000.00",
+                fixed="300000.00",
+                installments="200000.00",
+                variable="300000.00",
+            )
+        )
+
+        assert health.committed_amount == D("500000.00")
+        assert health.committed_pct == D("50.0")
+        assert health.variable_pct == D("30.0")
+        assert health.savings_pct == D("20.0")
+        assert not health.committed_over_limit
+        assert not health.variable_over_limit
+        assert health.savings_on_target
+
+    def test_flags_committed_and_variable_over_limits_in_red(self) -> None:
+        health = evaluate_budget_health(
+            _make_summary(
+                income_ars="1000000.00",
+                fixed="400000.00",
+                installments="150000.00",
+                variable="350000.00",
+            )
+        )
+
+        assert health.committed_pct == D("55.0")
+        assert health.variable_pct == D("35.0")
+        assert health.savings_pct == D("10.0")
+        assert health.committed_over_limit
+        assert health.variable_over_limit
+        assert not health.savings_on_target

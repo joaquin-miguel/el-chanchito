@@ -1,0 +1,42 @@
+"""Streamlit multipage entrypoint.
+
+Run locally (with FastAPI running in another terminal)::
+
+    uv run streamlit run src/app/main.py
+"""
+
+import streamlit as st
+
+from app.views.analisis import render_analisis
+from app.views.inicio import render_inicio
+
+
+def main() -> None:
+    """Configure wide page metadata and mount 'Inicio' and 'Análisis' navigation."""
+    st.set_page_config(
+        page_title="el-chanchito",
+        page_icon="🐷",
+        layout="wide",
+    )
+    navigation = st.navigation(
+        [
+            st.Page(
+                render_inicio,
+                title="Inicio",
+                icon=":material/home:",
+                url_path="inicio",
+                default=True,
+            ),
+            st.Page(
+                render_analisis,
+                title="Análisis",
+                icon=":material/bar_chart:",
+                url_path="analisis",
+            ),
+        ]
+    )
+    navigation.run()
+
+
+if __name__ == "__main__":
+    main()

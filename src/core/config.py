@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     api_token: SecretStr
     """Bearer token required by ``/api/v1`` endpoints (single-user API key)."""
 
+    api_base_url: str = "http://127.0.0.1:8000"
+    """Base URL used by HTTP clients (Streamlit, future Telegram bot) to reach the API."""
+
     cors_origins: tuple[str, ...] = (
         "http://localhost:8501",
         "http://127.0.0.1:8501",
@@ -47,6 +50,14 @@ class Settings(BaseSettings):
         if not value.get_secret_value().strip():
             raise ValueError("API_TOKEN must not be empty.")
         return value
+
+    @field_validator("api_base_url")
+    @classmethod
+    def _normalize_api_base_url(cls, value: str) -> str:
+        cleaned = value.strip().rstrip("/")
+        if not cleaned.startswith(("http://", "https://")):
+            raise ValueError("API_BASE_URL must start with 'http://' or 'https://'.")
+        return cleaned
 
     @property
     def effective_migrations_url(self) -> str:

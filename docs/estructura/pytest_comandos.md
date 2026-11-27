@@ -17,6 +17,9 @@ tests/
 │   ├── conftest.py                        ← fixtures client (autenticado) y unauthenticated_client
 │   ├── test_api.py                        ← endpoints HTTP, códigos 201/404/422, CORS, /health y /docs
 │   └── test_auth.py                       ← Bearer token (401 sin token / inválido, 200 válido, /health público)
+├── app/
+│   ├── test_api_client.py                 ← cliente HTTP (MockTransport): Bearer header y errores 401/422/conexión
+│   └── test_formatting.py                 ← formato ARS/USD, normalización decimal sin float y % usado
 ├── core/
 │   └── test_clock.py                      ← zona horaria única (Buenos Aires) y fechas naive
 ├── domain/
