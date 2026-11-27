@@ -65,10 +65,11 @@ def _current_year_month_selector(*, default: date) -> date:
     col_month, _spacer = st.columns([1, 3])
     with col_month:
         month_name = st.selectbox(
-            f"Mes ({default.year})",
+            "Mes",
             options=list(MONTH_NAMES_ES),
             index=default.month - 1,
             key="summary_month",
+            label_visibility="collapsed",
         )
     month_number = MONTH_NAMES_ES.index(month_name) + 1
     return date(default.year, month_number, 1)
@@ -141,7 +142,7 @@ def _render_summary(summary: MonthlySummary) -> None:
             )
         )
         _kpi_card(
-            label="Fijos + Cuotas (≤ 50 %)",
+            label="Fijos + Cuotas",
             value=format_ars(health.committed_amount),
             subtitle=committed_sub,
             color="red" if health.committed_over_limit else None,
@@ -154,7 +155,7 @@ def _render_summary(summary: MonthlySummary) -> None:
             else "Gastos diarios del mes"
         )
         _kpi_card(
-            label="Variables (≤ 30 %)",
+            label="Variables",
             value=format_ars(summary.variable_expenses),
             subtitle=variable_sub,
             color="red" if health.variable_over_limit else None,
@@ -172,7 +173,7 @@ def _render_summary(summary: MonthlySummary) -> None:
         elif summary.balance_ars < ZERO:
             balance_color = "red"
         _kpi_card(
-            label="Sobrante (≥ 20 %)",
+            label="Sobrante (ARS)",
             value=format_ars(summary.balance_ars),
             subtitle=balance_sub,
             color=balance_color,
@@ -226,6 +227,10 @@ def _render_summary(summary: MonthlySummary) -> None:
 
 
 def _render_variable_expense_form(client: ChanchitoApiClient, category_names: list[str]) -> None:
+    st.caption(
+        "Gastos del día a día (supermercado, café, transporte). "
+        "Solo monto y categoría son obligatorios."
+    )
     with st.form("variable_expense_form", clear_on_submit=True):
         col_amount, col_category = st.columns(2)
         with col_amount:
@@ -264,6 +269,10 @@ def _render_variable_expense_form(client: ChanchitoApiClient, category_names: li
 
 
 def _render_income_form(client: ChanchitoApiClient) -> None:
+    st.caption(
+        "Sueldo, bonos u otros ingresos en ARS o USD. "
+        "Los ingresos en ARS son la base para el sobrante y la regla 50/30/20."
+    )
     with st.form("income_form", clear_on_submit=True):
         col_amount, col_currency = st.columns([2, 1])
         with col_amount:
@@ -312,6 +321,10 @@ def _render_installment_form(
     category_names: list[str],
     default_month: date,
 ) -> None:
+    st.caption(
+        "Compras con tarjeta en cuotas. Se cargan una sola vez y el sistema calcula "
+        "automáticamente qué cuota corresponde a cada mes."
+    )
     # Step 1: force explicit choice of pricing mode before revealing the form.
     pricing_mode = st.radio(
         "1. Elegí cómo se calcula la financiación *",
