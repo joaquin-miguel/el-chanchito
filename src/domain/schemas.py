@@ -197,6 +197,59 @@ class InstallmentPurchaseRead(BaseModel):
 
 
 # -----------------------------------------------------------------------------
+# Fixed expenses (subscriptions & recurring bills with SCD Type 2 validity)
+# -----------------------------------------------------------------------------
+class FixedExpenseCreate(BaseModel):
+    """Payload to register a recurring fixed expense or subscription."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    concept: RequiredConcept
+    category: CategoryName
+    amount: PositiveMoney
+    valid_from: StrictDate = Field(default_factory=today)
+    valid_to: StrictDate | None = None
+
+    @model_validator(mode="after")
+    def _check_validity_order(self) -> Self:
+        if self.valid_to is not None and self.valid_to < self.valid_from:
+            raise ValueError("valid_to cannot be earlier than valid_from.")
+        return self
+
+
+class FixedExpenseUpdateAmount(BaseModel):
+    """Payload to update a fixed expense's amount preserving historical rows (SCD2)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    new_amount: PositiveMoney
+    effective_from: StrictDate = Field(default_factory=today)
+
+
+class FixedExpenseClose(BaseModel):
+    """Payload to end an active fixed expense on ``valid_to``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    valid_to: StrictDate = Field(default_factory=today)
+
+
+class FixedExpenseRead(BaseModel):
+    """A persisted fixed expense validity row."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    concept: str
+    category_id: int
+    category: str
+    amount: Decimal
+    valid_from: date
+    valid_to: date | None
+    created_at: datetime
+
+
+# -----------------------------------------------------------------------------
 # Monthly summary
 # -----------------------------------------------------------------------------
 class MonthlyInstallmentItem(BaseModel):
