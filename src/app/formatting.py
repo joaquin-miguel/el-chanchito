@@ -8,7 +8,10 @@ from datetime import date
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Final
 
+from pydantic import BaseModel, ConfigDict
+
 from domain.money import CENT, HUNDRED, ZERO
+from domain.schemas import MonthlySummary
 
 MONTH_NAMES_ES: Final[tuple[str, ...]] = (
     "Enero",
@@ -26,6 +29,29 @@ MONTH_NAMES_ES: Final[tuple[str, ...]] = (
 )
 
 TENTH: Final = Decimal("0.1")
+COMMITTED_LIMIT_PCT: Final = Decimal("50")
+VARIABLE_LIMIT_PCT: Final = Decimal("30")
+SAVINGS_GOAL_PCT: Final = Decimal("20")
+
+
+class BudgetHealth(BaseModel):
+    """50/30/20 health evaluation for a monthly summary (ARS cash flow).
+
+    Rules:
+    * Committed expenses (``fixed_expenses + installments``) > 50% -> over limit (red).
+    * Variable expenses > 30% -> over limit (red).
+    * Balance (savings) >= 20% -> on target (green).
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    committed_amount: Decimal
+    committed_pct: Decimal | None
+    variable_pct: Decimal | None
+    savings_pct: Decimal | None
+    committed_over_limit: bool
+    variable_over_limit: bool
+    savings_on_target: bool
 
 
 def _format_number_es(amount: Decimal) -> str:
@@ -100,3 +126,37 @@ def progress_percent(usage_pct: Decimal | None) -> int:
         return 0
     rounded = int(usage_pct.to_integral_value(rounding=ROUND_HALF_UP))
     return min(max(rounded, 0), 100)
+
+
+def format_percent(value: Decimal) -> str:
+    """Format a percentage in Spanish style (e.g. ``Decimal('31.5')`` -> ``'31,5 %'``)."""
+    return f"{str(value).replace('.', ',')} %"
+
+
+def evaluate_budget_health(summary: MonthlySummary) -> BudgetHealth:
+    """Evaluate the 50/30/20 rule against ``summary`` (returns neutral flags when income is 0)."""
+    committed = (summary.fixed_expenses + summary.installments).quantize(CENT)
+    if summary.income_ars <= ZERO:
+        return BudgetHealth(
+            committed_amount=committed,
+            committed_pct=None,
+            variable_pct=None,
+            savings_pct=None,
+            committed_over_limit=False,
+            variable_over_limit=False,
+            savings_on_target=False,
+        )
+
+    committed_pct = usage_percentage(committed, summary.income_ars)
+    variable_pct = usage_percentage(summary.variable_expenses, summary.income_ars)
+    savings_pct = usage_percentage(summary.balance_ars, summary.income_ars)
+
+    return BudgetHealth(
+        committed_amount=committed,
+        committed_pct=committed_pct,
+        variable_pct=variable_pct,
+        savings_pct=savings_pct,
+        committed_over_limit=(committed_pct is not None and committed_pct > COMMITTED_LIMIT_PCT),
+        variable_over_limit=variable_pct is not None and variable_pct > VARIABLE_LIMIT_PCT,
+        savings_on_target=savings_pct is not None and savings_pct >= SAVINGS_GOAL_PCT,
+    )

@@ -1,8 +1,8 @@
-# Fase 1 · Paso 6: Interfaz en Streamlit (página "Hoy")
+# Fase 1 · Paso 6: Interfaz en Streamlit (página "Inicio")
 
-Guía de lo construido en la rama `feat/streamlit-hoy`: aplicación multipágina en Streamlit que
-consume la API FastAPI con Bearer token, muestra indicadores en vivo del mes y permite cargar
-gastos variables, ingresos y compras en cuotas.
+Guía de lo construido en la rama `feat/streamlit-hoy`: aplicación multipágina en Streamlit
+(`layout="wide"`) que consume la API FastAPI con Bearer token, muestra indicadores en vivo con
+regla 50/30/20 y permite cargar gastos variables, ingresos y compras en cuotas.
 
 ---
 
@@ -13,39 +13,42 @@ tu FastAPI usando `API_BASE_URL` y `API_TOKEN` del `.env`.
 
 ```
 src/app/
-├── main.py          ← entrypoint: st.set_page_config() y st.navigation("Hoy", "Análisis")
+├── main.py          ← entrypoint: layout="wide" y st.navigation("Inicio", "Análisis")
 ├── api_client.py    ← cliente HTTP (httpx2) con Bearer token y traducción de errores
-├── formatting.py    ← funciones puras: "$ 12.500,50", coma → punto, % usado (cero float)
+├── formatting.py    ← funciones puras: "$ 12.500,50", coma → punto, regla 50/30/20 (cero float)
 └── views/
-    ├── hoy.py       ← selector de mes, KPIs en vivo, barra de % usado y 3 pestañas de carga
-    └── analisis.py  ← placeholder limpio para la Fase 2 (gráficos sobre marts de dbt)
+    ├── inicio.py    ← selector de mes (año actual fijo), tarjetas 50/30/20 y 3 pestañas de carga
+    └── analisis.py  ← placeholder limpio para la Fase 2 (gráficos sobre marts de dbt y otros años)
 ```
 
 ---
 
-## 2. Decisiones clave que conviene entender
+## 2. Decisiones clave y mejoras aplicadas
 
 1. **Cero `float` también en la interfaz:**
    - En Streamlit, `st.number_input` devuelve `float` de Python. Por eso los montos se cargan con
      `st.text_input` y pasan por `normalize_decimal_input()` (`"2500,50"` o `"$ 1.250,50"` →
      `"1250.50"`), viajando a FastAPI como string numérico exacto.
    - Incluso `st.progress(...)` recibe un entero `0..100` (`progress_percent()`), no un `float`.
-2. **Actualización en vivo sin recargar a mano (`st.rerun()`):**
-   - En Streamlit, cada interacción ejecuta el script de arriba hacia abajo. Como los indicadores
-     del mes se dibujan *arriba* de los formularios, apenas se guarda un movimiento guardamos el
-     mensaje de confirmación en `st.session_state["flash_success"]` y llamamos a `st.rerun()`.
-   - Así, en el mismo instante se vuelve a consultar `GET /api/v1/summary`, se actualizan el
-     sobrante y el `% usado`, se limpia el formulario (`clear_on_submit=True`) y aparece el banner
-     verde arriba.
-3. **Selector de modalidad de cuotas fuera de `st.form`:**
-   - Dentro de un `st.form`, los widgets no re-renderizan hasta apretar el botón de envío. Al dejar
-     el `st.radio("Modalidad de financiación")` justo arriba del formulario, cambiar entre *Sin
-     interés*, *Con recargo (%)* y *Monto real por cuota* muestra u oculta el campo correspondiente
-     al instante.
-4. **Dependencia HTTP (`httpx2`) en `dependencies` principales:**
-   - Antes `httpx2` estaba solo en el grupo `dev` (para `TestClient`). Lo promovimos a dependencias
-     de producción en `pyproject.toml` para usarlo en `ChanchitoApiClient` sin sumar paquetes
-     extra al `uv.lock`.
+2. **`layout="wide"` + tarjetas con borde (números sin recortes):**
+   - `st.metric` en `layout="centered"` recortaba montos de 6+ dígitos con `...`.
+   - Con `layout="wide"` y tarjetas `st.container(border=True)`, los números completos
+     (`$ 1.250.000,00`) se ven enteros y pueden colorearse directamente en rojo o verde.
+3. **Regla 50 / 30 / 20 en vivo (`evaluate_budget_health`):**
+   - **Fijos + Cuotas > 50 %** del ingreso → tarjeta en **ROJO** + mensaje de alerta.
+   - **Variables > 30 %** del ingreso → tarjeta en **ROJO** + mensaje de alerta.
+   - **Sobrante ≥ 20 %** del ingreso → tarjeta en **VERDE** + mensaje positivo.
+   - Si todavía no hay ingresos en ARS ese mes, no dispara falsas alertas.
+4. **Año fijo en `Inicio`:**
+   - El selector superior elige solo el **mes** del año actual (ver otros años queda para
+     **Análisis**). En el formulario de cuotas sí podés elegir mes y año para la primera cuota,
+     porque una compra en diciembre impacta en enero del año siguiente.
+5. **Compra en cuotas en 2 pasos (`index=None`):**
+   - `st.radio(..., index=None)` arranca sin selección previa: primero elegís *Sin interés*,
+     *Con recargo (%)* o *Monto real por cuota* y recién ahí se despliega el formulario adaptado.
+6. **Actualización en vivo sin recargar a mano (`st.rerun()`):**
+   - Apenas se guarda un movimiento, guardamos el mensaje en `st.session_state["flash_success"]`
+     y llamamos a `st.rerun()` para recalcular al instante las tarjetas de arriba.
 
 ---
 
@@ -63,28 +66,20 @@ uv run uvicorn api.main:app --reload
 uv run streamlit run src/app/main.py
 ```
 
-Abrí **http://localhost:8501** en tu navegador:
-- Cargá un ingreso (pestaña **Ingreso**) → vas a ver actualizarse al instante **Ingresos (ARS)**,
-  **Sobrante** y la barra de **% usado**.
-- Cargá un gasto variable (pestaña **Gasto variable**) → se recalcula el sobrante y el porcentaje
-  en vivo.
-- Cargá una compra en cuotas (pestaña **Compra en cuotas**) → si arranca este mes, aparece en
-  **Cuotas del mes** y en el desplegable con su etiqueta (`1/3`, `1/6`, etc.).
-
-> Si cerrás la Terminal 1 (la API), Streamlit no explota: te muestra un aviso claro indicando que
-> no pudo conectarse a `API_BASE_URL` y qué comando correr.
+Abrí **http://localhost:8501** en tu navegador. Si cerrás la Terminal 1 (la API), Streamlit no
+explota: muestra un aviso claro indicando que no pudo conectarse a `API_BASE_URL`.
 
 ---
 
 ## 4. Tests agregados (`tests/app/`)
 
-Son 17 casos rápidos (0,07 s) sin necesidad de levantar uvicorn ni Postgres:
-- [test_formatting.py](../../tests/app/test_formatting.py): formato de moneda argentina
-  (`$ 1.234.567,89`, negativos, USD), normalización de comas/puntos, rechazo de texto inválido y
-  cálculo de `% usado` (incluyendo ingresos en `0` y gastos > 100 %).
+Son 20 casos rápidos (0,06 s) sin necesidad de levantar uvicorn ni Postgres:
+- [test_formatting.py](../../tests/app/test_formatting.py): formato de moneda argentina,
+  normalización de comas/puntos, cálculo de `% usado` y los bordes exactos de la regla 50/30/20
+  (0 ingresos, 50/30/20 exacto y exceso en rojo).
 - [test_api_client.py](../../tests/app/test_api_client.py): usando `httpx2.MockTransport`,
-  verifica que siempre viaja `Authorization: Bearer ...`, que el monto se manda como string, y
-  que los errores `401`, `422` y API caída devuelven mensajes claros en español.
+  verifica Bearer token, envío de montos como string y traducción de errores `401`, `422` y
+  conexión caída.
 
 ```bash
 uv run pytest tests/app/ -v

@@ -6,15 +6,43 @@ from decimal import Decimal
 import pytest
 
 from app.formatting import (
+    evaluate_budget_health,
     format_ars,
     format_month_label,
+    format_percent,
     format_usd,
     normalize_decimal_input,
     progress_percent,
     usage_percentage,
 )
+from domain.schemas import MonthlySummary
 
 D = Decimal
+
+
+def _make_summary(
+    *,
+    income_ars: str,
+    fixed: str = "0.00",
+    installments: str = "0.00",
+    variable: str = "0.00",
+) -> MonthlySummary:
+    inc = D(income_ars)
+    fix = D(fixed)
+    inst = D(installments)
+    var = D(variable)
+    total = fix + inst + var
+    return MonthlySummary(
+        month=date(2026, 11, 1),
+        income_ars=inc,
+        income_usd=D("0.00"),
+        fixed_expenses=fix,
+        variable_expenses=var,
+        installments=inst,
+        total_expenses=total,
+        balance_ars=inc - total,
+        installment_items=(),
+    )
 
 
 class TestFormatting:
@@ -54,3 +82,52 @@ class TestFormatting:
         over = usage_percentage(D("1200.00"), D("1000.00"))
         assert over == D("120.0")
         assert progress_percent(over) == 100
+        assert format_percent(D("31.5")) == "31,5 %"
+
+
+class TestBudgetHealth503020:
+    def test_zero_income_triggers_no_alerts(self) -> None:
+        health = evaluate_budget_health(_make_summary(income_ars="0.00", variable="5000.00"))
+
+        assert health.committed_pct is None
+        assert health.variable_pct is None
+        assert health.savings_pct is None
+        assert not health.committed_over_limit
+        assert not health.variable_over_limit
+        assert not health.savings_on_target
+
+    def test_exact_50_30_20_boundaries_are_healthy(self) -> None:
+        # 300k fixed + 200k installments = 50%, 300k variable = 30%, 200k balance = 20%.
+        health = evaluate_budget_health(
+            _make_summary(
+                income_ars="1000000.00",
+                fixed="300000.00",
+                installments="200000.00",
+                variable="300000.00",
+            )
+        )
+
+        assert health.committed_amount == D("500000.00")
+        assert health.committed_pct == D("50.0")
+        assert health.variable_pct == D("30.0")
+        assert health.savings_pct == D("20.0")
+        assert not health.committed_over_limit
+        assert not health.variable_over_limit
+        assert health.savings_on_target
+
+    def test_flags_committed_and_variable_over_limits_in_red(self) -> None:
+        health = evaluate_budget_health(
+            _make_summary(
+                income_ars="1000000.00",
+                fixed="400000.00",
+                installments="150000.00",
+                variable="350000.00",
+            )
+        )
+
+        assert health.committed_pct == D("55.0")
+        assert health.variable_pct == D("35.0")
+        assert health.savings_pct == D("10.0")
+        assert health.committed_over_limit
+        assert health.variable_over_limit
+        assert not health.savings_on_target

@@ -8,20 +8,31 @@ Run locally (with FastAPI running in another terminal)::
 import streamlit as st
 
 from app.views.analisis import render_analisis
-from app.views.hoy import render_hoy
+from app.views.inicio import render_inicio
 
 
 def main() -> None:
-    """Configure page metadata and mount the 'Hoy' and 'Análisis' navigation."""
+    """Configure wide page metadata and mount 'Inicio' and 'Análisis' navigation."""
     st.set_page_config(
         page_title="el-chanchito",
         page_icon="🐷",
-        layout="centered",
+        layout="wide",
     )
     navigation = st.navigation(
         [
-            st.Page(render_hoy, title="Hoy", icon=":material/today:", default=True),
-            st.Page(render_analisis, title="Análisis", icon=":material/bar_chart:"),
+            st.Page(
+                render_inicio,
+                title="Inicio",
+                icon=":material/home:",
+                url_path="inicio",
+                default=True,
+            ),
+            st.Page(
+                render_analisis,
+                title="Análisis",
+                icon=":material/bar_chart:",
+                url_path="analisis",
+            ),
         ]
     )
     navigation.run()

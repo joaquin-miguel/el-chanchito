@@ -1,4 +1,4 @@
-"""'Hoy' page: live monthly indicators and quick movement registration forms.
+"""'Inicio' page: live monthly summary (50/30/20 health) and movement registration forms.
 
 Zero business logic and zero database imports: every read and write goes through
 ``ChanchitoApiClient`` against the FastAPI backend.
@@ -12,8 +12,10 @@ import streamlit as st
 from app.api_client import ApiClientError, ChanchitoApiClient
 from app.formatting import (
     MONTH_NAMES_ES,
+    evaluate_budget_health,
     format_ars,
     format_month_label,
+    format_percent,
     format_usd,
     normalize_decimal_input,
     progress_percent,
@@ -58,8 +60,22 @@ def _as_optional_date(value: object) -> date | None:
     return value if isinstance(value, date) else None
 
 
-def _month_selector(*, key_prefix: str, default: date) -> date:
-    """Compact Spanish month + year picker returning the first day of the chosen month."""
+def _current_year_month_selector(*, default: date) -> date:
+    """Month-only picker locked to the current year (other years live in 'Análisis')."""
+    col_month, _spacer = st.columns([1, 3])
+    with col_month:
+        month_name = st.selectbox(
+            f"Mes ({default.year})",
+            options=list(MONTH_NAMES_ES),
+            index=default.month - 1,
+            key="summary_month",
+        )
+    month_number = MONTH_NAMES_ES.index(month_name) + 1
+    return date(default.year, month_number, 1)
+
+
+def _month_and_year_selector(*, key_prefix: str, default: date) -> date:
+    """Month + year picker used for installment first-month selection (may cross years)."""
     col_month, col_year = st.columns([2, 1])
     with col_month:
         month_name = st.selectbox(
@@ -69,7 +85,7 @@ def _month_selector(*, key_prefix: str, default: date) -> date:
             key=f"{key_prefix}_month",
         )
     with col_year:
-        years = list(range(default.year - 2, default.year + 6))
+        years = list(range(default.year - 1, default.year + 6))
         year = st.selectbox(
             "Año",
             options=years,
@@ -80,33 +96,120 @@ def _month_selector(*, key_prefix: str, default: date) -> date:
     return date(year, month_number, 1)
 
 
+def _kpi_card(
+    *,
+    label: str,
+    value: str,
+    subtitle: str,
+    color: str | None = None,
+) -> None:
+    """Render a bordered KPI card so large numbers never truncate and can be color-coded."""
+    with st.container(border=True):
+        st.caption(label)
+        formatted_value = f":{color}[{value}]" if color else value
+        st.markdown(f"### {formatted_value}")
+        formatted_sub = f":{color}[{subtitle}]" if color else subtitle
+        st.caption(formatted_sub)
+
+
 def _render_summary(summary: MonthlySummary) -> None:
-    """Render live monthly KPIs, usage progress bar and active installments table."""
+    """Render live monthly KPIs with 50/30/20 colors, progress bar and installments table."""
     st.subheader(f"Resumen de {format_month_label(summary.month)}")
+    health = evaluate_budget_health(summary)
 
-    col_income, col_expenses, col_installments, col_balance = st.columns(4)
-    col_income.metric("Ingresos (ARS)", format_ars(summary.income_ars))
-    col_expenses.metric("Gastos totales", format_ars(summary.total_expenses))
-    col_installments.metric("Cuotas del mes", format_ars(summary.installments))
-    col_balance.metric("Sobrante (ARS)", format_ars(summary.balance_ars))
+    col_income, col_committed, col_variable, col_balance = st.columns(4)
 
-    breakdown = (
-        f"Fijos: {format_ars(summary.fixed_expenses)} · "
+    with col_income:
+        income_sub = (
+            f"+ {format_usd(summary.income_usd)} en USD"
+            if summary.income_usd > ZERO
+            else "Ingresos totales en ARS"
+        )
+        _kpi_card(
+            label="Ingresos (ARS)",
+            value=format_ars(summary.income_ars),
+            subtitle=income_sub,
+        )
+
+    with col_committed:
+        committed_sub = (
+            f"{format_percent(health.committed_pct)} del ingreso (tope 50 %)"
+            if health.committed_pct is not None
+            else (
+                f"Fijos {format_ars(summary.fixed_expenses)} · "
+                f"Cuotas {format_ars(summary.installments)}"
+            )
+        )
+        _kpi_card(
+            label="Fijos + Cuotas (≤ 50 %)",
+            value=format_ars(health.committed_amount),
+            subtitle=committed_sub,
+            color="red" if health.committed_over_limit else None,
+        )
+
+    with col_variable:
+        variable_sub = (
+            f"{format_percent(health.variable_pct)} del ingreso (tope 30 %)"
+            if health.variable_pct is not None
+            else "Gastos diarios del mes"
+        )
+        _kpi_card(
+            label="Variables (≤ 30 %)",
+            value=format_ars(summary.variable_expenses),
+            subtitle=variable_sub,
+            color="red" if health.variable_over_limit else None,
+        )
+
+    with col_balance:
+        balance_sub = (
+            f"{format_percent(health.savings_pct)} del ingreso (meta ≥ 20 %)"
+            if health.savings_pct is not None
+            else f"Gastos totales: {format_ars(summary.total_expenses)}"
+        )
+        balance_color: str | None = None
+        if health.savings_on_target:
+            balance_color = "green"
+        elif summary.balance_ars < ZERO:
+            balance_color = "red"
+        _kpi_card(
+            label="Sobrante (≥ 20 %)",
+            value=format_ars(summary.balance_ars),
+            subtitle=balance_sub,
+            color=balance_color,
+        )
+
+    st.caption(
+        f"Desglose · Fijos: {format_ars(summary.fixed_expenses)} · "
+        f"Cuotas: {format_ars(summary.installments)} · "
         f"Variables: {format_ars(summary.variable_expenses)} · "
-        f"Cuotas: {format_ars(summary.installments)}"
+        f"Total egresos: {format_ars(summary.total_expenses)}"
     )
-    if summary.income_usd > ZERO:
-        breakdown += f" · Ingresos en USD: {format_usd(summary.income_usd)}"
-    st.caption(breakdown)
+
+    # 50/30/20 informative banners
+    if health.committed_over_limit and health.committed_pct is not None:
+        st.error(
+            f"Tus gastos fijos y cuotas representan el **{format_percent(health.committed_pct)}** "
+            "de tus ingresos (superan el límite recomendado del 50 %)."
+        )
+    if health.variable_over_limit and health.variable_pct is not None:
+        st.error(
+            f"Tus gastos variables representan el **{format_percent(health.variable_pct)}** "
+            "de tus ingresos (superan el límite recomendado del 30 %)."
+        )
+    if health.savings_on_target and health.savings_pct is not None:
+        st.success(
+            f"¡Muy bien! Tu sobrante alcanza el **{format_percent(health.savings_pct)}** "
+            "de tus ingresos (cumplís la meta de ahorro del 20 %)."
+        )
 
     usage_pct = usage_percentage(summary.total_expenses, summary.income_ars)
     if usage_pct is None:
         st.progress(0, text="Porcentaje usado: — (cargá un ingreso en ARS para calcularlo)")
     else:
-        pct_text = str(usage_pct).replace(".", ",")
-        st.progress(progress_percent(usage_pct), text=f"Usaste el {pct_text} % de tus ingresos")
+        pct_text = format_percent(usage_pct)
+        st.progress(progress_percent(usage_pct), text=f"Usaste el {pct_text} de tus ingresos")
         if usage_pct > HUNDRED:
-            st.warning(f"Tus gastos superan los ingresos del mes ({pct_text} %).")
+            st.warning(f"Tus egresos totales superan los ingresos del mes ({pct_text}).")
 
     if summary.installment_items:
         with st.expander(f"Cuotas facturadas este mes ({len(summary.installment_items)})"):
@@ -209,15 +312,24 @@ def _render_installment_form(
     category_names: list[str],
     default_month: date,
 ) -> None:
-    # Placed outside st.form so switching mode immediately updates the extra input below.
+    # Step 1: force explicit choice of pricing mode before revealing the form.
     pricing_mode = st.radio(
-        "Modalidad de financiación",
+        "1. Elegí cómo se calcula la financiación *",
         options=list(_PRICING_MODES),
+        index=None,
         horizontal=True,
         key="installment_pricing_mode",
     )
+    if pricing_mode is None:
+        st.info(
+            "Seleccioná primero una modalidad (*Sin interés*, *Con recargo (%)* o "
+            "*Monto real por cuota*) para completar los detalles de la compra."
+        )
+        return
 
+    # Step 2: form tailored to the chosen pricing mode.
     with st.form("installment_form", clear_on_submit=True):
+        st.caption(f"2. Detalles de la compra ({pricing_mode})")
         col_concept, col_category = st.columns([2, 1])
         with col_concept:
             concept = st.text_input("Concepto *", placeholder="Ej. Zapatillas")
@@ -239,7 +351,9 @@ def _render_installment_form(
             )
 
         st.caption("Mes de impacto de la primera cuota (en el resumen de la tarjeta)")
-        first_month = _month_selector(key_prefix="installment_first", default=default_month)
+        first_month = _month_and_year_selector(
+            key_prefix="installment_first", default=default_month
+        )
 
         rate_raw = "0"
         actual_raw: str | None = None
@@ -290,15 +404,15 @@ def _render_installment_form(
     st.rerun()
 
 
-def render_hoy() -> None:
-    """Entrypoint for the 'Hoy' Streamlit page."""
-    st.title("🐷 el-chanchito · Hoy")
+def render_inicio() -> None:
+    """Entrypoint for the 'Inicio' Streamlit page."""
+    st.title("🐷 el-chanchito")
 
     flash = st.session_state.pop("flash_success", None)
     if isinstance(flash, str):
         st.success(flash)
 
-    selected_month = _month_selector(key_prefix="summary", default=current_month())
+    selected_month = _current_year_month_selector(default=current_month())
     client = _get_api_client()
 
     try:
