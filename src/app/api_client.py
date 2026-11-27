@@ -14,6 +14,7 @@ from core.exceptions import ElChanchitoError
 from domain.enums import Currency, IncomeType
 from domain.schemas import (
     CategoryRead,
+    FixedExpenseRead,
     IncomeRead,
     InstallmentPurchaseRead,
     MonthlySummary,
@@ -22,12 +23,17 @@ from domain.schemas import (
 
 DEFAULT_TIMEOUT_SECONDS: Final = 10
 _CATEGORY_LIST_ADAPTER = TypeAdapter(list[CategoryRead])
+_FIXED_EXPENSE_LIST_ADAPTER = TypeAdapter(list[FixedExpenseRead])
 
 _FIELD_LABELS_ES: Final[dict[str, str]] = {
     "amount": "monto",
+    "new_amount": "nuevo monto",
     "category": "categoría",
     "concept": "concepto",
     "occurred_on": "fecha",
+    "valid_from": "vigente desde",
+    "valid_to": "vigente hasta",
+    "effective_from": "fecha de cambio",
     "kind": "tipo",
     "currency": "moneda",
     "total_amount": "monto total",
@@ -213,3 +219,58 @@ class ChanchitoApiClient:
         }
         data = self._request("POST", "/api/v1/installments", json_body=payload)
         return InstallmentPurchaseRead.model_validate(data)
+
+    def get_fixed_expenses(self) -> list[FixedExpenseRead]:
+        """Fetch currently active fixed expenses and subscriptions."""
+        data = self._request("GET", "/api/v1/expenses/fixed")
+        return _FIXED_EXPENSE_LIST_ADAPTER.validate_python(data)
+
+    def create_fixed_expense(
+        self,
+        *,
+        concept: str,
+        category: str,
+        amount: str,
+        valid_from: date,
+        valid_to: date | None = None,
+    ) -> FixedExpenseRead:
+        """Register a new recurring fixed expense or subscription."""
+        payload: dict[str, Any] = {
+            "concept": concept,
+            "category": category,
+            "amount": amount,
+            "valid_from": valid_from.isoformat(),
+            "valid_to": valid_to.isoformat() if valid_to is not None else None,
+        }
+        data = self._request("POST", "/api/v1/expenses/fixed", json_body=payload)
+        return FixedExpenseRead.model_validate(data)
+
+    def update_fixed_expense_amount(
+        self,
+        fixed_expense_id: int,
+        *,
+        new_amount: str,
+        effective_from: date,
+    ) -> FixedExpenseRead:
+        """Update a fixed expense amount preserving history (SCD Type 2)."""
+        payload: dict[str, Any] = {
+            "new_amount": new_amount,
+            "effective_from": effective_from.isoformat(),
+        }
+        data = self._request(
+            "PUT", f"/api/v1/expenses/fixed/{fixed_expense_id}/amount", json_body=payload
+        )
+        return FixedExpenseRead.model_validate(data)
+
+    def close_fixed_expense(
+        self,
+        fixed_expense_id: int,
+        *,
+        valid_to: date,
+    ) -> FixedExpenseRead:
+        """Close an active fixed expense on ``valid_to``."""
+        payload: dict[str, Any] = {"valid_to": valid_to.isoformat()}
+        data = self._request(
+            "PATCH", f"/api/v1/expenses/fixed/{fixed_expense_id}/close", json_body=payload
+        )
+        return FixedExpenseRead.model_validate(data)
