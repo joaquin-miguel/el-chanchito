@@ -35,7 +35,7 @@ registros anteriores. En `negocio.gastos_fijos`, cada fila representa un tramo d
 | Repositorio | `src/repositories/fixed_expenses.py` | `list_active`, `get_by_id_with_category`, `has_overlapping_range`, `create` |
 | Servicio | `src/services/fixed_expenses.py` | `list_active_fixed_expenses`, `register_fixed_expense`, `update_fixed_expense_amount` (SCD2), `close_fixed_expense` |
 | API | `src/api/routers/fixed_expenses.py` + `main.py` | `GET/POST /api/v1/expenses/fixed`, `PUT /{id}/amount`, `PATCH /{id}/close` + métodos `PUT`/`PATCH` en CORS |
-| Interfaz | `src/app/api_client.py` + `views/inicio.py` | 4ª pestaña **Gastos fijos** con tabla de vigentes, acciones rápidas *Actualizar precio* / *Dar de baja* y formulario *Nuevo gasto fijo* |
+| Interfaz | `.streamlit/config.toml` + `src/app/main.py` + `api_client.py` + `views/fixed_expenses_tab.py` | Tema azul (`#1F6FEB`) para Guardar/Actualizar, botones rojos (`danger_*`) para Dar de baja, y 4ª pestaña **Gastos fijos** con botón `+ Nuevo gasto fijo` arriba, botones `✏️` y `🗑️` por fila y modales `@st.dialog` |
 | Tests | `tests/services/test_fixed_expenses.py` + `tests/api/test_fixed_expenses.py` | 10 tests cubriendo SCD2, mes anterior intacto, corrección el mismo día, solapamiento (`422`), baja y `404` |
 
 ---

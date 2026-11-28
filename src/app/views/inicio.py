@@ -21,12 +21,13 @@ from app.formatting import (
     progress_percent,
     usage_percentage,
 )
+from app.views.fixed_expenses_tab import render_fixed_expenses_tab
 from core.clock import current_month, today
 from core.config import get_settings
 from domain.enums import Currency, IncomeType
 from domain.installments import MAX_INSTALLMENT_COUNT, MIN_INSTALLMENT_COUNT
 from domain.money import HUNDRED, ZERO
-from domain.schemas import FixedExpenseRead, MonthlySummary
+from domain.schemas import MonthlySummary
 
 _INCOME_KIND_OPTIONS: Final[dict[str, IncomeType]] = {
     "Sueldo": IncomeType.SALARY,
@@ -417,143 +418,6 @@ def _render_installment_form(
     st.rerun()
 
 
-def _render_fixed_expenses_tab(
-    client: ChanchitoApiClient,
-    fixed_expenses: list[FixedExpenseRead],
-    category_names: list[str],
-) -> None:
-    st.caption(
-        "Suscripciones, alquiler o servicios recurrentes (sin fecha de fin). "
-        "Si cambia el precio, actualizalo acá sin perder el historial de meses anteriores."
-    )
-
-    if fixed_expenses:
-        rows = [
-            {
-                "Concepto": item.concept,
-                "Categoría": item.category,
-                "Monto": format_ars(item.amount),
-                "Vigente desde": item.valid_from.strftime("%d/%m/%Y"),
-                "Vigente hasta": (
-                    item.valid_to.strftime("%d/%m/%Y") if item.valid_to is not None else "Sin fin"
-                ),
-            }
-            for item in fixed_expenses
-        ]
-        st.table(rows)
-
-        col_update, col_close = st.columns(2)
-        open_ended = [item for item in fixed_expenses if item.valid_to is None]
-
-        with col_update:
-            st.markdown("##### Actualizar precio")
-            if not open_ended:
-                st.caption("No hay gastos fijos abiertos (sin fecha de fin) para actualizar.")
-            else:
-                labels = {
-                    f"{item.concept} ({format_ars(item.amount)})": item for item in open_ended
-                }
-                with st.form("fixed_update_amount_form", clear_on_submit=True):
-                    selected_label = st.selectbox("Gasto fijo *", options=list(labels))
-                    new_amount_raw = st.text_input(
-                        "Nuevo monto (ARS) *", placeholder="Ej. 18500 o 18500,50"
-                    )
-                    effective_raw = st.date_input(
-                        "Vigente desde", value=today(), format="DD/MM/YYYY"
-                    )
-                    update_submitted = st.form_submit_button("Actualizar monto", type="primary")
-
-                if update_submitted:
-                    chosen = labels[selected_label]
-                    try:
-                        updated = client.update_fixed_expense_amount(
-                            chosen.id,
-                            new_amount=normalize_decimal_input(new_amount_raw),
-                            effective_from=_as_date(effective_raw, fallback=today()),
-                        )
-                    except (ValueError, ApiClientError) as error:
-                        st.error(str(error))
-                    else:
-                        st.session_state["flash_success"] = (
-                            f"Precio actualizado: {updated.concept} → "
-                            f"{format_ars(updated.amount)} desde "
-                            f"{updated.valid_from.strftime('%d/%m/%Y')}."
-                        )
-                        st.rerun()
-
-        with col_close:
-            st.markdown("##### Dar de baja")
-            close_labels = {
-                f"{item.concept} ({format_ars(item.amount)})": item for item in fixed_expenses
-            }
-            with st.form("fixed_close_form", clear_on_submit=True):
-                close_label = st.selectbox("Gasto fijo *", options=list(close_labels))
-                valid_to_raw = st.date_input(
-                    "Último día de vigencia", value=today(), format="DD/MM/YYYY"
-                )
-                close_submitted = st.form_submit_button("Dar de baja")
-
-            if close_submitted:
-                chosen_close = close_labels[close_label]
-                try:
-                    closed = client.close_fixed_expense(
-                        chosen_close.id,
-                        valid_to=_as_date(valid_to_raw, fallback=today()),
-                    )
-                except (ValueError, ApiClientError) as error:
-                    st.error(str(error))
-                else:
-                    end_text = closed.valid_to.strftime("%d/%m/%Y") if closed.valid_to else ""
-                    st.session_state["flash_success"] = (
-                        f"Gasto fijo dado de baja: {closed.concept} (vigente hasta {end_text})."
-                    )
-                    st.rerun()
-
-        st.divider()
-    else:
-        st.info("Todavía no tenés gastos fijos o suscripciones cargadas.")
-
-    st.markdown("##### Nuevo gasto fijo")
-    with st.form("fixed_create_form", clear_on_submit=True):
-        col_concept, col_category = st.columns([2, 1])
-        with col_concept:
-            concept = st.text_input("Concepto *", placeholder="Ej. Plan celular, Spotify, Alquiler")
-        with col_category:
-            category = st.selectbox("Categoría *", options=category_names)
-
-        col_amount, col_from, col_to = st.columns(3)
-        with col_amount:
-            amount_raw = st.text_input("Monto mensual (ARS) *", placeholder="Ej. 15000")
-        with col_from:
-            valid_from_raw = st.date_input("Vigente desde", value=today(), format="DD/MM/YYYY")
-        with col_to:
-            valid_to_raw_new = st.date_input(
-                "Vigente hasta (opcional)", value=None, format="DD/MM/YYYY"
-            )
-
-        create_submitted = st.form_submit_button("Guardar gasto fijo", type="primary")
-
-    if not create_submitted:
-        return
-
-    try:
-        created = client.create_fixed_expense(
-            concept=concept,
-            category=category,
-            amount=normalize_decimal_input(amount_raw),
-            valid_from=_as_date(valid_from_raw, fallback=today()),
-            valid_to=_as_optional_date(valid_to_raw_new),
-        )
-    except (ValueError, ApiClientError) as error:
-        st.error(str(error))
-        return
-
-    st.session_state["flash_success"] = (
-        f"Gasto fijo guardado: {created.concept} ({format_ars(created.amount)}/mes)."
-    )
-    st.rerun()
-
-
 def render_inicio() -> None:
     """Entrypoint for the 'Inicio' Streamlit page."""
     st.title("🐷 el-chanchito")
@@ -589,4 +453,4 @@ def render_inicio() -> None:
     with tab_installment:
         _render_installment_form(client, category_names, selected_month)
     with tab_fixed:
-        _render_fixed_expenses_tab(client, fixed_expenses, category_names)
+        render_fixed_expenses_tab(client, fixed_expenses, category_names)
