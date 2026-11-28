@@ -10,6 +10,23 @@ import streamlit as st
 from app.views.analisis import render_analisis
 from app.views.inicio import render_inicio
 
+# Any button whose key starts with "danger_" renders in red (reserved for destructive
+# actions like closing a fixed expense or deleting a movement).
+_DANGER_BUTTON_CSS = """
+<style>
+div[class*="st-key-danger_"] button {
+    background-color: #D9383A !important;
+    border-color: #D9383A !important;
+    color: #FFFFFF !important;
+}
+div[class*="st-key-danger_"] button:hover {
+    background-color: #B71C1C !important;
+    border-color: #B71C1C !important;
+    color: #FFFFFF !important;
+}
+</style>
+"""
+
 
 def main() -> None:
     """Configure wide page metadata and mount 'Inicio' and 'Análisis' navigation."""
@@ -18,6 +35,8 @@ def main() -> None:
         page_icon="🐷",
         layout="wide",
     )
+    st.markdown(_DANGER_BUTTON_CSS, unsafe_allow_html=True)
+
     navigation = st.navigation(
         [
             st.Page(

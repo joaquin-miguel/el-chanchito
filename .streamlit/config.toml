@@ -1,0 +1,5 @@
+# Tema visual de el-chanchito (paleta base editable en el futuro)
+[theme]
+# Azul para acciones positivas (Guardar / Actualizar).
+# El rojo queda reservado exclusivamente para botones destructivos (Dar de baja / Eliminar).
+primaryColor = "#1F6FEB"

@@ -21,6 +21,7 @@ from app.formatting import (
     progress_percent,
     usage_percentage,
 )
+from app.views.fixed_expenses_tab import render_fixed_expenses_tab
 from core.clock import current_month, today
 from core.config import get_settings
 from domain.enums import Currency, IncomeType
@@ -431,6 +432,7 @@ def render_inicio() -> None:
     try:
         summary = client.get_monthly_summary(month=selected_month)
         categories = client.get_categories()
+        fixed_expenses = client.get_fixed_expenses()
     except ApiClientError as error:
         st.error(str(error))
         st.info("Iniciá la API en otra terminal con: `uv run uvicorn api.main:app --reload`")
@@ -441,8 +443,8 @@ def render_inicio() -> None:
 
     st.subheader("Cargar movimiento")
     category_names = [cat.name for cat in categories]
-    tab_expense, tab_income, tab_installment = st.tabs(
-        ["Gasto variable", "Ingreso", "Compra en cuotas"]
+    tab_expense, tab_income, tab_installment, tab_fixed = st.tabs(
+        ["Gasto variable", "Ingreso", "Compra en cuotas", "Gastos fijos"]
     )
     with tab_expense:
         _render_variable_expense_form(client, category_names)
@@ -450,3 +452,5 @@ def render_inicio() -> None:
         _render_income_form(client)
     with tab_installment:
         _render_installment_form(client, category_names, selected_month)
+    with tab_fixed:
+        render_fixed_expenses_tab(client, fixed_expenses, category_names)
