@@ -1,0 +1,32 @@
+version: 2
+
+seeds:
+  - name: categorias_esperadas
+    description: >
+      Catálogo de referencia con las 10 categorías oficiales definidas en el brief.
+      Se usa para verificar que `negocio.categorias` contenga todas las categorías esperadas.
+    columns:
+      - name: nombre
+        description: Nombre oficial de la categoría en español.
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              arguments:
+                to: ref('stg_categorias')
+                field: categoria_nombre
+
+  - name: historico_mensual_ejemplo
+    description: >
+      Totales mensuales históricos 100 % sintéticos para el repositorio público.
+      Permite mostrar contexto previo al inicio de la carga detallada sin exponer datos reales.
+    columns:
+      - name: mes
+        description: Primer día del mes correspondiente (YYYY-MM-01).
+        data_tests:
+          - not_null
+          - unique
+      - name: gasto_total
+        description: Gasto mensual total sintético en ARS (NUMERIC(14,2)).
+        data_tests:
+          - not_null

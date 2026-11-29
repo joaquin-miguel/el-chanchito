@@ -1,0 +1,157 @@
+version: 2
+
+models:
+  - name: stg_categorias
+    description: Catálogo estandarizado de categorías de gasto.
+    columns:
+      - name: categoria_id
+        description: Identificador único de la categoría.
+        data_tests: [not_null, unique]
+      - name: categoria_nombre
+        description: Nombre legible de la categoría en español.
+        data_tests: [not_null, unique]
+
+  - name: stg_ingresos
+    description: Ingresos estandarizados con columna `mes` truncada al primer día.
+    columns:
+      - name: ingreso_id
+        description: Identificador único del ingreso.
+        data_tests: [not_null, unique]
+      - name: fecha
+        description: Fecha calendario del ingreso.
+        data_tests: [not_null]
+      - name: mes
+        description: Primer día del mes del ingreso (para agrupar mensualmente).
+        data_tests: [not_null]
+      - name: concepto
+        description: Descripción del ingreso.
+        data_tests: [not_null]
+      - name: tipo
+        description: Clasificación del ingreso.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["sueldo", "bono", "otro"]
+      - name: monto
+        description: Monto positivo en la moneda original (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: moneda
+        description: Código de moneda ISO 4217 sin espacios.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ARS", "USD"]
+
+  - name: stg_gastos_fijos
+    description: Tramos de vigencia (SCD Tipo 2) de gastos fijos y suscripciones.
+    columns:
+      - name: gasto_fijo_id
+        description: Identificador único del tramo de vigencia.
+        data_tests: [not_null, unique]
+      - name: concepto
+        description: Nombre del gasto fijo o suscripción.
+        data_tests: [not_null]
+      - name: categoria_id
+        description: Referencia a `stg_categorias`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_categorias')
+                field: categoria_id
+      - name: monto
+        description: Monto mensual vigente en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: vigente_desde
+        description: Fecha de inicio de la vigencia (inclusiva).
+        data_tests: [not_null]
+      - name: vigente_hasta
+        description: Fecha de fin de la vigencia (inclusiva); NULL si sigue activo.
+      - name: sin_fecha_fin
+        description: True cuando el tramo no tiene fecha de cierre definida.
+        data_tests: [not_null]
+
+  - name: stg_gastos_variables
+    description: Gastos diarios estandarizados con columna `mes`.
+    columns:
+      - name: gasto_variable_id
+        description: Identificador único del gasto variable.
+        data_tests: [not_null, unique]
+      - name: fecha
+        description: Fecha del gasto.
+        data_tests: [not_null]
+      - name: mes
+        description: Primer día del mes del gasto.
+        data_tests: [not_null]
+      - name: categoria_id
+        description: Referencia a `stg_categorias`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_categorias')
+                field: categoria_id
+      - name: monto
+        description: Monto en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+
+  - name: stg_compras_cuotas
+    description: Planes de compras en cuotas listos para expandir en `intermediate`.
+    columns:
+      - name: compra_cuota_id
+        description: Identificador único de la compra.
+        data_tests: [not_null, unique]
+      - name: concepto
+        description: Descripción de la compra.
+        data_tests: [not_null]
+      - name: categoria_id
+        description: Referencia a `stg_categorias`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_categorias')
+                field: categoria_id
+      - name: monto_total
+        description: Monto base antes de recargo (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: cant_cuotas
+        description: Cantidad total de cuotas (1..120).
+        data_tests: [not_null]
+      - name: mes_primera_cuota
+        description: Primer día del mes en que impacta la cuota 1.
+        data_tests: [not_null]
+      - name: tasa_interes_pct
+        description: Recargo total porcentual sobre el monto base (0 = sin interés).
+        data_tests: [not_null]
+
+  - name: stg_inversiones
+    description: Movimientos de inversión (compra/venta de USD y otros).
+    columns:
+      - name: inversion_id
+        description: Identificador único del movimiento.
+        data_tests: [not_null, unique]
+      - name: fecha
+        description: Fecha de la operación.
+        data_tests: [not_null]
+      - name: mes
+        description: Primer día del mes de la operación.
+        data_tests: [not_null]
+      - name: tipo
+        description: Tipo de movimiento de inversión.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["compra_usd", "venta_usd", "otro"]
+      - name: monto_ars
+        description: Monto en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: monto_usd
+        description: Monto en USD (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: cotizacion
+        description: Tipo de cambio aplicado en la operación (NUMERIC(12,4)).
+        data_tests: [not_null]
