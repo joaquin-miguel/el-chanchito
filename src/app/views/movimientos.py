@@ -6,6 +6,7 @@ from typing import Final
 import streamlit as st
 
 from app.api_client import ApiClientError, ChanchitoApiClient
+from app.components import as_date, as_optional_date, get_api_client
 from app.formatting import (
     MONTH_NAMES_ES,
     format_ars,
@@ -18,7 +19,6 @@ from app.formatting import (
 from app.views.fixed_expenses_tab import render_fixed_expenses_tab
 from app.views.movements_history import render_recent_movements
 from core.clock import current_month, today
-from core.config import get_settings
 from domain.enums import Currency, IncomeType
 from domain.installments import MAX_INSTALLMENT_COUNT, MIN_INSTALLMENT_COUNT
 from domain.money import ZERO
@@ -38,22 +38,6 @@ _PRICING_MODES: Final[tuple[str, ...]] = (
     _MODE_SURCHARGE,
     _MODE_ACTUAL_AMOUNT,
 )
-
-
-def _get_api_client() -> ChanchitoApiClient:
-    settings = get_settings()
-    return ChanchitoApiClient(
-        base_url=settings.api_base_url,
-        api_token=settings.api_token.get_secret_value(),
-    )
-
-
-def _as_date(value: object, *, fallback: date) -> date:
-    return value if isinstance(value, date) else fallback
-
-
-def _as_optional_date(value: object) -> date | None:
-    return value if isinstance(value, date) else None
 
 
 def _month_and_year_selector(*, key_prefix: str, default: date) -> date:
@@ -123,7 +107,7 @@ def _render_variable_expense_form(client: ChanchitoApiClient, category_names: li
         created = client.create_variable_expense(
             amount=amount,
             category=category,
-            occurred_on=_as_date(occurred_on_raw, fallback=today()),
+            occurred_on=as_date(occurred_on_raw, fallback=today()),
             concept=concept or None,
         )
     except (ValueError, ApiClientError) as error:
@@ -170,7 +154,7 @@ def _render_income_form(client: ChanchitoApiClient) -> None:
             concept=concept,
             kind=_INCOME_KIND_OPTIONS[kind_label],
             currency=Currency(currency_value),
-            occurred_on=_as_date(occurred_on_raw, fallback=today()),
+            occurred_on=as_date(occurred_on_raw, fallback=today()),
         )
     except (ValueError, ApiClientError) as error:
         st.error(str(error))
@@ -270,7 +254,7 @@ def _render_installment_form(
             first_installment_month=first_month,
             interest_rate_pct=interest_rate,
             actual_installment_amount=actual_amount,
-            purchase_date=_as_optional_date(purchase_date_raw),
+            purchase_date=as_optional_date(purchase_date_raw),
         )
     except (ValueError, ApiClientError) as error:
         st.error(str(error))
@@ -293,7 +277,7 @@ def render_movimientos() -> None:
         st.success(flash)
 
     active_month = current_month()
-    client = _get_api_client()
+    client = get_api_client()
 
     try:
         summary = client.get_monthly_summary(month=active_month)

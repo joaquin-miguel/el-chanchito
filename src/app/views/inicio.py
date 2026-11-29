@@ -10,7 +10,8 @@ from typing import Final
 import plotly.graph_objects as go
 import streamlit as st
 
-from app.api_client import ApiClientError, ChanchitoApiClient
+from app.api_client import ApiClientError
+from app.components import get_api_client, render_kpi_card
 from app.formatting import (
     MONTH_NAMES_ES,
     REFERENCE_DOLLAR_SHORT,
@@ -24,7 +25,6 @@ from app.formatting import (
     usage_percentage,
 )
 from core.clock import current_month
-from core.config import get_settings
 from domain.money import HUNDRED, ZERO
 from domain.schemas import BudgetRule, MonthlySummary, RatesSnapshot
 
@@ -32,14 +32,6 @@ _COLOR_INCOME: Final = "#2E7D32"
 _COLOR_FIXED: Final = "#5C6BC0"
 _COLOR_INSTALLMENTS: Final = "#E67E22"
 _COLOR_VARIABLE: Final = "#1F6FEB"
-
-
-def _get_api_client() -> ChanchitoApiClient:
-    settings = get_settings()
-    return ChanchitoApiClient(
-        base_url=settings.api_base_url,
-        api_token=settings.api_token.get_secret_value(),
-    )
 
 
 def _current_year_month_selector(*, default: date) -> date:
@@ -55,25 +47,6 @@ def _current_year_month_selector(*, default: date) -> date:
         )
     month_number = MONTH_NAMES_ES.index(month_name) + 1
     return date(default.year, month_number, 1)
-
-
-def _kpi_card(
-    *,
-    label: str,
-    value: str,
-    subtitle: str,
-    color: str | None = None,
-    extra_caption: str | None = None,
-) -> None:
-    """Render a bordered KPI card so large numbers never truncate and can be color-coded."""
-    with st.container(border=True):
-        st.caption(label)
-        formatted_value = f":{color}[{value}]" if color else value
-        st.markdown(f"### {formatted_value}")
-        formatted_sub = f":{color}[{subtitle}]" if color else subtitle
-        st.caption(formatted_sub)
-        if extra_caption:
-            st.caption(extra_caption)
 
 
 def _build_monthly_bars_chart(summary: MonthlySummary) -> go.Figure:
@@ -125,7 +98,7 @@ def _render_summary(
             if summary.income_usd > ZERO
             else "Ingresos totales en ARS"
         )
-        _kpi_card(
+        render_kpi_card(
             label="Ingresos (ARS)",
             value=format_ars(summary.income_ars),
             subtitle=income_sub,
@@ -140,7 +113,7 @@ def _render_summary(
                 f"Cuotas {format_ars(summary.installments)}"
             )
         )
-        _kpi_card(
+        render_kpi_card(
             label="Fijos + Cuotas",
             value=format_ars(health.committed_amount),
             subtitle=committed_sub,
@@ -153,7 +126,7 @@ def _render_summary(
             if health.variable_pct is not None
             else "Gastos diarios del mes"
         )
-        _kpi_card(
+        render_kpi_card(
             label="Variables",
             value=format_ars(summary.variable_expenses),
             subtitle=variable_sub,
@@ -181,7 +154,7 @@ def _render_summary(
                     f"≈ {format_usd(usd_equiv)} "
                     f"({ref_short} {format_ars(rates.reference_rate.sell)}{stale_suffix})"
                 )
-        _kpi_card(
+        render_kpi_card(
             label="Sobrante (ARS)",
             value=format_ars(summary.balance_ars),
             subtitle=balance_sub,
@@ -259,7 +232,7 @@ def render_inicio() -> None:
     st.title("🐷 el-chanchito")
 
     selected_month = _current_year_month_selector(default=current_month())
-    client = _get_api_client()
+    client = get_api_client()
 
     try:
         summary = client.get_monthly_summary(month=selected_month)

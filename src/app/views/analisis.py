@@ -11,9 +11,9 @@ from typing import Final
 import plotly.graph_objects as go
 import streamlit as st
 
-from app.api_client import ApiClientError, ChanchitoApiClient
+from app.api_client import ApiClientError
+from app.components import get_api_client, render_kpi_card
 from app.formatting import format_ars, format_month_label, format_usd
-from core.config import get_settings
 from domain.money import CENT, ZERO
 from domain.schemas import (
     CategoryExpenseRow,
@@ -30,25 +30,9 @@ _COLOR_SAVINGS: Final = "#1F6FEB"
 _COLOR_PAST: Final = "#9E9E9E"
 
 
-def _get_api_client() -> ChanchitoApiClient:
-    settings = get_settings()
-    return ChanchitoApiClient(
-        base_url=settings.api_base_url,
-        api_token=settings.api_token.get_secret_value(),
-    )
-
-
 def _to_plot_value(amount: Decimal) -> float:
     """Convert an already-computed ``Decimal`` for Plotly rendering (never for math)."""
     return float(amount)
-
-
-def _kpi_card(*, label: str, value: str, subtitle: str, color: str | None = None) -> None:
-    with st.container(border=True):
-        st.caption(label)
-        formatted = f":{color}[{value}]" if color else value
-        st.markdown(f"### {formatted}")
-        st.caption(subtitle)
 
 
 def _build_savings_chart(rows: list[SavingsEvolutionRow]) -> go.Figure:
@@ -172,7 +156,7 @@ def render_analisis() -> None:
         "`uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt`."
     )
 
-    client = _get_api_client()
+    client = get_api_client()
     try:
         all_savings = client.get_savings_evolution()
         committed_installments = client.get_committed_installments()
@@ -224,31 +208,37 @@ def render_analisis() -> None:
             if total_income_usd > ZERO
             else f"{len(savings_rows)} mes(es) con datos"
         )
-        _kpi_card(
-            label="Ingresos del período", value=format_ars(total_income_ars), subtitle=sub_inc
+        render_kpi_card(
+            label="Ingresos del período",
+            value=format_ars(total_income_ars),
+            subtitle=sub_inc,
+            color_subtitle=False,
         )
     with c2:
-        _kpi_card(
+        render_kpi_card(
             label="Egresos del período",
             value=format_ars(total_expenses),
             subtitle="Fijos + variables + cuotas",
+            color_subtitle=False,
         )
     with c3:
         savings_color = (
             "green" if total_savings > ZERO else ("red" if total_savings < ZERO else None)
         )
-        _kpi_card(
+        render_kpi_card(
             label="Ahorro acumulado (ARS)",
             value=format_ars(total_savings),
             subtitle="Ingresos menos egresos",
             color=savings_color,
+            color_subtitle=False,
         )
     with c4:
         future_count = sum(r.installment_count for r in committed_installments if r.is_future_month)
-        _kpi_card(
+        render_kpi_card(
             label="Cuotas futuras",
             value=format_ars(future_installments),
             subtitle=f"{future_count} cuota(s) por vencer",
+            color_subtitle=False,
         )
 
     st.divider()

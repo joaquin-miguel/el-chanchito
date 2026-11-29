@@ -1,21 +1,12 @@
 """'Gastos fijos' tab inside 'Inicio': clean list + per-row actions opening ``st.dialog`` modals."""
 
-from datetime import date
-
 import streamlit as st
 
 from app.api_client import ApiClientError, ChanchitoApiClient
+from app.components import as_date, as_optional_date
 from app.formatting import format_ars, normalize_decimal_input
 from core.clock import today
 from domain.schemas import FixedExpenseRead
-
-
-def _as_date(value: object, *, fallback: date) -> date:
-    return value if isinstance(value, date) else fallback
-
-
-def _as_optional_date(value: object) -> date | None:
-    return value if isinstance(value, date) else None
 
 
 @st.dialog("Nuevo gasto fijo")
@@ -45,8 +36,8 @@ def _open_create_dialog(client: ChanchitoApiClient, category_names: list[str]) -
             concept=concept,
             category=category,
             amount=normalize_decimal_input(amount_raw),
-            valid_from=_as_date(valid_from_raw, fallback=today()),
-            valid_to=_as_optional_date(valid_to_raw),
+            valid_from=as_date(valid_from_raw, fallback=today()),
+            valid_to=as_optional_date(valid_to_raw),
         )
     except (ValueError, ApiClientError) as error:
         st.error(str(error))
@@ -84,7 +75,7 @@ def _open_update_dialog(client: ChanchitoApiClient, item: FixedExpenseRead) -> N
         updated = client.update_fixed_expense_amount(
             item.id,
             new_amount=normalize_decimal_input(new_amount_raw),
-            effective_from=_as_date(effective_raw, fallback=today()),
+            effective_from=as_date(effective_raw, fallback=today()),
         )
     except (ValueError, ApiClientError) as error:
         st.error(str(error))
@@ -123,7 +114,7 @@ def _open_close_dialog(client: ChanchitoApiClient, item: FixedExpenseRead) -> No
     try:
         closed = client.close_fixed_expense(
             item.id,
-            valid_to=_as_date(valid_to_raw, fallback=today()),
+            valid_to=as_date(valid_to_raw, fallback=today()),
         )
     except (ValueError, ApiClientError) as error:
         st.error(str(error))
