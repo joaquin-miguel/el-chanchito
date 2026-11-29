@@ -23,9 +23,9 @@ MOCK_DOLARES = [
     },
     {
         "moneda": "USD",
-        "casa": "blue",
-        "compra": 1155.0,
-        "venta": 1175.0,
+        "casa": "oficial",
+        "compra": 1005.0,
+        "venta": 1045.5,
         "fechaActualizacion": "2026-11-29T12:00:00.000Z",
     },
 ]
@@ -49,8 +49,6 @@ def _build_rates_client(db_session: Session, transport: httpx2.BaseTransport) ->
 def _ok_transport(request: httpx2.Request) -> httpx2.Response:
     if request.url.path == "/v1/dolares":
         return httpx2.Response(200, text=json.dumps(MOCK_DOLARES))
-    if request.url.path == "/v1/cotizaciones":
-        return httpx2.Response(200, text="[]")
     return httpx2.Response(404)
 
 
@@ -85,18 +83,18 @@ class TestRatesEndpoints:
 
             updated = client.put(
                 "/api/v1/settings/reference-rate",
-                json={"reference_type": "blue"},
+                json={"reference_type": "oficial"},
             )
             assert updated.status_code == 200
-            assert updated.json() == {"reference_type": "blue"}
+            assert updated.json() == {"reference_type": "oficial"}
 
             rates_resp = client.get("/api/v1/rates")
             assert rates_resp.status_code == 200
-            assert rates_resp.json()["reference_type"] == "blue"
-            assert rates_resp.json()["reference_rate"]["sell"] == "1175.0000"
+            assert rates_resp.json()["reference_type"] == "oficial"
+            assert rates_resp.json()["reference_rate"]["sell"] == "1045.5000"
 
             invalid = client.put(
                 "/api/v1/settings/reference-rate",
-                json={"reference_type": "inexistente"},
+                json={"reference_type": "blue"},
             )
             assert invalid.status_code == 422

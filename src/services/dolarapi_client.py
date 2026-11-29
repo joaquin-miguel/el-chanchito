@@ -1,12 +1,11 @@
 """HTTP adapter for DolarAPI (``https://dolarapi.com``) using ``Decimal`` JSON parsing.
 
 Uses ``json.loads(..., parse_float=Decimal)`` so binary floats never touch exchange
-rates, and normalizes DolarAPI's ``casa`` names (``bolsa`` -> ``mep``,
-``contadoconliqui`` -> ``ccl``) to our domain vocabulary.
+rates, and tracks only USD MEP (DolarAPI's ``bolsa``) and USD Oficial. Regional
+currencies (EUR, BRL, CLP, UYU) will plug into this client when the Trips module lands.
 """
 
 import json
-import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -18,29 +17,14 @@ from core.clock import now, to_local, today
 from core.exceptions import ElChanchitoError
 from domain.enums import QuoteCurrency, ReferenceDollarType
 
-logger = logging.getLogger(__name__)
-
 DOLARAPI_SOURCE: Final = "dolarapi"
 DEFAULT_TIMEOUT_SECONDS: Final = 5
 RATE_QUANT: Final = Decimal("0.0001")
 
 _USD_HOUSE_MAP: Final[dict[str, ReferenceDollarType]] = {
-    "oficial": ReferenceDollarType.OFICIAL,
-    "blue": ReferenceDollarType.BLUE,
     "bolsa": ReferenceDollarType.MEP,
-    "contadoconliqui": ReferenceDollarType.CCL,
-    "tarjeta": ReferenceDollarType.TARJETA,
-    "cripto": ReferenceDollarType.CRIPTO,
+    "oficial": ReferenceDollarType.OFICIAL,
 }
-
-_OTHER_CURRENCIES: Final[frozenset[str]] = frozenset(
-    {
-        QuoteCurrency.EUR.value,
-        QuoteCurrency.BRL.value,
-        QuoteCurrency.CLP.value,
-        QuoteCurrency.UYU.value,
-    }
-)
 
 
 class DolarApiError(ElChanchitoError):
@@ -123,7 +107,7 @@ class DolarApiClient:
         return parsed
 
     def fetch_all(self) -> list[RawQuote]:
-        """Fetch USD variants (``/v1/dolares``) and regional currencies (``/v1/cotizaciones``)."""
+        """Fetch USD MEP and USD Oficial from ``/v1/dolares``."""
         snapshot_day = today()
         quotes: list[RawQuote] = []
 
@@ -150,38 +134,6 @@ class DolarApiClient:
             )
 
         if not quotes:
-            raise DolarApiError("DolarAPI no devolvió ninguna cotización de USD válida.")
-
-        # Secondary endpoint for EUR/BRL/CLP/UYU: keep USD quotes if this one fails transiently.
-        try:
-            other_payload = self._get_json_list("/v1/cotizaciones")
-        except DolarApiError:
-            logger.warning(
-                "DolarAPI /v1/cotizaciones unavailable; continuing with USD quotes only."
-            )
-            return quotes
-
-        for item in other_payload:
-            code = str(item.get("moneda", "")).strip().upper()
-            if code not in _OTHER_CURRENCIES:
-                continue
-            sell = _parse_optional_positive_rate(item.get("venta"))
-            if sell is None:
-                continue
-            try:
-                buy = _parse_optional_positive_rate(item.get("compra"))
-            except DolarApiError:
-                buy = None
-            quotes.append(
-                RawQuote(
-                    quoted_on=snapshot_day,
-                    currency=code,
-                    kind="oficial",
-                    buy=buy,
-                    sell=sell,
-                    source=DOLARAPI_SOURCE,
-                    updated_at=_parse_timestamp(item.get("fechaActualizacion")),
-                )
-            )
+            raise DolarApiError("DolarAPI no devolvió cotizaciones de USD MEP/Oficial válidas.")
 
         return quotes

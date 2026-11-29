@@ -42,48 +42,12 @@ SAMPLE_DOLARES: list[dict[str, object]] = [
         "venta": 1138.75,
         "fechaActualizacion": "2026-11-29T12:00:00.000Z",
     },
-    {
-        "moneda": "USD",
-        "casa": "contadoconliqui",
-        "nombre": "CCL",
-        "compra": 1160.1,
-        "venta": 1164.9,
-        "fechaActualizacion": "2026-11-29T12:00:00.000Z",
-    },
-    {
-        "moneda": "USD",
-        "casa": "tarjeta",
-        "nombre": "Tarjeta",
-        "compra": None,
-        "venta": 1672.8,
-        "fechaActualizacion": "2026-11-29T12:00:00.000Z",
-    },
-]
-
-SAMPLE_COTIZACIONES: list[dict[str, object]] = [
-    {
-        "moneda": "EUR",
-        "casa": "oficial",
-        "nombre": "Euro",
-        "compra": 1080.0,
-        "venta": 1140.5,
-        "fechaActualizacion": "2026-11-29T12:00:00.000Z",
-    },
-    {
-        "moneda": "BRL",
-        "casa": "oficial",
-        "nombre": "Real",
-        "compra": 175.0,
-        "venta": 195.25,
-        "fechaActualizacion": "2026-11-29T12:00:00.000Z",
-    },
 ]
 
 
 def _make_mock_client(
     *,
     dolares: object = SAMPLE_DOLARES,
-    cotizaciones: object = SAMPLE_COTIZACIONES,
     call_counter: list[str] | None = None,
 ) -> DolarApiClient:
     def _handler(request: httpx2.Request) -> httpx2.Response:
@@ -91,8 +55,6 @@ def _make_mock_client(
             call_counter.append(request.url.path)
         if request.url.path == "/v1/dolares":
             return httpx2.Response(200, text=json.dumps(dolares))
-        if request.url.path == "/v1/cotizaciones":
-            return httpx2.Response(200, text=json.dumps(cotizaciones))
         return httpx2.Response(404)
 
     return DolarApiClient("https://dolarapi.test", transport=httpx2.MockTransport(_handler))
@@ -121,13 +83,11 @@ class TestExchangeRatesService:
         assert snapshot.reference_rate.buy == D("1135.2500")
 
         by_key = {(r.currency, r.kind): r for r in snapshot.rates}
-        assert by_key[("USD", "ccl")].sell == D("1164.9000")
-        assert by_key[("USD", "tarjeta")].buy is None
-        assert by_key[("EUR", "oficial")].sell == D("1140.5000")
-        assert by_key[("BRL", "oficial")].sell == D("195.2500")
+        assert set(by_key.keys()) == {("USD", "mep"), ("USD", "oficial")}
+        assert by_key[("USD", "oficial")].sell == D("1045.5000")
 
         initial_count = db_session.scalar(select(func.count(ExchangeRate.id)))
-        assert initial_count == 7
+        assert initial_count == 2
 
         # Re-fetching on the same day updates rows via UPSERT without creating duplicates.
         updated_dolares = [
@@ -150,7 +110,7 @@ class TestExchangeRatesService:
         rates_service.get_rates_snapshot(db_session, client=client, cache_ttl_seconds=300)
         rates_service.get_rates_snapshot(db_session, client=client, cache_ttl_seconds=300)
 
-        assert calls == ["/v1/dolares", "/v1/cotizaciones"]
+        assert calls == ["/v1/dolares"]
 
     def test_falls_back_to_saved_snapshot_when_api_fails(self, db_session: Session) -> None:
         rates_service.get_rates_snapshot(db_session, client=_make_mock_client())
@@ -193,11 +153,11 @@ class TestExchangeRatesService:
     ) -> None:
         assert settings_service.get_reference_rate_type(db_session) == ReferenceDollarType.MEP
 
-        saved = settings_service.update_reference_rate_type(db_session, ReferenceDollarType.BLUE)
-        assert saved == ReferenceDollarType.BLUE
+        saved = settings_service.update_reference_rate_type(db_session, ReferenceDollarType.OFICIAL)
+        assert saved == ReferenceDollarType.OFICIAL
 
         snapshot = rates_service.get_rates_snapshot(db_session, client=_make_mock_client())
-        assert snapshot.reference_type == ReferenceDollarType.BLUE
+        assert snapshot.reference_type == ReferenceDollarType.OFICIAL
         assert snapshot.reference_rate is not None
-        assert snapshot.reference_rate.kind == "blue"
-        assert snapshot.reference_rate.sell == D("1170.0000")
+        assert snapshot.reference_rate.kind == "oficial"
+        assert snapshot.reference_rate.sell == D("1045.5000")
