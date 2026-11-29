@@ -1,0 +1,76 @@
+version: 2
+
+models:
+  - name: int_cuotas_cronograma
+    description: >
+      Cronograma mensual completo de todas las compras en cuotas (1 fila por cuota).
+      Replica en SQL el motor puro de Python, garantizando redondeo exacto al centavo.
+    columns:
+      - name: cuota_key
+        description: Clave única compuesta (`compra_cuota_id-nro_cuota`).
+        data_tests: [not_null, unique]
+      - name: compra_cuota_id
+        description: Referencia a `stg_compras_cuotas`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_compras_cuotas')
+                field: compra_cuota_id
+      - name: categoria_nombre
+        description: Nombre legible de la categoría de la compra.
+        data_tests: [not_null]
+      - name: nro_cuota
+        description: Número de cuota (1..cant_cuotas).
+        data_tests: [not_null]
+      - name: cant_cuotas
+        description: Cantidad total de cuotas del plan.
+        data_tests: [not_null]
+      - name: etiqueta_cuota
+        description: Etiqueta legible (por ejemplo `3/6`).
+        data_tests: [not_null]
+      - name: mes_cuota
+        description: Primer día del mes en que impacta esta cuota en el resumen.
+        data_tests: [not_null]
+      - name: monto_cuota
+        description: Monto exacto en ARS de esta cuota (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: monto_financiado
+        description: Total financiado de toda la compra (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: modo_precio
+        description: Modalidad aplicada para determinar el total financiado.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["sin_interes", "recargo_porcentual", "monto_real_por_cuota"]
+
+  - name: int_gastos_fijos_mensuales
+    description: >
+      Expansión mensual de los gastos fijos y suscripciones según sus vigencias SCD Tipo 2.
+      Garantiza a lo sumo una fila por concepto y mes (el último precio vigente del mes).
+    columns:
+      - name: gasto_fijo_mes_key
+        description: Clave única compuesta (`concepto-YYYY-MM`) que impide duplicados por mes.
+        data_tests: [not_null, unique]
+      - name: gasto_fijo_id
+        description: Referencia al tramo de vigencia en `stg_gastos_fijos`.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_gastos_fijos')
+                field: gasto_fijo_id
+      - name: concepto
+        description: Nombre del gasto fijo o suscripción.
+        data_tests: [not_null]
+      - name: categoria_nombre
+        description: Nombre legible de la categoría.
+        data_tests: [not_null]
+      - name: mes
+        description: Primer día del mes calendario al que aplica este monto.
+        data_tests: [not_null]
+      - name: monto
+        description: Monto mensual vigente en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
