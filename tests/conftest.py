@@ -13,7 +13,13 @@ from sqlalchemy.orm import Session
 
 from core.config import get_settings
 from core.db import create_db_engine
-from repositories.models import FixedExpense, Income, InstallmentPurchase, VariableExpense
+from repositories.models import (
+    FixedExpense,
+    Income,
+    InstallmentPurchase,
+    Setting,
+    VariableExpense,
+)
 
 
 @pytest.fixture(scope="session")
@@ -28,9 +34,9 @@ def db_engine() -> Iterator[Engine]:
 def db_session(db_engine: Engine) -> Iterator[Session]:
     """Isolated transactional session that rolls back completely after each test.
 
-    Movement tables are cleared inside the transaction (never committed) so tests remain
-    deterministic even once real data exists in the local database. Seeded categories
-    are preserved.
+    Movement tables and user budget-rule preferences are cleared inside the transaction
+    (never committed) so tests remain deterministic even once real data exists in the
+    local database. Seeded categories and default settings are preserved.
     """
     connection = db_engine.connect()
     outer_tx = connection.begin()
@@ -38,6 +44,7 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
     try:
         for model in (VariableExpense, Income, InstallmentPurchase, FixedExpense):
             session.execute(delete(model))
+        session.execute(delete(Setting).where(Setting.key.like("regla_%")))
         session.flush()
         yield session
     finally:
