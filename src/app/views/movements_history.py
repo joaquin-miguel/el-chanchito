@@ -82,6 +82,30 @@ def render_recent_movements(
             st.info("Todavía no hay gastos variables, ingresos ni cuotas cargadas en este mes.")
             return
 
+        filter_options: dict[str, MovementKind | None] = {
+            "Todos": None,
+            "Gastos": MovementKind.VARIABLE_EXPENSE,
+            "Ingresos": MovementKind.INCOME,
+            "Cuotas": MovementKind.INSTALLMENT_PURCHASE,
+        }
+        chosen_filter = st.radio(
+            "Filtrar por tipo",
+            options=list(filter_options),
+            horizontal=True,
+            label_visibility="collapsed",
+            key="recent_movements_filter",
+        )
+        selected_kind = filter_options[chosen_filter]
+        visible = (
+            movements
+            if selected_kind is None
+            else [item for item in movements if item.kind is selected_kind]
+        )
+
+        if not visible:
+            st.caption("No hay movimientos de ese tipo en este mes.")
+            return
+
         h_date, h_kind, h_desc, h_amount, h_del = st.columns([1.2, 1.0, 3.2, 1.6, 0.7])
         h_date.caption("Fecha")
         h_kind.caption("Tipo")
@@ -89,7 +113,7 @@ def render_recent_movements(
         h_amount.caption("Monto")
         h_del.caption("")
 
-        for item in movements:
+        for item in visible:
             st.divider()
             c_date, c_kind, c_desc, c_amount, c_del = st.columns(
                 [1.2, 1.0, 3.2, 1.6, 0.7], vertical_alignment="center"
