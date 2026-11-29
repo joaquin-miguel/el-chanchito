@@ -1,38 +1,44 @@
 # el-chanchito 🐷
 
+[![CI](https://github.com/joaquin-miguel/el-chanchito/actions/workflows/ci.yml/badge.svg)](https://github.com/joaquin-miguel/el-chanchito/actions/workflows/ci.yml)
+
 Gestor de finanzas personales que reemplaza la planilla de Excel por una app de carga diaria y un
 pipeline de datos reproducible. Calcula la capacidad de ahorro mensual, las cuotas comprometidas a
-futuro y la evolución de las inversiones en dólares.
+futuro, cotizaciones en tiempo real y planificación de viajes multimoneda.
 
-> Estado: **Fase 1 completa (MVP local)** — PostgreSQL 18.7 con roles de mínimo privilegio,
-> esquema versionado con Alembic, motor de cuotas en `Decimal`, API FastAPI protegida con Bearer
-> token, interfaz Streamlit multipágina (Inicio, Gastos fijos SCD2, Configuración 50/30/20) y
-> pipeline analítico completo en dbt (`staging` → `intermediate` → `marts`).
+> Estado: **Fase 2 completa** — PostgreSQL 18.7 con roles de mínimo privilegio, migraciones Alembic
+> (`0001`–`0003`), motor de cuotas y viajes en `Decimal`, API FastAPI protegida con Bearer token,
+> interfaz Streamlit multipágina (`Inicio`, `Movimientos`, `Análisis`, `Viajes`, `Configuración`),
+> integración con DolarAPI (caché + fallback), Bot de Telegram desacoplado, pipeline analítico
+> completo en `dbt` (`staging` → `intermediate` → `marts`) e integración continua con GitHub Actions.
 > Ver el brief completo en [`docs/el-chanchito.md`](docs/el-chanchito.md).
 
 ## Arquitectura
 
 ```
-Streamlit (Inicio / Análisis / Configuración) ─┐
-Bot de Telegram (Fase 2) ──────────────────────┴─> API FastAPI (Bearer) ─> services ─> domain (reglas puras)
-                                                                              └──────> repositories ─> PostgreSQL (negocio)
-                                                                                                             │
-                                                                                                     dbt (chanchito_dbt)
-                                                                                                             ▼
-                                                                                                analytics (staging → int → marts)
+Streamlit (Inicio / Movimientos / Análisis / Viajes / Config) ─┐
+Bot de Telegram (carga rápida + /saldo) ───────────────────────┴─> API FastAPI (Bearer) ─> services ─> domain (reglas puras)
+                                                                                              └──────> repositories ─> PostgreSQL (negocio)
+                                                                                                                            │
+                                                                                                                    dbt (chanchito_dbt)
+                                                                                                                            ▼
+                                                                                                               analytics (staging → int → marts)
 ```
 
-| Carpeta | Responsabilidad |
+| Carpeta / Archivo | Responsabilidad |
 | --- | --- |
 | `src/core/` | Configuración (`.env`), reloj con zona horaria única, sesión de DB, excepciones |
-| `src/domain/` | Modelos Pydantic y reglas puras (dinero `Decimal`, meses y motor de cuotas) |
+| `src/domain/` | Modelos Pydantic y reglas puras (dinero `Decimal`, meses, cuotas y viajes) |
 | `src/repositories/` | Modelos ORM y acceso a datos con SQLAlchemy 2.0 (SCD2, UPSERT) |
-| `src/services/` | Casos de uso: única puerta de entrada a las reglas |
+| `src/services/` | Casos de uso: única puerta de entrada a las reglas y cliente DolarAPI |
 | `src/api/` | FastAPI: adaptador HTTP con autenticación Bearer en un solo punto |
 | `src/app/` | Streamlit: cliente HTTP de la API, sin SQL ni reglas de negocio |
-| `migrations/` | Migraciones versionadas de Alembic |
+| `src/bot/` | Bot de Telegram: parser puro, atajos editables y long-polling por `chat_id` |
+| `migrations/` | Migraciones versionadas de Alembic (`0001`–`0003`) |
 | `docker/postgres/` | Script de inicialización: roles de mínimo privilegio (`migrator`, `app`, `dbt`) |
 | `dbt/` | Transformaciones analíticas (`staging` → `intermediate` → `marts`), seeds y tests |
+| `.github/workflows/ci.yml` | CI automático en GitHub Actions (`ruff`, `mypy`, Alembic, `dbt build`, `pytest`) |
+| `.pre-commit-config.yaml` | Hooks rápidos locales de formato, lint e higiene en cada `git commit` |
 | `docs/` | Brief y guías paso a paso en `docs/estructura/` |
 
 ## Arranque rápido
@@ -46,7 +52,7 @@ docker compose up -d --wait       # Postgres 18.7 con healthcheck
 uv run alembic upgrade head       # crea el esquema `negocio` y carga categorías y configuración
 ```
 
-Para usar la app (2 terminales):
+Para usar la app:
 
 ```bash
 # Terminal 1 · API FastAPI (Swagger en http://127.0.0.1:8000/docs)
@@ -54,6 +60,9 @@ uv run uvicorn api.main:app --reload
 
 # Terminal 2 · Interfaz Streamlit (http://localhost:8501)
 uv run streamlit run src/app/main.py
+
+# Terminal 3 (opcional) · Bot de Telegram (requiere TELEGRAM_BOT_TOKEN y TELEGRAM_ALLOWED_CHAT_ID)
+uv run python -m bot.main
 ```
 
 Para correr el pipeline analítico y ver el mapa de linaje en dbt:
@@ -64,7 +73,15 @@ uv run --env-file .env dbt docs generate --project-dir dbt --profiles-dir dbt
 uv run --env-file .env dbt docs serve --project-dir dbt --profiles-dir dbt --port 8080
 ```
 
-Verificaciones de calidad:
+## Calidad y CI
+
+Activar los hooks locales de `pre-commit` una sola vez por clon:
+
+```bash
+uv run pre-commit install
+```
+
+Verificaciones manuales equivalentes a lo que corre GitHub Actions en cada PR:
 
 ```bash
 uv run ruff check . && uv run ruff format --check .
