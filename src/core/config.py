@@ -37,6 +37,15 @@ class Settings(BaseSettings):
     rates_cache_ttl_seconds: int = 300
     """In-memory cache TTL in seconds for exchange rates (default 5 minutes)."""
 
+    telegram_bot_token: SecretStr | None = None
+    """Optional Telegram Bot API token from @BotFather (required only to run ``bot.main``)."""
+
+    telegram_allowed_chat_id: int | None = None
+    """Single authorized Telegram chat ID; messages from any other chat are ignored."""
+
+    telegram_api_base_url: str = "https://api.telegram.org"
+    """Telegram Bot API base URL (HTTPS)."""
+
     cors_origins: tuple[str, ...] = (
         "http://localhost:8501",
         "http://127.0.0.1:8501",
@@ -57,13 +66,27 @@ class Settings(BaseSettings):
             raise ValueError("API_TOKEN must not be empty.")
         return value
 
-    @field_validator("api_base_url", "dolarapi_base_url")
+    @field_validator("api_base_url", "dolarapi_base_url", "telegram_api_base_url")
     @classmethod
     def _normalize_http_url(cls, value: str) -> str:
         cleaned = value.strip().rstrip("/")
         if not cleaned.startswith(("http://", "https://")):
             raise ValueError("HTTP URLs must start with 'http://' or 'https://'.")
         return cleaned
+
+    @field_validator("telegram_bot_token", mode="before")
+    @classmethod
+    def _blank_token_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
+
+    @field_validator("telegram_allowed_chat_id", mode="before")
+    @classmethod
+    def _blank_chat_id_to_none(cls, value: object) -> object:
+        if isinstance(value, str) and not value.strip():
+            return None
+        return value
 
     @field_validator("rates_cache_ttl_seconds")
     @classmethod

@@ -38,6 +38,7 @@ build-backend = "hatchling.build"
 packages = [
     "src/api",
     "src/app",
+    "src/bot",
     "src/core",
     "src/domain",
     "src/repositories",
@@ -74,7 +75,7 @@ ignore = []
 "tests/**" = ["S101"]  # assert is the point of a test
 
 [tool.ruff.lint.isort]
-known-first-party = ["api", "app", "core", "domain", "repositories", "services", "tests"]
+known-first-party = ["api", "app", "bot", "core", "domain", "repositories", "services", "tests"]
 
 # ---------------------------------------------------------------------------
 # Mypy
