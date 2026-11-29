@@ -4,7 +4,7 @@ Kept strictly separate from personal monthly expenses so travel budgets never di
 day-to-day spending metrics.
 """
 
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Final
 
 import plotly.graph_objects as go
@@ -73,16 +73,18 @@ def _render_new_trip_form(client: ChanchitoApiClient, *, expanded: bool) -> None
             destination = st.text_input("Destino", placeholder="Ej. Florianópolis, Brasil")
 
         default_start = today() + timedelta(days=90)
-        col_start, col_has_end, col_end = st.columns([1.2, 0.9, 1.2], vertical_alignment="bottom")
+        col_start, col_end = st.columns(2)
         with col_start:
-            start_date = st.date_input("Fecha de inicio", value=default_start)
-        with col_has_end:
-            has_end = st.checkbox("Definir fecha de regreso", value=False)
+            start_raw = st.date_input(
+                "Fecha de inicio *",
+                value=default_start,
+                format="DD/MM/YYYY",
+            )
         with col_end:
-            end_date = st.date_input(
-                "Fecha de regreso",
-                value=default_start + timedelta(days=10),
-                disabled=not has_end,
+            end_raw = st.date_input(
+                "Fecha de regreso (opcional)",
+                value=None,
+                format="DD/MM/YYYY",
             )
 
         notes = st.text_input("Notas (opcional)", placeholder="Ej. Temporada baja, 2 personas")
@@ -91,12 +93,15 @@ def _render_new_trip_form(client: ChanchitoApiClient, *, expanded: bool) -> None
     if not submitted:
         return
 
+    start_date = start_raw if isinstance(start_raw, date) else default_start
+    end_date = end_raw if isinstance(end_raw, date) else None
+
     try:
         created = client.create_trip(
             name=name.strip(),
             destination=destination.strip(),
             start_date=start_date,
-            end_date=end_date if has_end else None,
+            end_date=end_date,
             notes=notes.strip() or None,
         )
     except ApiClientError as error:
