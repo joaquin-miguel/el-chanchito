@@ -4,12 +4,16 @@ from typing import Final
 
 from sqlalchemy.orm import Session
 
+from domain.enums import ReferenceDollarType
 from domain.schemas import DEFAULT_BUDGET_RULE, BudgetRule
 from repositories import settings as settings_repo
 
 KEY_COMMITTED_PCT: Final = "regla_fijos_pct"
 KEY_VARIABLE_PCT: Final = "regla_variables_pct"
 KEY_SAVINGS_PCT: Final = "regla_ahorro_pct"
+KEY_REFERENCE_RATE: Final = "cotizacion_referencia"
+
+DEFAULT_REFERENCE_RATE: Final = ReferenceDollarType.MEP
 
 _BUDGET_RULE_KEYS: Final[tuple[str, str, str]] = (
     KEY_COMMITTED_PCT,
@@ -53,3 +57,31 @@ def update_budget_rule(session: Session, rule: BudgetRule) -> BudgetRule:
         ),
     )
     return rule
+
+
+def get_reference_rate_type(session: Session) -> ReferenceDollarType:
+    """Return the configured USD reference rate variant (defaults to MEP)."""
+    stored = settings_repo.get_many(session, (KEY_REFERENCE_RATE,))
+    raw = stored.get(KEY_REFERENCE_RATE, "").strip().lower()
+    try:
+        return ReferenceDollarType(raw)
+    except ValueError:
+        return DEFAULT_REFERENCE_RATE
+
+
+def update_reference_rate_type(
+    session: Session,
+    reference_type: ReferenceDollarType,
+) -> ReferenceDollarType:
+    """Persist the user's preferred USD reference quote variant."""
+    settings_repo.upsert_many(
+        session,
+        (
+            (
+                KEY_REFERENCE_RATE,
+                reference_type.value,
+                "Tipo de cotización usada para valuar el ahorro en dólares.",
+            ),
+        ),
+    )
+    return reference_type

@@ -32,3 +32,7 @@ class NotFoundError(ElChanchitoError):
 
 class AnalyticsNotReadyError(ElChanchitoError):
     """The dbt analytics marts have not been built yet in the database."""
+
+
+class ExchangeRatesUnavailableError(ElChanchitoError):
+    """External exchange rate provider failed and no historical fallback exists."""

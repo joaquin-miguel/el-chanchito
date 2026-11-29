@@ -20,7 +20,7 @@ from pydantic import (
 )
 
 from core.clock import today
-from domain.enums import Currency, IncomeType
+from domain.enums import Currency, IncomeType, ReferenceDollarType
 from domain.installments import (
     MAX_INSTALLMENT_COUNT,
     MIN_INSTALLMENT_COUNT,
@@ -380,3 +380,40 @@ class CommittedInstallmentRow(BaseModel):
     committed_amount: Decimal
     is_current_month: bool
     is_future_month: bool
+
+
+# -----------------------------------------------------------------------------
+# Exchange rates (DolarAPI + daily snapshots in negocio.cotizaciones)
+# -----------------------------------------------------------------------------
+class ExchangeRateRead(BaseModel):
+    """One exchange rate quote (live or historical fallback)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    quoted_on: date
+    currency: str
+    kind: str
+    buy: Decimal | None
+    sell: Decimal
+    source: str
+    updated_at: datetime
+
+
+class ReferenceRateSetting(BaseModel):
+    """User-selected USD reference quote variant (e.g. ``mep``, ``blue``)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reference_type: ReferenceDollarType
+
+
+class RatesSnapshot(BaseModel):
+    """Current exchange rates payload served by ``GET /api/v1/rates``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    reference_type: ReferenceDollarType
+    reference_rate: ExchangeRateRead | None
+    rates: tuple[ExchangeRateRead, ...]
+    is_stale: bool
+    fetched_at: datetime

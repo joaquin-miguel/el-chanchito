@@ -6,10 +6,12 @@ from decimal import Decimal
 import pytest
 
 from app.formatting import (
+    convert_ars_to_usd,
     evaluate_budget_health,
     format_ars,
     format_month_label,
     format_percent,
+    format_quote_label,
     format_usd,
     normalize_decimal_input,
     progress_percent,
@@ -83,6 +85,13 @@ class TestFormatting:
         assert over == D("120.0")
         assert progress_percent(over) == 100
         assert format_percent(D("31.5")) == "31,5 %"
+
+    def test_converts_ars_to_usd_and_formats_quote_labels(self) -> None:
+        assert convert_ars_to_usd(D("1138500.00"), D("1138.50")) == D("1000.00")
+        assert convert_ars_to_usd(D("-569250.00"), D("1138.50")) == D("-500.00")
+        assert convert_ars_to_usd(D("1000.00"), D("0")) is None
+        assert format_quote_label("USD", "mep") == "Dólar MEP"
+        assert format_quote_label("EUR", "oficial") == "Euro (EUR)"
 
 
 class TestBudgetHealth503020:

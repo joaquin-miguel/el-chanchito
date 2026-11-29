@@ -7,7 +7,12 @@ in the service layer always produces a consistent JSON response and HTTP status 
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
-from core.exceptions import AnalyticsNotReadyError, DomainError, NotFoundError
+from core.exceptions import (
+    AnalyticsNotReadyError,
+    DomainError,
+    ExchangeRatesUnavailableError,
+    NotFoundError,
+)
 
 
 def _not_found_handler(_request: Request, exc: Exception) -> JSONResponse:
@@ -24,7 +29,7 @@ def _domain_error_handler(_request: Request, exc: Exception) -> JSONResponse:
     )
 
 
-def _analytics_not_ready_handler(_request: Request, exc: Exception) -> JSONResponse:
+def _service_unavailable_handler(_request: Request, exc: Exception) -> JSONResponse:
     return JSONResponse(
         status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         content={"detail": str(exc)},
@@ -35,4 +40,5 @@ def register_exception_handlers(app: FastAPI) -> None:
     """Attach domain exception handlers to ``app``."""
     app.add_exception_handler(NotFoundError, _not_found_handler)
     app.add_exception_handler(DomainError, _domain_error_handler)
-    app.add_exception_handler(AnalyticsNotReadyError, _analytics_not_ready_handler)
+    app.add_exception_handler(AnalyticsNotReadyError, _service_unavailable_handler)
+    app.add_exception_handler(ExchangeRatesUnavailableError, _service_unavailable_handler)

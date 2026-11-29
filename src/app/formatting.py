@@ -10,6 +10,7 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
+from domain.enums import QuoteCurrency, ReferenceDollarType
 from domain.money import CENT, HUNDRED, ZERO
 from domain.schemas import DEFAULT_BUDGET_RULE, BudgetRule, MonthlySummary
 
@@ -27,6 +28,31 @@ MONTH_NAMES_ES: Final[tuple[str, ...]] = (
     "Noviembre",
     "Diciembre",
 )
+
+REFERENCE_DOLLAR_SHORT: Final[dict[ReferenceDollarType, str]] = {
+    ReferenceDollarType.MEP: "MEP",
+    ReferenceDollarType.BLUE: "Blue",
+    ReferenceDollarType.OFICIAL: "Oficial",
+    ReferenceDollarType.CCL: "CCL",
+    ReferenceDollarType.TARJETA: "Tarjeta",
+    ReferenceDollarType.CRIPTO: "Cripto",
+}
+
+REFERENCE_DOLLAR_LABELS: Final[dict[ReferenceDollarType, str]] = {
+    ReferenceDollarType.MEP: "Dólar MEP",
+    ReferenceDollarType.BLUE: "Dólar Blue",
+    ReferenceDollarType.OFICIAL: "Dólar Oficial",
+    ReferenceDollarType.CCL: "Dólar CCL",
+    ReferenceDollarType.TARJETA: "Dólar Tarjeta",
+    ReferenceDollarType.CRIPTO: "Dólar Cripto",
+}
+
+_CURRENCY_LABELS_ES: Final[dict[str, str]] = {
+    QuoteCurrency.EUR.value: "Euro",
+    QuoteCurrency.BRL.value: "Real brasileño",
+    QuoteCurrency.CLP.value: "Peso chileno",
+    QuoteCurrency.UYU.value: "Peso uruguayo",
+}
 
 TENTH: Final = Decimal("0.1")
 
@@ -69,6 +95,24 @@ def format_usd(amount: Decimal) -> str:
     """Format a USD amount for display (e.g. ``USD 250,00``)."""
     prefix = "-USD" if amount < ZERO else "USD"
     return f"{prefix} {_format_number_es(amount)}"
+
+
+def format_quote_label(currency: str, kind: str) -> str:
+    """Human-friendly Spanish label for an exchange rate row."""
+    if currency == QuoteCurrency.USD.value:
+        try:
+            return REFERENCE_DOLLAR_LABELS[ReferenceDollarType(kind)]
+        except ValueError:
+            return f"USD ({kind})"
+    label = _CURRENCY_LABELS_ES.get(currency, currency)
+    return f"{label} ({currency})"
+
+
+def convert_ars_to_usd(amount_ars: Decimal, sell_rate: Decimal) -> Decimal | None:
+    """Convert an ARS amount to USD dividing by ``sell_rate`` using exact ``Decimal`` math."""
+    if sell_rate <= ZERO:
+        return None
+    return (amount_ars / sell_rate).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
 def format_month_label(month: date) -> str:
