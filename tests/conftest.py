@@ -14,12 +14,22 @@ from sqlalchemy.orm import Session
 from core.config import get_settings
 from core.db import create_db_engine
 from repositories.models import (
+    ExchangeRate,
     FixedExpense,
     Income,
     InstallmentPurchase,
     Setting,
     VariableExpense,
 )
+from services.exchange_rates import clear_rates_cache
+
+
+@pytest.fixture(autouse=True)
+def _reset_rates_cache() -> Iterator[None]:
+    """Ensure the process-wide in-memory rates cache never leaks across tests."""
+    clear_rates_cache()
+    yield
+    clear_rates_cache()
 
 
 @pytest.fixture(scope="session")
@@ -42,9 +52,13 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
     outer_tx = connection.begin()
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
     try:
-        for model in (VariableExpense, Income, InstallmentPurchase, FixedExpense):
+        for model in (VariableExpense, Income, InstallmentPurchase, FixedExpense, ExchangeRate):
             session.execute(delete(model))
-        session.execute(delete(Setting).where(Setting.key.like("regla_%")))
+        session.execute(
+            delete(Setting).where(
+                Setting.key.like("regla_%") | (Setting.key == "cotizacion_referencia")
+            )
+        )
         session.flush()
         yield session
     finally:
