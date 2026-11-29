@@ -215,7 +215,10 @@ def _render_summary(summary: MonthlySummary, rule: BudgetRule) -> None:
             st.warning(f"Tus egresos totales superan los ingresos del mes ({pct_text}).")
 
     if summary.installment_items:
-        with st.expander(f"Cuotas facturadas este mes ({len(summary.installment_items)})"):
+        with st.expander(
+            f"Cuotas facturadas este mes ({len(summary.installment_items)})",
+            expanded=True,
+        ):
             rows = [
                 {
                     "Concepto": item.concept,
