@@ -24,6 +24,9 @@ tests/
 ├── app/
 │   ├── test_api_client.py                 ← cliente HTTP (MockTransport): Bearer header y errores 401/422/conexión
 │   └── test_formatting.py                 ← formato ARS/USD, conversión ARS→USD, normalización decimal y regla 50/30/20
+├── bot/
+│   ├── test_handlers.py                   ← filtro por chat_id, botones inline, confirmación de 1 línea y TelegramClient
+│   └── test_parser.py                     ← parser puro de mensajes (gastos, +, cuotas, /saldo, atajos, sin float)
 ├── core/
 │   └── test_clock.py                      ← zona horaria única (Buenos Aires) y fechas naive
 ├── domain/
