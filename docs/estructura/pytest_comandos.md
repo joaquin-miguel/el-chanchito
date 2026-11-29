@@ -19,10 +19,11 @@ tests/
 │   ├── test_api.py                        ← endpoints HTTP, códigos 201/404/422, CORS, /health y /docs
 │   ├── test_auth.py                       ← Bearer token (401 sin token / inválido, 200 válido, /health público)
 │   ├── test_fixed_expenses.py             ← ciclo completo de gastos fijos (/api/v1/expenses/fixed)
+│   ├── test_rates.py                      ← cotizaciones (/api/v1/rates) y dólar de referencia (/api/v1/settings/reference-rate)
 │   └── test_settings.py                   ← regla de presupuesto (/api/v1/settings/budget-rule)
 ├── app/
 │   ├── test_api_client.py                 ← cliente HTTP (MockTransport): Bearer header y errores 401/422/conexión
-│   └── test_formatting.py                 ← formato ARS/USD, normalización decimal sin float y regla 50/30/20
+│   └── test_formatting.py                 ← formato ARS/USD, conversión ARS→USD, normalización decimal y regla 50/30/20
 ├── core/
 │   └── test_clock.py                      ← zona horaria única (Buenos Aires) y fechas naive
 ├── domain/
@@ -36,6 +37,7 @@ tests/
 ├── repositories/
 │   └── test_models_metadata.py            ← guardas sobre el ORM (sin Float, NUMERIC(14,2), TZ)
 └── services/
+    ├── test_exchange_rates.py             ← DolarAPI client, caché TTL, UPSERT diario, fallback a BD y payload inválido
     ├── test_fixed_expenses.py             ← gastos fijos SCD Tipo 2 (alta, solapamiento, cambio de precio, baja)
     ├── test_movements.py                  ← registro de gastos, ingresos y cuotas contra Postgres
     ├── test_settings.py                   ← preferencias de regla 50/30/20 con UPSERT en negocio.configuracion
