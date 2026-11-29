@@ -8,6 +8,7 @@ authors = [{ name = "Joaquín Miguel" }]
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "alembic>=1.13",
+    "dbt-postgres>=1.11.0",
     "fastapi>=0.115",
     "httpx2>=2.16.2",
     "psycopg[binary]>=3.2",

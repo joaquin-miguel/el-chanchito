@@ -1,0 +1,33 @@
+name: "el_chanchito"
+version: "0.1.0"
+config-version: 2
+
+profile: "el_chanchito"
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests"]
+analysis-paths: ["analyses"]
+macro-paths: ["macros"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Todas las transformaciones corren en el esquema `analytics` (propiedad de chanchito_dbt).
+# En Paso 7 definimos staging como vistas; en Pasos 8 y 9 sumaremos intermediate y marts.
+models:
+  el_chanchito:
+    staging:
+      +materialized: view
+
+# Tipos explícitos en seeds para garantizar NUMERIC(14,2) y nunca double precision (float).
+seeds:
+  el_chanchito:
+    categorias_esperadas:
+      +column_types:
+        nombre: varchar(50)
+    historico_mensual_ejemplo:
+      +column_types:
+        mes: date
+        gasto_total: numeric(14,2)

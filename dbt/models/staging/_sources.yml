@@ -1,0 +1,46 @@
+version: 2
+
+sources:
+  - name: negocio
+    schema: negocio
+    description: >
+      Esquema operativo escrito por la API FastAPI y gestionado por Alembic.
+      El rol `chanchito_dbt` tiene únicamente permisos de lectura (`SELECT`) sobre estas tablas.
+    tables:
+      - name: categorias
+        description: Catálogo cerrado de categorías de gasto (máximo 10).
+        columns:
+          - name: id
+            data_tests: [not_null, unique]
+          - name: nombre
+            data_tests: [not_null, unique]
+
+      - name: ingresos
+        description: Ingresos registrados en ARS o USD (sueldo, bono u otro).
+        columns:
+          - name: id
+            data_tests: [not_null, unique]
+
+      - name: gastos_fijos
+        description: Gastos recurrentes y suscripciones con historial SCD Tipo 2.
+        columns:
+          - name: id
+            data_tests: [not_null, unique]
+
+      - name: gastos_variables
+        description: Gastos diarios puntuales (monto y categoría obligatorios).
+        columns:
+          - name: id
+            data_tests: [not_null, unique]
+
+      - name: compras_cuotas
+        description: Planes de compra con tarjeta en cuotas (sin interés, recargo o monto real).
+        columns:
+          - name: id
+            data_tests: [not_null, unique]
+
+      - name: inversiones
+        description: Movimientos de inversión (por ejemplo, compra o venta de dólares).
+        columns:
+          - name: id
+            data_tests: [not_null, unique]
