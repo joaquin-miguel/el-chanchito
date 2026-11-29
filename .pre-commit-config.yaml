@@ -1,0 +1,32 @@
+# Pre-commit hooks: fast checks (< 1 s) run automatically on `git commit`.
+# Activate once per clone with: `uv run pre-commit install`
+# Full typecheck + pytest + dbt run in GitHub Actions (`.github/workflows/ci.yml`).
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        exclude: ^dbt/
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+        args: ["--maxkb=500"]
+      - id: detect-private-key
+
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (pinned via uv)
+        entry: uv run ruff check
+        language: system
+        types: [python]
+        exclude: ^dbt/
+      - id: ruff-format
+        name: ruff format --check (pinned via uv)
+        entry: uv run ruff format --check
+        language: system
+        types: [python]
+        exclude: ^dbt/

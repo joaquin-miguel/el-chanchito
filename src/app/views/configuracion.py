@@ -3,18 +3,10 @@
 import streamlit as st
 
 from app.api_client import ApiClientError, ChanchitoApiClient
+from app.components import get_api_client
 from app.formatting import REFERENCE_DOLLAR_LABELS, format_ars, format_quote_label
-from core.config import get_settings
 from domain.enums import QuoteCurrency, ReferenceDollarType
 from domain.schemas import DEFAULT_BUDGET_RULE, BudgetRule
-
-
-def _get_api_client() -> ChanchitoApiClient:
-    settings = get_settings()
-    return ChanchitoApiClient(
-        base_url=settings.api_base_url,
-        api_token=settings.api_token.get_secret_value(),
-    )
 
 
 def _render_exchange_rates_section(
@@ -109,7 +101,7 @@ def render_configuracion() -> None:
     if isinstance(flash, str):
         st.success(flash)
 
-    client = _get_api_client()
+    client = get_api_client()
     try:
         current_rule = client.get_budget_rule()
         current_ref = client.get_reference_rate()

@@ -4,13 +4,14 @@ Kept strictly separate from personal monthly expenses so travel budgets never di
 day-to-day spending metrics.
 """
 
-from datetime import date, timedelta
+from datetime import timedelta
 from typing import Final
 
 import plotly.graph_objects as go
 import streamlit as st
 
 from app.api_client import ApiClientError, ChanchitoApiClient
+from app.components import as_date, as_optional_date, get_api_client, render_kpi_card
 from app.formatting import (
     REFERENCE_DOLLAR_SHORT,
     format_ars,
@@ -21,7 +22,6 @@ from app.formatting import (
     progress_percent,
 )
 from core.clock import today
-from core.config import get_settings
 from domain.enums import TripCategory, TripCurrency, TripItemStatus
 from domain.money import ZERO
 from domain.schemas import TripRead, TripSummary
@@ -33,32 +33,6 @@ _STATUS_LABELS: Final[dict[TripItemStatus, str]] = {
 }
 
 _BAR_COLOR: Final = "#1F6FEB"
-
-
-def _get_api_client() -> ChanchitoApiClient:
-    settings = get_settings()
-    return ChanchitoApiClient(
-        base_url=settings.api_base_url,
-        api_token=settings.api_token.get_secret_value(),
-    )
-
-
-def _kpi_card(
-    *,
-    label: str,
-    value: str,
-    subtitle: str,
-    color: str | None = None,
-    extra_caption: str | None = None,
-) -> None:
-    with st.container(border=True):
-        st.caption(label)
-        formatted_val = f":{color}[{value}]" if color else value
-        st.markdown(f"### {formatted_val}")
-        formatted_sub = f":{color}[{subtitle}]" if color else subtitle
-        st.caption(formatted_sub)
-        if extra_caption:
-            st.caption(extra_caption)
 
 
 def _render_new_trip_form(client: ChanchitoApiClient, *, expanded: bool) -> None:
@@ -93,8 +67,8 @@ def _render_new_trip_form(client: ChanchitoApiClient, *, expanded: bool) -> None
     if not submitted:
         return
 
-    start_date = start_raw if isinstance(start_raw, date) else default_start
-    end_date = end_raw if isinstance(end_raw, date) else None
+    start_date = as_date(start_raw, fallback=default_start)
+    end_date = as_optional_date(end_raw)
 
     try:
         created = client.create_trip(
@@ -153,7 +127,7 @@ def _render_trip_kpis(summary: TripSummary) -> None:
             if summary.total_usd is not None
             else "Costo acumulado en ARS"
         )
-        _kpi_card(
+        render_kpi_card(
             label="Costo total estimado",
             value=format_ars(summary.total_ars),
             subtitle=f"{len(summary.items)} ítem(s) cargados",
@@ -161,7 +135,7 @@ def _render_trip_kpis(summary: TripSummary) -> None:
         )
 
     with col_paid:
-        _kpi_card(
+        render_kpi_card(
             label="Ya pagado",
             value=format_ars(summary.paid_ars),
             subtitle=f"{format_percent(summary.paid_pct)} del viaje cubierto",
@@ -174,7 +148,7 @@ def _render_trip_kpis(summary: TripSummary) -> None:
             if summary.remaining_usd is not None
             else None
         )
-        _kpi_card(
+        render_kpi_card(
             label="Falta juntar",
             value=format_ars(summary.remaining_ars),
             subtitle=(
@@ -201,7 +175,7 @@ def _render_trip_kpis(summary: TripSummary) -> None:
             if summary.required_monthly_savings_usd is not None and summary.remaining_ars > ZERO
             else None
         )
-        _kpi_card(
+        render_kpi_card(
             label="Ahorro mensual necesario",
             value=format_ars(summary.required_monthly_savings_ars),
             subtitle=plan_sub,
@@ -407,7 +381,7 @@ def render_viajes() -> None:
     if isinstance(flash, str):
         st.success(flash)
 
-    client = _get_api_client()
+    client = get_api_client()
     try:
         trips: list[TripRead] = client.get_trips()
     except ApiClientError as error:
