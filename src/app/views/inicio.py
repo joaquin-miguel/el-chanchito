@@ -13,6 +13,8 @@ import streamlit as st
 from app.api_client import ApiClientError, ChanchitoApiClient
 from app.formatting import (
     MONTH_NAMES_ES,
+    REFERENCE_DOLLAR_SHORT,
+    convert_ars_to_usd,
     evaluate_budget_health,
     format_ars,
     format_month_label,
@@ -24,7 +26,7 @@ from app.formatting import (
 from core.clock import current_month
 from core.config import get_settings
 from domain.money import HUNDRED, ZERO
-from domain.schemas import BudgetRule, MonthlySummary
+from domain.schemas import BudgetRule, MonthlySummary, RatesSnapshot
 
 _COLOR_INCOME: Final = "#2E7D32"
 _COLOR_FIXED: Final = "#5C6BC0"
@@ -61,6 +63,7 @@ def _kpi_card(
     value: str,
     subtitle: str,
     color: str | None = None,
+    extra_caption: str | None = None,
 ) -> None:
     """Render a bordered KPI card so large numbers never truncate and can be color-coded."""
     with st.container(border=True):
@@ -69,6 +72,8 @@ def _kpi_card(
         st.markdown(f"### {formatted_value}")
         formatted_sub = f":{color}[{subtitle}]" if color else subtitle
         st.caption(formatted_sub)
+        if extra_caption:
+            st.caption(extra_caption)
 
 
 def _build_monthly_bars_chart(summary: MonthlySummary) -> go.Figure:
@@ -103,7 +108,11 @@ def _build_monthly_bars_chart(summary: MonthlySummary) -> go.Figure:
     return fig
 
 
-def _render_summary(summary: MonthlySummary, rule: BudgetRule) -> None:
+def _render_summary(
+    summary: MonthlySummary,
+    rule: BudgetRule,
+    rates: RatesSnapshot | None = None,
+) -> None:
     """Render live monthly KPIs, rule alerts, usage progress, 4-bar chart and installments."""
     st.subheader(f"Resumen de {format_month_label(summary.month)}")
     health = evaluate_budget_health(summary, rule)
@@ -162,11 +171,22 @@ def _render_summary(summary: MonthlySummary, rule: BudgetRule) -> None:
             balance_color = "green"
         elif summary.balance_ars < ZERO:
             balance_color = "red"
+        usd_caption: str | None = None
+        if rates is not None and rates.reference_rate is not None:
+            usd_equiv = convert_ars_to_usd(summary.balance_ars, rates.reference_rate.sell)
+            if usd_equiv is not None:
+                ref_short = REFERENCE_DOLLAR_SHORT[rates.reference_type]
+                stale_suffix = " · última guardada" if rates.is_stale else ""
+                usd_caption = (
+                    f"≈ {format_usd(usd_equiv)} "
+                    f"({ref_short} {format_ars(rates.reference_rate.sell)}{stale_suffix})"
+                )
         _kpi_card(
             label="Sobrante (ARS)",
             value=format_ars(summary.balance_ars),
             subtitle=balance_sub,
             color=balance_color,
+            extra_caption=usd_caption,
         )
 
     st.caption(
@@ -249,4 +269,10 @@ def render_inicio() -> None:
         st.info("Iniciá la API en otra terminal con: `uv run uvicorn api.main:app --reload`")
         return
 
-    _render_summary(summary, budget_rule)
+    rates_snapshot: RatesSnapshot | None = None
+    try:
+        rates_snapshot = client.get_rates()
+    except ApiClientError:
+        rates_snapshot = None
+
+    _render_summary(summary, budget_rule, rates_snapshot)

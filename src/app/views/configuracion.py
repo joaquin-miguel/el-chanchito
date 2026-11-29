@@ -3,7 +3,9 @@
 import streamlit as st
 
 from app.api_client import ApiClientError, ChanchitoApiClient
+from app.formatting import REFERENCE_DOLLAR_LABELS, format_ars, format_quote_label
 from core.config import get_settings
+from domain.enums import QuoteCurrency, ReferenceDollarType
 from domain.schemas import DEFAULT_BUDGET_RULE, BudgetRule
 
 
@@ -13,6 +15,90 @@ def _get_api_client() -> ChanchitoApiClient:
         base_url=settings.api_base_url,
         api_token=settings.api_token.get_secret_value(),
     )
+
+
+def _render_exchange_rates_section(
+    client: ChanchitoApiClient,
+    current_ref: ReferenceDollarType,
+) -> None:
+    """Render reference-dollar selector and current exchange rates table."""
+    st.subheader("Cotización de referencia (USD)")
+    st.caption(
+        "Elegí qué cotización de dólar (precio de venta) usa la página Inicio para "
+        "valuar tu sobrante mensual en USD."
+    )
+
+    options = list(ReferenceDollarType)
+    with st.container(border=True):
+        col_select, col_save, _spacer = st.columns([2, 1.2, 1.8], vertical_alignment="bottom")
+        with col_select:
+            selected_ref = st.selectbox(
+                "Dólar de referencia",
+                options=options,
+                index=options.index(current_ref),
+                format_func=lambda item: REFERENCE_DOLLAR_LABELS[item],
+                key="reference_rate_select",
+            )
+        with col_save:
+            save_ref_clicked = st.button(
+                "Guardar referencia",
+                type="primary",
+                disabled=selected_ref == current_ref,
+                width="stretch",
+            )
+
+    if save_ref_clicked:
+        try:
+            saved_ref = client.update_reference_rate(selected_ref)
+        except ApiClientError as error:
+            st.error(str(error))
+            return
+        st.session_state["flash_settings_success"] = (
+            f"Cotización de referencia guardada: {REFERENCE_DOLLAR_LABELS[saved_ref]}."
+        )
+        st.rerun()
+
+    col_title, col_refresh = st.columns([3.5, 1.2], vertical_alignment="center")
+    with col_title:
+        st.markdown("##### Cotizaciones actuales (DolarAPI)")
+    with col_refresh:
+        force_refresh = st.button("Actualizar ahora", width="stretch")
+
+    try:
+        snapshot = client.get_rates(refresh=force_refresh)
+    except ApiClientError as error:
+        st.warning(str(error))
+        return
+
+    if snapshot.is_stale:
+        st.warning(
+            "DolarAPI no respondió: mostrando la última cotización guardada en la base de datos."
+        )
+
+    fetched_label = snapshot.fetched_at.strftime("%d/%m/%Y %H:%M")
+    if snapshot.reference_rate is not None:
+        st.caption(
+            f"Referencia activa: **{REFERENCE_DOLLAR_LABELS[snapshot.reference_type]}** · "
+            f"Venta {format_ars(snapshot.reference_rate.sell)} · "
+            f"Actualizado {fetched_label}"
+        )
+    else:
+        st.caption(f"Actualizado {fetched_label}")
+
+    rows = []
+    for rate in snapshot.rates:
+        label = format_quote_label(rate.currency, rate.kind)
+        if rate.currency == QuoteCurrency.USD.value and rate.kind == snapshot.reference_type.value:
+            label = f"{label} (referencia)"
+        rows.append(
+            {
+                "Cotización": label,
+                "Compra": format_ars(rate.buy) if rate.buy is not None else "—",
+                "Venta": format_ars(rate.sell),
+                "Fecha": rate.quoted_on.strftime("%d/%m/%Y"),
+            }
+        )
+    st.table(rows)
 
 
 def render_configuracion() -> None:
@@ -26,6 +112,7 @@ def render_configuracion() -> None:
     client = _get_api_client()
     try:
         current_rule = client.get_budget_rule()
+        current_ref = client.get_reference_rate()
     except ApiClientError as error:
         st.error(str(error))
         st.info("Iniciá la API en otra terminal con: `uv run uvicorn api.main:app --reload`")
@@ -123,7 +210,4 @@ def render_configuracion() -> None:
         st.rerun()
 
     st.divider()
-    st.caption(
-        "Próximamente en Fase 2: acá también vas a poder elegir la cotización de referencia "
-        "en dólares (MEP, Blue u Oficial) desde DolarAPI."
-    )
+    _render_exchange_rates_section(client, current_ref)

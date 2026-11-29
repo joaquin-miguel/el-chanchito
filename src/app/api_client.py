@@ -11,7 +11,7 @@ import httpx2
 from pydantic import TypeAdapter
 
 from core.exceptions import ElChanchitoError
-from domain.enums import Currency, IncomeType
+from domain.enums import Currency, IncomeType, ReferenceDollarType
 from domain.schemas import (
     BudgetRule,
     CategoryExpenseRow,
@@ -22,6 +22,8 @@ from domain.schemas import (
     InstallmentPurchaseRead,
     MonthlySummary,
     MovementItem,
+    RatesSnapshot,
+    ReferenceRateSetting,
     SavingsEvolutionRow,
     VariableExpenseRead,
 )
@@ -55,6 +57,7 @@ _FIELD_LABELS_ES: Final[dict[str, str]] = {
     "actual_installment_amount": "monto real por cuota",
     "purchase_date": "fecha de compra",
     "month": "mes",
+    "reference_type": "cotización de referencia",
 }
 
 
@@ -156,7 +159,7 @@ class ChanchitoApiClient:
             msg = (
                 detail
                 if isinstance(detail, str)
-                else "El servicio analítico no está disponible todavía."
+                else "El servicio no está disponible en este momento."
             )
             raise ApiClientError(msg, status_code=code)
         if code >= 500:
@@ -368,3 +371,23 @@ class ChanchitoApiClient:
         """Fetch the monthly schedule of committed card installments built by dbt."""
         data = self._request("GET", "/api/v1/analytics/committed-installments")
         return _COMMITTED_INSTALLMENT_LIST_ADAPTER.validate_python(data)
+
+    def get_rates(self, *, refresh: bool = False) -> RatesSnapshot:
+        """Fetch current exchange rates (cached 5 min unless ``refresh=True``)."""
+        params = {"refresh": "true"} if refresh else None
+        data = self._request("GET", "/api/v1/rates", params=params)
+        return RatesSnapshot.model_validate(data)
+
+    def get_reference_rate(self) -> ReferenceDollarType:
+        """Fetch the user's configured USD reference quote variant."""
+        data = self._request("GET", "/api/v1/settings/reference-rate")
+        return ReferenceRateSetting.model_validate(data).reference_type
+
+    def update_reference_rate(self, reference_type: ReferenceDollarType) -> ReferenceDollarType:
+        """Persist the user's chosen USD reference quote variant."""
+        data = self._request(
+            "PUT",
+            "/api/v1/settings/reference-rate",
+            json_body={"reference_type": reference_type.value},
+        )
+        return ReferenceRateSetting.model_validate(data).reference_type
