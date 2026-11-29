@@ -1,0 +1,149 @@
+"""Read-only repository over dbt mart tables in the ``analytics`` schema.
+
+The application role ``chanchito_app`` only holds ``SELECT`` privileges on ``analytics``;
+tables are built and tested by dbt under ``chanchito_dbt``.
+"""
+
+from collections.abc import Callable
+from datetime import date
+from decimal import Decimal
+
+from psycopg.errors import InsufficientPrivilege, UndefinedTable
+from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.orm import Session
+
+from core.exceptions import AnalyticsNotReadyError
+from domain.money import CENT
+from domain.schemas import (
+    CategoryExpenseRow,
+    CommittedInstallmentRow,
+    SavingsEvolutionRow,
+)
+
+
+def _run_mart_query[T](session: Session, query_fn: Callable[[], T]) -> T:
+    try:
+        return query_fn()
+    except ProgrammingError as error:
+        if isinstance(error.orig, (UndefinedTable, InsufficientPrivilege)):
+            session.rollback()
+            raise AnalyticsNotReadyError(
+                "Los marts analíticos todavía no están generados. "
+                "Corré `uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt`."
+            ) from error
+        raise
+
+
+def _money(value: Decimal) -> Decimal:
+    return value.quantize(CENT)
+
+
+def list_savings_evolution(
+    session: Session,
+    *,
+    year: int | None = None,
+) -> list[SavingsEvolutionRow]:
+    """Read monthly savings evolution from ``analytics.mart_capacidad_ahorro``."""
+    where_clause = "WHERE EXTRACT(YEAR FROM mes)::int = :year" if year is not None else ""
+    params: dict[str, object] = {"year": year} if year is not None else {}
+    statement = text(
+        f"""
+        SELECT
+            mes,
+            ingresos_ars,
+            ingresos_usd,
+            gastos_fijos,
+            gastos_variables,
+            gastos_cuotas,
+            gastos_comprometidos,
+            egresos_totales,
+            capacidad_ahorro_ars,
+            tasa_ahorro_pct
+        FROM analytics.mart_capacidad_ahorro
+        {where_clause}
+        ORDER BY mes
+        """  # noqa: S608 - static clause, value is bound via :year
+    )
+    rows = _run_mart_query(session, lambda: session.execute(statement, params).all())
+    return [
+        SavingsEvolutionRow(
+            month=row.mes,
+            income_ars=_money(row.ingresos_ars),
+            income_usd=_money(row.ingresos_usd),
+            fixed_expenses=_money(row.gastos_fijos),
+            variable_expenses=_money(row.gastos_variables),
+            installments=_money(row.gastos_cuotas),
+            committed_expenses=_money(row.gastos_comprometidos),
+            total_expenses=_money(row.egresos_totales),
+            savings_ars=_money(row.capacidad_ahorro_ars),
+            savings_rate_pct=row.tasa_ahorro_pct,
+        )
+        for row in rows
+    ]
+
+
+def list_expenses_by_category(
+    session: Session,
+    *,
+    year: int | None = None,
+    month: date | None = None,
+) -> list[CategoryExpenseRow]:
+    """Aggregate expenses by category from ``analytics.mart_movimientos_mensuales``."""
+    clauses = ["direccion = 'egreso'", "categoria_nombre IS NOT NULL"]
+    params: dict[str, object] = {}
+    if year is not None:
+        clauses.append("EXTRACT(YEAR FROM mes)::int = :year")
+        params["year"] = year
+    if month is not None:
+        clauses.append("mes = :month")
+        params["month"] = month
+    where_sql = " AND ".join(clauses)
+    statement = text(
+        f"""
+        SELECT
+            categoria_nombre,
+            SUM(monto)::numeric(14, 2) AS total_monto
+        FROM analytics.mart_movimientos_mensuales
+        WHERE {where_sql}
+        GROUP BY categoria_nombre
+        ORDER BY total_monto DESC, categoria_nombre ASC
+        """  # noqa: S608 - static clauses, values are bound via :year / :month
+    )
+    rows = _run_mart_query(session, lambda: session.execute(statement, params).all())
+    return [
+        CategoryExpenseRow(
+            category=row.categoria_nombre,
+            total_amount=_money(row.total_monto),
+        )
+        for row in rows
+    ]
+
+
+def list_committed_installments(session: Session) -> list[CommittedInstallmentRow]:
+    """Read the monthly committed installments schedule from ``analytics``."""
+    statement = text(
+        """
+        SELECT
+            mes,
+            cantidad_cuotas,
+            cantidad_compras,
+            monto_comprometido,
+            es_mes_actual,
+            es_mes_futuro
+        FROM analytics.mart_cuotas_comprometidas
+        ORDER BY mes
+        """
+    )
+    rows = _run_mart_query(session, lambda: session.execute(statement).all())
+    return [
+        CommittedInstallmentRow(
+            month=row.mes,
+            installment_count=row.cantidad_cuotas,
+            purchase_count=row.cantidad_compras,
+            committed_amount=_money(row.monto_comprometido),
+            is_current_month=row.es_mes_actual,
+            is_future_month=row.es_mes_futuro,
+        )
+        for row in rows
+    ]
