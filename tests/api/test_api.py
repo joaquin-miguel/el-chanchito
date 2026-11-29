@@ -276,3 +276,46 @@ class TestSummaryEndpoint:
         response = client.get("/api/v1/summary", params={"month": bad_month})
 
         assert response.status_code == 422
+
+
+class TestListAndDeleteMovementsEndpoints:
+    def test_lists_month_movements_and_deletes_returning_204(self, client: TestClient) -> None:
+        expense_id = client.post(
+            "/api/v1/expenses/variable",
+            json={"amount": "4200.00", "category": "Comida", "occurred_on": "2026-11-15"},
+        ).json()["id"]
+        income_id = client.post(
+            "/api/v1/incomes",
+            json={
+                "amount": "500000.00",
+                "concept": "Sueldo",
+                "kind": "sueldo",
+                "occurred_on": "2026-11-01",
+            },
+        ).json()["id"]
+        purchase_id = client.post(
+            "/api/v1/installments",
+            json={
+                "concept": "Mochila",
+                "category": "Compras",
+                "total_amount": "60000.00",
+                "installment_count": 3,
+                "first_installment_month": "2026-11-01",
+            },
+        ).json()["id"]
+
+        listed = client.get("/api/v1/movements", params={"month": "2026-11"})
+        assert listed.status_code == 200
+        assert len(listed.json()) == 3
+
+        assert client.delete(f"/api/v1/expenses/variable/{expense_id}").status_code == 204
+        assert client.delete(f"/api/v1/incomes/{income_id}").status_code == 204
+        assert client.delete(f"/api/v1/installments/{purchase_id}").status_code == 204
+
+        after = client.get("/api/v1/movements", params={"month": "2026-11"})
+        assert after.json() == []
+
+    def test_delete_unknown_movement_returns_404(self, client: TestClient) -> None:
+        assert client.delete("/api/v1/expenses/variable/999999").status_code == 404
+        assert client.delete("/api/v1/incomes/999999").status_code == 404
+        assert client.delete("/api/v1/installments/999999").status_code == 404
