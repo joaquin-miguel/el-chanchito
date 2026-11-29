@@ -10,6 +10,7 @@ import streamlit as st
 from app.views.analisis import render_analisis
 from app.views.configuracion import render_configuracion
 from app.views.inicio import render_inicio
+from app.views.movimientos import render_movimientos
 
 # Any button whose key starts with "danger_" renders in red (reserved for destructive
 # actions like closing a fixed expense or deleting a movement).
@@ -46,6 +47,12 @@ def main() -> None:
                 icon=":material/home:",
                 url_path="inicio",
                 default=True,
+            ),
+            st.Page(
+                render_movimientos,
+                title="Movimientos",
+                icon=":material/add_circle:",
+                url_path="movimientos",
             ),
             st.Page(
                 render_analisis,
