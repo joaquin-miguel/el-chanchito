@@ -34,21 +34,13 @@ class ReferenceDollarType(StrEnum):
     """USD quote variants tracked from DolarAPI and selectable as reference rate."""
 
     MEP = "mep"
-    BLUE = "blue"
     OFICIAL = "oficial"
-    CCL = "ccl"
-    TARJETA = "tarjeta"
-    CRIPTO = "cripto"
 
 
 class QuoteCurrency(StrEnum):
     """Currencies stored as daily snapshots in ``negocio.cotizaciones``."""
 
     USD = "USD"
-    EUR = "EUR"
-    BRL = "BRL"
-    CLP = "CLP"
-    UYU = "UYU"
 
 
 DEFAULT_CATEGORIES: tuple[str, ...] = (

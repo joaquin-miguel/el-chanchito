@@ -31,27 +31,12 @@ MONTH_NAMES_ES: Final[tuple[str, ...]] = (
 
 REFERENCE_DOLLAR_SHORT: Final[dict[ReferenceDollarType, str]] = {
     ReferenceDollarType.MEP: "MEP",
-    ReferenceDollarType.BLUE: "Blue",
     ReferenceDollarType.OFICIAL: "Oficial",
-    ReferenceDollarType.CCL: "CCL",
-    ReferenceDollarType.TARJETA: "Tarjeta",
-    ReferenceDollarType.CRIPTO: "Cripto",
 }
 
 REFERENCE_DOLLAR_LABELS: Final[dict[ReferenceDollarType, str]] = {
     ReferenceDollarType.MEP: "Dólar MEP",
-    ReferenceDollarType.BLUE: "Dólar Blue",
     ReferenceDollarType.OFICIAL: "Dólar Oficial",
-    ReferenceDollarType.CCL: "Dólar CCL",
-    ReferenceDollarType.TARJETA: "Dólar Tarjeta",
-    ReferenceDollarType.CRIPTO: "Dólar Cripto",
-}
-
-_CURRENCY_LABELS_ES: Final[dict[str, str]] = {
-    QuoteCurrency.EUR.value: "Euro",
-    QuoteCurrency.BRL.value: "Real brasileño",
-    QuoteCurrency.CLP.value: "Peso chileno",
-    QuoteCurrency.UYU.value: "Peso uruguayo",
 }
 
 TENTH: Final = Decimal("0.1")
@@ -104,8 +89,7 @@ def format_quote_label(currency: str, kind: str) -> str:
             return REFERENCE_DOLLAR_LABELS[ReferenceDollarType(kind)]
         except ValueError:
             return f"USD ({kind})"
-    label = _CURRENCY_LABELS_ES.get(currency, currency)
-    return f"{label} ({currency})"
+    return f"{currency} ({kind})"
 
 
 def convert_ars_to_usd(amount_ars: Decimal, sell_rate: Decimal) -> Decimal | None:

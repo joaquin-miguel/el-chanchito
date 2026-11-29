@@ -23,12 +23,12 @@ logger = logging.getLogger(__name__)
 
 _USD_ORDER: Final[dict[str, int]] = {
     ReferenceDollarType.MEP.value: 0,
-    ReferenceDollarType.BLUE.value: 1,
-    ReferenceDollarType.OFICIAL.value: 2,
-    ReferenceDollarType.CCL.value: 3,
-    ReferenceDollarType.TARJETA.value: 4,
-    ReferenceDollarType.CRIPTO.value: 5,
+    ReferenceDollarType.OFICIAL.value: 1,
 }
+
+_TRACKED_KEYS: Final[frozenset[tuple[str, str]]] = frozenset(
+    (QuoteCurrency.USD.value, variant.value) for variant in ReferenceDollarType
+)
 
 
 @dataclass(frozen=True)
@@ -126,12 +126,16 @@ def get_rates_snapshot(
     except DolarApiError as error:
         logger.warning("DolarAPI lookup failed (%s); falling back to stored snapshots.", error)
         stored_rows = rates_repo.list_latest(session)
-        if not stored_rows:
+        stored_rates = tuple(
+            rate
+            for row in stored_rows
+            if ((rate := _to_read(row)).currency, rate.kind) in _TRACKED_KEYS
+        )
+        if not stored_rates:
             raise ExchangeRatesUnavailableError(
                 "No se pudieron obtener cotizaciones de DolarAPI "
                 "y todavía no hay histórico guardado."
             ) from error
-        stored_rates = tuple(_to_read(row) for row in stored_rows)
         latest_ts = max(r.updated_at for r in stored_rates)
         return _build_snapshot(
             stored_rates,
