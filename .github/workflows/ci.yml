@@ -1,0 +1,125 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint & Typecheck (ruff + mypy)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version-file: .python-version
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Check formatting (ruff format)
+        run: uv run ruff format --check .
+
+      - name: Lint code (ruff check)
+        run: uv run ruff check .
+
+      - name: Static type check (mypy --strict)
+        run: uv run mypy src tests scripts
+
+  test-and-dbt:
+    name: Migrations, dbt build & pytest (PostgreSQL 18.7)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_DB: chanchito
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_admin_password
+          TZ: America/Argentina/Buenos_Aires
+          PGTZ: America/Argentina/Buenos_Aires
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d chanchito"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: chanchito
+      MIGRATOR_DB_USER: chanchito_migrator
+      MIGRATOR_DB_PASSWORD: ci_migrator_password
+      APP_DB_USER: chanchito_app
+      APP_DB_PASSWORD: ci_app_password
+      DBT_DB_USER: chanchito_dbt
+      DBT_DB_PASSWORD: ci_dbt_password
+      DATABASE_URL: postgresql+psycopg://chanchito_app:ci_app_password@127.0.0.1:5432/chanchito
+      MIGRATIONS_DATABASE_URL: postgresql+psycopg://chanchito_migrator:ci_migrator_password@127.0.0.1:5432/chanchito
+      API_TOKEN: ci-dummy-bearer-token-not-a-secret
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version-file: .python-version
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Bootstrap least-privilege PostgreSQL roles and schemas
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
+          fi
+          PGPASSWORD=ci_admin_password psql \
+            --no-psqlrc \
+            --set ON_ERROR_STOP=1 \
+            --host "$POSTGRES_HOST" \
+            --port "$POSTGRES_PORT" \
+            --username postgres \
+            --dbname "$POSTGRES_DB" \
+            --set db_name="$POSTGRES_DB" \
+            --set migrator_user="$MIGRATOR_DB_USER" \
+            --set migrator_password="$MIGRATOR_DB_PASSWORD" \
+            --set app_user="$APP_DB_USER" \
+            --set app_password="$APP_DB_PASSWORD" \
+            --set dbt_user="$DBT_DB_USER" \
+            --set dbt_password="$DBT_DB_PASSWORD" \
+            --file docker/postgres/initdb/sql/01_roles_and_schemas.sql
+
+      - name: Apply Alembic migrations from scratch and verify zero drift
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+
+      - name: Build and test dbt analytics warehouse
+        run: uv run dbt build --project-dir dbt --profiles-dir dbt
+
+      - name: Run pytest suite with coverage
+        run: uv run pytest --cov --cov-report=term-missing:skip-covered
+
+      - name: Smoke test Streamlit app entrypoint
+        run: >-
+          uv run python -c
+          "from streamlit.testing.v1 import AppTest;
+          at = AppTest.from_file('src/app/main.py').run(timeout=15);
+          assert not at.exception, at.exception"
