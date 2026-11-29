@@ -12,7 +12,7 @@ from sqlalchemy import text
 
 from api.dependencies import DbSession, verify_api_token
 from api.errors import register_exception_handlers
-from api.routers import categories, fixed_expenses, movements, summary
+from api.routers import analytics, categories, fixed_expenses, movements, summary
 from api.routers import settings as settings_router
 from core.config import get_settings
 
@@ -68,6 +68,7 @@ def create_app() -> FastAPI:
         prefix=API_V1_PREFIX,
         dependencies=[Depends(verify_api_token)],
     )
+    api_v1.include_router(analytics.router)
     api_v1.include_router(categories.router)
     api_v1.include_router(fixed_expenses.router)
     api_v1.include_router(movements.router)

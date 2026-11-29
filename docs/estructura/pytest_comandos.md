@@ -15,6 +15,7 @@ tests/
 ├── conftest.py                            ← fixture db_session (transacción real con rollback automático)
 ├── api/
 │   ├── conftest.py                        ← fixtures client (autenticado) y unauthenticated_client
+│   ├── test_analytics.py                  ← endpoints /api/v1/analytics/* sobre los marts de dbt
 │   ├── test_api.py                        ← endpoints HTTP, códigos 201/404/422, CORS, /health y /docs
 │   ├── test_auth.py                       ← Bearer token (401 sin token / inválido, 200 válido, /health público)
 │   ├── test_fixed_expenses.py             ← ciclo completo de gastos fijos (/api/v1/expenses/fixed)

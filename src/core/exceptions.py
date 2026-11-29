@@ -28,3 +28,7 @@ class InvalidInstallmentPlanError(DomainError, ValueError):
 
 class NotFoundError(ElChanchitoError):
     """A requested entity does not exist."""
+
+
+class AnalyticsNotReadyError(ElChanchitoError):
+    """The dbt analytics marts have not been built yet in the database."""

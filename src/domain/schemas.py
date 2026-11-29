@@ -338,3 +338,45 @@ class MonthlySummary(BaseModel):
     total_expenses: Decimal
     balance_ars: Decimal
     installment_items: tuple[MonthlyInstallmentItem, ...]
+
+
+# -----------------------------------------------------------------------------
+# Analytics marts (read-only responses sourced from dbt tables in `analytics`)
+# -----------------------------------------------------------------------------
+class SavingsEvolutionRow(BaseModel):
+    """One month from ``analytics.mart_capacidad_ahorro``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    month: date
+    income_ars: Decimal
+    income_usd: Decimal
+    fixed_expenses: Decimal
+    variable_expenses: Decimal
+    installments: Decimal
+    committed_expenses: Decimal
+    total_expenses: Decimal
+    savings_ars: Decimal
+    savings_rate_pct: Decimal | None
+
+
+class CategoryExpenseRow(BaseModel):
+    """Aggregated expenses for one category from ``analytics.mart_movimientos_mensuales``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    category: str
+    total_amount: Decimal
+
+
+class CommittedInstallmentRow(BaseModel):
+    """One month from ``analytics.mart_cuotas_comprometidas``."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    month: date
+    installment_count: int
+    purchase_count: int
+    committed_amount: Decimal
+    is_current_month: bool
+    is_future_month: bool
