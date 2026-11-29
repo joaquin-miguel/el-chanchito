@@ -14,12 +14,15 @@ from core.exceptions import ElChanchitoError
 from domain.enums import Currency, IncomeType
 from domain.schemas import (
     BudgetRule,
+    CategoryExpenseRow,
     CategoryRead,
+    CommittedInstallmentRow,
     FixedExpenseRead,
     IncomeRead,
     InstallmentPurchaseRead,
     MonthlySummary,
     MovementItem,
+    SavingsEvolutionRow,
     VariableExpenseRead,
 )
 
@@ -27,6 +30,9 @@ DEFAULT_TIMEOUT_SECONDS: Final = 10
 _CATEGORY_LIST_ADAPTER = TypeAdapter(list[CategoryRead])
 _FIXED_EXPENSE_LIST_ADAPTER = TypeAdapter(list[FixedExpenseRead])
 _MOVEMENT_LIST_ADAPTER = TypeAdapter(list[MovementItem])
+_SAVINGS_LIST_ADAPTER = TypeAdapter(list[SavingsEvolutionRow])
+_CATEGORY_EXPENSE_LIST_ADAPTER = TypeAdapter(list[CategoryExpenseRow])
+_COMMITTED_INSTALLMENT_LIST_ADAPTER = TypeAdapter(list[CommittedInstallmentRow])
 
 _FIELD_LABELS_ES: Final[dict[str, str]] = {
     "amount": "monto",
@@ -146,6 +152,13 @@ class ChanchitoApiClient:
             raise ApiClientError(msg, status_code=code)
         if code == 422:
             raise ApiClientError(_format_validation_detail(detail), status_code=code)
+        if code == 503:
+            msg = (
+                detail
+                if isinstance(detail, str)
+                else "El servicio analítico no está disponible todavía."
+            )
+            raise ApiClientError(msg, status_code=code)
         if code >= 500:
             raise ApiClientError(
                 "La API devolvió un error interno (500). Revisá la consola donde corre uvicorn.",
@@ -325,3 +338,33 @@ class ChanchitoApiClient:
     def delete_installment_purchase(self, purchase_id: int) -> None:
         """Delete an installment purchase plan by id."""
         self._request("DELETE", f"/api/v1/installments/{purchase_id}")
+
+    def get_savings_evolution(self, *, year: int | None = None) -> list[SavingsEvolutionRow]:
+        """Fetch monthly savings evolution built by dbt."""
+        params = {"year": str(year)} if year is not None else None
+        data = self._request("GET", "/api/v1/analytics/savings-evolution", params=params)
+        return _SAVINGS_LIST_ADAPTER.validate_python(data)
+
+    def get_expenses_by_category(
+        self,
+        *,
+        year: int | None = None,
+        month: date | None = None,
+    ) -> list[CategoryExpenseRow]:
+        """Fetch aggregated expenses per category built by dbt."""
+        params: dict[str, str] = {}
+        if year is not None:
+            params["year"] = str(year)
+        if month is not None:
+            params["month"] = month.strftime("%Y-%m")
+        data = self._request(
+            "GET",
+            "/api/v1/analytics/expenses-by-category",
+            params=params or None,
+        )
+        return _CATEGORY_EXPENSE_LIST_ADAPTER.validate_python(data)
+
+    def get_committed_installments(self) -> list[CommittedInstallmentRow]:
+        """Fetch the monthly schedule of committed card installments built by dbt."""
+        data = self._request("GET", "/api/v1/analytics/committed-installments")
+        return _COMMITTED_INSTALLMENT_LIST_ADAPTER.validate_python(data)
