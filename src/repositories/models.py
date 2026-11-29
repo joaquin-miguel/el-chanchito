@@ -29,7 +29,14 @@ from sqlalchemy.dialects.postgresql import ExcludeConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.db import Base
-from domain.enums import Currency, IncomeType, InvestmentType
+from domain.enums import (
+    Currency,
+    IncomeType,
+    InvestmentType,
+    TripCategory,
+    TripCurrency,
+    TripItemStatus,
+)
 from domain.installments import MAX_INSTALLMENT_COUNT, MIN_INSTALLMENT_COUNT
 
 CONCEPT_LENGTH = 200
@@ -235,3 +242,58 @@ class ExchangeRate(Base):
     updated_at: Mapped[datetime] = mapped_column(
         "actualizado_en", DateTime(timezone=True), server_default=func.now()
     )
+
+
+class Trip(Base):
+    """Planned or completed trip kept separate from monthly personal expenses (``viajes``)."""
+
+    __tablename__ = "viajes"
+    __table_args__ = (
+        CheckConstraint(
+            "fecha_fin IS NULL OR fecha_fin >= fecha_inicio",
+            name="fechas_validas",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    name: Mapped[str] = mapped_column("nombre", String(120))
+    destination: Mapped[str] = mapped_column("destino", String(120))
+    start_date: Mapped[date] = mapped_column("fecha_inicio", Date, index=True)
+    end_date: Mapped[date | None] = mapped_column("fecha_fin", Date)
+    notes: Mapped[str | None] = mapped_column("notas", String(500))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TripItem(Base):
+    """Budget or expense item belonging to a ``Trip`` (``viaje_items``)."""
+
+    __tablename__ = "viaje_items"
+    __table_args__ = (
+        CheckConstraint("monto > 0", name="monto_positivo"),
+        CheckConstraint(_in_values("categoria", TripCategory), name="categoria_valida"),
+        CheckConstraint(_in_values("moneda", TripCurrency), name="moneda_valida"),
+        CheckConstraint(_in_values("estado", TripItemStatus), name="estado_valido"),
+        CheckConstraint(
+            "tipo_cambio_manual IS NULL OR tipo_cambio_manual > 0",
+            name="tipo_cambio_manual_positivo",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    trip_id: Mapped[int] = mapped_column(
+        "viaje_id",
+        BigInteger,
+        ForeignKey(Trip.id, ondelete="CASCADE"),
+        index=True,
+    )
+    category: Mapped[str] = mapped_column("categoria", String(30))
+    concept: Mapped[str] = mapped_column("concepto", String(CONCEPT_LENGTH))
+    amount: Mapped[Decimal] = mapped_column("monto")
+    currency: Mapped[str] = mapped_column("moneda", CHAR(3))
+    status: Mapped[str] = mapped_column(
+        "estado", String(15), server_default=text(f"'{TripItemStatus.ESTIMATED.value}'")
+    )
+    manual_exchange_rate: Mapped[Decimal | None] = mapped_column(
+        "tipo_cambio_manual", EXCHANGE_RATE_TYPE
+    )
+    created_at: Mapped[datetime] = _created_at()
