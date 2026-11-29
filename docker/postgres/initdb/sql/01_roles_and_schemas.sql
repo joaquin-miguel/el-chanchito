@@ -46,6 +46,11 @@ ALTER DEFAULT PRIVILEGES FOR ROLE :"migrator_user" IN SCHEMA negocio
 ALTER DEFAULT PRIVILEGES FOR ROLE :"migrator_user" IN SCHEMA negocio
     GRANT SELECT ON TABLES TO :"dbt_user";
 
+-- Read-only access to dbt marts in `analytics` so FastAPI can serve the "Análisis" page.
+GRANT USAGE ON SCHEMA analytics TO :"app_user";
+ALTER DEFAULT PRIVILEGES FOR ROLE :"dbt_user" IN SCHEMA analytics
+    GRANT SELECT ON TABLES TO :"app_user";
+
 -- -----------------------------------------------------------------------------
 -- Session defaults per role
 -- -----------------------------------------------------------------------------
