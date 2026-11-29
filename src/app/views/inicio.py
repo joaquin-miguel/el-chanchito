@@ -22,6 +22,7 @@ from app.formatting import (
     usage_percentage,
 )
 from app.views.fixed_expenses_tab import render_fixed_expenses_tab
+from app.views.movements_history import render_recent_movements
 from core.clock import current_month, today
 from core.config import get_settings
 from domain.enums import Currency, IncomeType
@@ -434,6 +435,7 @@ def render_inicio() -> None:
         categories = client.get_categories()
         fixed_expenses = client.get_fixed_expenses()
         budget_rule = client.get_budget_rule()
+        movements = client.get_movements(month=selected_month)
     except ApiClientError as error:
         st.error(str(error))
         st.info("Iniciá la API en otra terminal con: `uv run uvicorn api.main:app --reload`")
@@ -455,3 +457,6 @@ def render_inicio() -> None:
         _render_installment_form(client, category_names, selected_month)
     with tab_fixed:
         render_fixed_expenses_tab(client, fixed_expenses, category_names)
+
+    st.divider()
+    render_recent_movements(client, selected_month, movements)

@@ -4,17 +4,24 @@ Every entry point (FastAPI, Streamlit, future Telegram bot) calls this layer so 
 validation and domain rules live in a single place.
 """
 
+from datetime import date
+
 from sqlalchemy.orm import Session
 
+from core.clock import current_month
 from core.exceptions import NotFoundError
 from domain.enums import Currency, IncomeType
+from domain.installments import InstallmentPlan
 from domain.money import CENT
+from domain.months import add_months, first_day_of_month
 from domain.schemas import (
     CategoryRead,
     IncomeCreate,
     IncomeRead,
     InstallmentPurchaseCreate,
     InstallmentPurchaseRead,
+    MovementItem,
+    MovementKind,
     VariableExpenseCreate,
     VariableExpenseRead,
 )
@@ -124,3 +131,95 @@ def register_installment_purchase(
         purchase_date=row.purchase_date,
         created_at=row.created_at,
     )
+
+
+def list_movements_for_month(
+    session: Session,
+    *,
+    month: date | None = None,
+    limit: int = 20,
+) -> list[MovementItem]:
+    """Return punctual movements for ``month`` sorted newest-first, capped at ``limit``."""
+    target_month = first_day_of_month(month) if month is not None else current_month()
+    next_month = add_months(target_month, 1)
+
+    items: list[MovementItem] = []
+
+    for expense, category_name in movement_repo.list_variable_expenses_for_month(
+        session, month_start=target_month, next_month_start=next_month
+    ):
+        items.append(
+            MovementItem(
+                id=expense.id,
+                kind=MovementKind.VARIABLE_EXPENSE,
+                occurred_on=expense.occurred_on,
+                concept=expense.concept,
+                category=category_name,
+                amount=expense.amount.quantize(CENT),
+                currency=Currency.ARS,
+                detail=None,
+                created_at=expense.created_at,
+            )
+        )
+
+    for income in movement_repo.list_incomes_for_month(
+        session, month_start=target_month, next_month_start=next_month
+    ):
+        items.append(
+            MovementItem(
+                id=income.id,
+                kind=MovementKind.INCOME,
+                occurred_on=income.occurred_on,
+                concept=income.concept,
+                category=None,
+                amount=income.amount.quantize(CENT),
+                currency=Currency(income.currency.strip()),
+                detail=income.kind.capitalize(),
+                created_at=income.created_at,
+            )
+        )
+
+    for purchase, category_name in movement_repo.list_installment_purchases_for_month(
+        session, month_start=target_month, next_month_start=next_month
+    ):
+        plan = InstallmentPlan(
+            total_amount=purchase.total_amount,
+            installment_count=purchase.installment_count,
+            first_installment_month=purchase.first_installment_month,
+            interest_rate_pct=purchase.interest_rate_pct,
+            actual_installment_amount=purchase.actual_installment_amount,
+        )
+        items.append(
+            MovementItem(
+                id=purchase.id,
+                kind=MovementKind.INSTALLMENT_PURCHASE,
+                occurred_on=purchase.purchase_date or purchase.first_installment_month,
+                concept=purchase.concept,
+                category=category_name,
+                amount=plan.financed_total.quantize(CENT),
+                currency=Currency.ARS,
+                detail=f"{purchase.installment_count} cuotas",
+                created_at=purchase.created_at,
+            )
+        )
+
+    items.sort(key=lambda item: (item.occurred_on, item.created_at), reverse=True)
+    return items[:limit]
+
+
+def delete_variable_expense(session: Session, expense_id: int) -> None:
+    """Delete a variable expense or raise ``NotFoundError``."""
+    if not movement_repo.delete_variable_expense(session, expense_id):
+        raise NotFoundError(f"Variable expense {expense_id} does not exist.")
+
+
+def delete_income(session: Session, income_id: int) -> None:
+    """Delete an income movement or raise ``NotFoundError``."""
+    if not movement_repo.delete_income(session, income_id):
+        raise NotFoundError(f"Income {income_id} does not exist.")
+
+
+def delete_installment_purchase(session: Session, purchase_id: int) -> None:
+    """Delete an installment purchase plan or raise ``NotFoundError``."""
+    if not movement_repo.delete_installment_purchase(session, purchase_id):
+        raise NotFoundError(f"Installment purchase {purchase_id} does not exist.")

@@ -11,10 +11,15 @@ from domain.enums import Currency, IncomeType
 from domain.schemas import (
     IncomeCreate,
     InstallmentPurchaseCreate,
+    MovementKind,
     VariableExpenseCreate,
 )
 from services.movements import (
+    delete_income,
+    delete_installment_purchase,
+    delete_variable_expense,
     list_categories,
+    list_movements_for_month,
     register_income,
     register_installment_purchase,
     register_variable_expense,
@@ -152,3 +157,60 @@ class TestRegisterInstallmentPurchase:
                     first_installment_month=date(2026, 12, 1),
                 ),
             )
+
+
+class TestListAndDeleteMovements:
+    def test_lists_month_movements_ordered_newest_first_and_deletes_each_kind(
+        self, db_session: Session
+    ) -> None:
+        income = register_income(
+            db_session,
+            IncomeCreate(
+                amount=D("900000.00"),
+                concept="Sueldo",
+                kind=IncomeType.SALARY,
+                occurred_on=date(2026, 11, 1),
+            ),
+        )
+        expense = register_variable_expense(
+            db_session,
+            VariableExpenseCreate(
+                amount=D("3500.00"),
+                category="Comida",
+                concept="Café",
+                occurred_on=date(2026, 11, 10),
+            ),
+        )
+        purchase = register_installment_purchase(
+            db_session,
+            InstallmentPurchaseCreate(
+                concept="Zapatillas",
+                category="Compras",
+                total_amount=D("90000.00"),
+                installment_count=3,
+                first_installment_month=date(2026, 12, 1),
+                purchase_date=date(2026, 11, 20),
+            ),
+        )
+
+        listed = list_movements_for_month(db_session, month=date(2026, 11, 1))
+
+        assert [(item.kind, item.id) for item in listed] == [
+            (MovementKind.INSTALLMENT_PURCHASE, purchase.id),
+            (MovementKind.VARIABLE_EXPENSE, expense.id),
+            (MovementKind.INCOME, income.id),
+        ]
+
+        delete_variable_expense(db_session, expense.id)
+        delete_income(db_session, income.id)
+        delete_installment_purchase(db_session, purchase.id)
+
+        assert list_movements_for_month(db_session, month=date(2026, 11, 1)) == []
+
+    def test_delete_raises_not_found_for_unknown_ids(self, db_session: Session) -> None:
+        with pytest.raises(NotFoundError):
+            delete_variable_expense(db_session, 999_999)
+        with pytest.raises(NotFoundError):
+            delete_income(db_session, 999_999)
+        with pytest.raises(NotFoundError):
+            delete_installment_purchase(db_session, 999_999)

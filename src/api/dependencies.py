@@ -4,7 +4,9 @@ All API authentication lives in ``verify_api_token`` so it stays isolated in a s
 point and can evolve later without touching any endpoint.
 """
 
+import re
 import secrets
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, status
@@ -20,6 +22,21 @@ DbSession = Annotated[Session, Depends(get_session)]
 # auto_error=False lets us always return HTTP 401 (with WWW-Authenticate) instead of
 # FastAPI's default behavior when the Authorization header is missing.
 _bearer_scheme = HTTPBearer(auto_error=False)
+_YEAR_MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
+
+
+def parse_month_query(raw: str | None) -> date | None:
+    """Parse ``YYYY-MM`` or ``YYYY-MM-DD`` query input into a calendar ``date``."""
+    if raw is None:
+        return None
+    normalized = f"{raw}-01" if _YEAR_MONTH_PATTERN.match(raw) else raw
+    try:
+        return date.fromisoformat(normalized)
+    except ValueError as error:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="El parámetro 'month' debe tener formato AAAA-MM (ej. 2026-11) o AAAA-MM-DD.",
+        ) from error
 
 
 def verify_api_token(

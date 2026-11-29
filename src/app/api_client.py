@@ -19,12 +19,14 @@ from domain.schemas import (
     IncomeRead,
     InstallmentPurchaseRead,
     MonthlySummary,
+    MovementItem,
     VariableExpenseRead,
 )
 
 DEFAULT_TIMEOUT_SECONDS: Final = 10
 _CATEGORY_LIST_ADAPTER = TypeAdapter(list[CategoryRead])
 _FIXED_EXPENSE_LIST_ADAPTER = TypeAdapter(list[FixedExpenseRead])
+_MOVEMENT_LIST_ADAPTER = TypeAdapter(list[MovementItem])
 
 _FIELD_LABELS_ES: Final[dict[str, str]] = {
     "amount": "monto",
@@ -116,6 +118,8 @@ class ChanchitoApiClient:
             ) from error
 
         self._check_response(response)
+        if response.status_code == 204 or not response.content:
+            return None
         return response.json()
 
     def _check_response(self, response: httpx2.Response) -> None:
@@ -296,3 +300,28 @@ class ChanchitoApiClient:
             },
         )
         return BudgetRule.model_validate(data)
+
+    def get_movements(
+        self,
+        month: date | None = None,
+        *,
+        limit: int = 20,
+    ) -> list[MovementItem]:
+        """Fetch recent punctual movements for ``month``."""
+        params: dict[str, str] = {"limit": str(limit)}
+        if month is not None:
+            params["month"] = month.strftime("%Y-%m")
+        data = self._request("GET", "/api/v1/movements", params=params)
+        return _MOVEMENT_LIST_ADAPTER.validate_python(data)
+
+    def delete_variable_expense(self, expense_id: int) -> None:
+        """Delete a variable expense by id."""
+        self._request("DELETE", f"/api/v1/expenses/variable/{expense_id}")
+
+    def delete_income(self, income_id: int) -> None:
+        """Delete an income movement by id."""
+        self._request("DELETE", f"/api/v1/incomes/{income_id}")
+
+    def delete_installment_purchase(self, purchase_id: int) -> None:
+        """Delete an installment purchase plan by id."""
+        self._request("DELETE", f"/api/v1/installments/{purchase_id}")
