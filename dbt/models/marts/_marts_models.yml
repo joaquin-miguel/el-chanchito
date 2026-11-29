@@ -1,0 +1,109 @@
+version: 2
+
+models:
+  - name: mart_movimientos_mensuales
+    description: >
+      Tabla unificada con todos los movimientos mensuales (ingresos, gastos fijos expandidos,
+      gastos variables y cuotas). Base para los análisis por categoría y para `mart_capacidad_ahorro`.
+    columns:
+      - name: movimiento_key
+        description: Clave única global del movimiento (`tipo-id`).
+        data_tests: [not_null, unique]
+      - name: mes
+        description: Primer día del mes al que corresponde el movimiento (YYYY-MM-01).
+        data_tests: [not_null]
+      - name: fecha
+        description: Fecha del movimiento (en fijos y cuotas corresponde al primer día del mes).
+        data_tests: [not_null]
+      - name: tipo_movimiento
+        description: Origen del movimiento.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ingreso", "gasto_fijo", "gasto_variable", "cuota"]
+      - name: direccion
+        description: Sentido del flujo de dinero (`ingreso` o `egreso`).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ingreso", "egreso"]
+      - name: categoria_nombre
+        description: Categoría del gasto (NULL en ingresos).
+      - name: concepto
+        description: Descripción libre del movimiento (opcional en gastos variables).
+      - name: detalle
+        description: Información complementaria (tipo de ingreso o etiqueta `nro/total` en cuotas).
+      - name: monto
+        description: Monto positivo del movimiento (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: monto_con_signo
+        description: Monto positivo para ingresos y negativo para egresos (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: moneda
+        description: Código de moneda ISO 4217 (`ARS` o `USD`).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ARS", "USD"]
+
+  - name: mart_capacidad_ahorro
+    description: >
+      Resumen financiero por mes: ingresos (ARS y USD separados), desglose de egresos,
+      gastos comprometidos (fijos + cuotas), capacidad de ahorro en ARS y porcentaje ahorrado.
+    columns:
+      - name: mes
+        description: Primer día del mes resumido (clave única).
+        data_tests: [not_null, unique]
+      - name: ingresos_ars
+        description: Suma de ingresos del mes en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: ingresos_usd
+        description: Suma de ingresos del mes en USD, separados de ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: gastos_fijos
+        description: Suma de gastos fijos y suscripciones vigentes en el mes (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: gastos_variables
+        description: Suma de gastos variables del mes (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: gastos_cuotas
+        description: Suma de cuotas facturadas en el mes (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: gastos_comprometidos
+        description: Suma de gastos fijos más cuotas del mes (base del tope del 50 %).
+        data_tests: [not_null]
+      - name: egresos_totales
+        description: Suma total de egresos del mes (fijos + variables + cuotas).
+        data_tests: [not_null]
+      - name: capacidad_ahorro_ars
+        description: Sobrante del mes en ARS (`ingresos_ars - egresos_totales`).
+        data_tests: [not_null]
+      - name: tasa_ahorro_pct
+        description: Porcentaje ahorrado sobre los ingresos en ARS (NULL si no hubo ingresos).
+
+  - name: mart_cuotas_comprometidas
+    description: >
+      Calendario mensual de cuotas comprometidas por compras en tarjeta, con indicadores
+      de mes actual y meses futuros para proyectar vencimientos.
+    columns:
+      - name: mes
+        description: Primer día del mes en el que vencen las cuotas (clave única).
+        data_tests: [not_null, unique]
+      - name: cantidad_cuotas
+        description: Cantidad total de cuotas individuales que vencen ese mes.
+        data_tests: [not_null]
+      - name: cantidad_compras
+        description: Cantidad de compras distintas que tienen una cuota activa ese mes.
+        data_tests: [not_null]
+      - name: monto_comprometido
+        description: Total en ARS comprometido en cuotas para ese mes (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: es_mes_actual
+        description: True si corresponde al mes en curso (hora de Buenos Aires).
+        data_tests: [not_null]
+      - name: es_mes_futuro
+        description: True si corresponde a un mes posterior al actual.
+        data_tests: [not_null]

@@ -15,13 +15,15 @@ clean-targets:
   - "dbt_packages"
 
 # Todas las transformaciones corren en el esquema `analytics` (propiedad de chanchito_dbt).
-# Staging e intermediate se materializan como vistas; en Paso 9 sumaremos marts como tablas.
+# Staging e intermediate son vistas (livianas y frescas); los marts son tablas (lectura rápida).
 models:
   el_chanchito:
     staging:
       +materialized: view
     intermediate:
       +materialized: view
+    marts:
+      +materialized: table
 
 # Tipos explícitos en seeds para garantizar NUMERIC(14,2) y nunca double precision (float).
 seeds:
