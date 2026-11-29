@@ -8,6 +8,7 @@ Run locally (with FastAPI running in another terminal)::
 import streamlit as st
 
 from app.views.analisis import render_analisis
+from app.views.configuracion import render_configuracion
 from app.views.inicio import render_inicio
 
 # Any button whose key starts with "danger_" renders in red (reserved for destructive
@@ -51,6 +52,12 @@ def main() -> None:
                 title="Análisis",
                 icon=":material/bar_chart:",
                 url_path="analisis",
+            ),
+            st.Page(
+                render_configuracion,
+                title="Configuración",
+                icon=":material/settings:",
+                url_path="configuracion",
             ),
         ]
     )

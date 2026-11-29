@@ -13,6 +13,7 @@ from pydantic import TypeAdapter
 from core.exceptions import ElChanchitoError
 from domain.enums import Currency, IncomeType
 from domain.schemas import (
+    BudgetRule,
     CategoryRead,
     FixedExpenseRead,
     IncomeRead,
@@ -34,6 +35,9 @@ _FIELD_LABELS_ES: Final[dict[str, str]] = {
     "valid_from": "vigente desde",
     "valid_to": "vigente hasta",
     "effective_from": "fecha de cambio",
+    "committed_pct": "porcentaje de fijos + cuotas",
+    "variable_pct": "porcentaje de variables",
+    "savings_pct": "porcentaje de ahorro",
     "kind": "tipo",
     "currency": "moneda",
     "total_amount": "monto total",
@@ -274,3 +278,21 @@ class ChanchitoApiClient:
             "PATCH", f"/api/v1/expenses/fixed/{fixed_expense_id}/close", json_body=payload
         )
         return FixedExpenseRead.model_validate(data)
+
+    def get_budget_rule(self) -> BudgetRule:
+        """Fetch the user's configured budget allocation percentages (default 50/30/20)."""
+        data = self._request("GET", "/api/v1/settings/budget-rule")
+        return BudgetRule.model_validate(data)
+
+    def update_budget_rule(self, rule: BudgetRule) -> BudgetRule:
+        """Persist custom budget allocation percentages."""
+        data = self._request(
+            "PUT",
+            "/api/v1/settings/budget-rule",
+            json_body={
+                "committed_pct": rule.committed_pct,
+                "variable_pct": rule.variable_pct,
+                "savings_pct": rule.savings_pct,
+            },
+        )
+        return BudgetRule.model_validate(data)

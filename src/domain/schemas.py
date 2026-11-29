@@ -250,6 +250,34 @@ class FixedExpenseRead(BaseModel):
 
 
 # -----------------------------------------------------------------------------
+# User settings (budget allocation rule)
+# -----------------------------------------------------------------------------
+class BudgetRule(BaseModel):
+    """User-configurable percentage targets for committed, variable and savings buckets.
+
+    Defaults to 50 / 30 / 20; the three integer percentages must add up to 100.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    committed_pct: int = Field(ge=0, le=100, strict=True)
+    variable_pct: int = Field(ge=0, le=100, strict=True)
+    savings_pct: int = Field(ge=0, le=100, strict=True)
+
+    @model_validator(mode="after")
+    def _check_sum_equals_hundred(self) -> Self:
+        total = self.committed_pct + self.variable_pct + self.savings_pct
+        if total != 100:
+            raise ValueError(
+                f"Los tres porcentajes deben sumar exactamente 100 % (suman {total} %)."
+            )
+        return self
+
+
+DEFAULT_BUDGET_RULE: Final = BudgetRule(committed_pct=50, variable_pct=30, savings_pct=20)
+
+
+# -----------------------------------------------------------------------------
 # Monthly summary
 # -----------------------------------------------------------------------------
 class MonthlyInstallmentItem(BaseModel):

@@ -27,7 +27,7 @@ from core.config import get_settings
 from domain.enums import Currency, IncomeType
 from domain.installments import MAX_INSTALLMENT_COUNT, MIN_INSTALLMENT_COUNT
 from domain.money import HUNDRED, ZERO
-from domain.schemas import MonthlySummary
+from domain.schemas import BudgetRule, MonthlySummary
 
 _INCOME_KIND_OPTIONS: Final[dict[str, IncomeType]] = {
     "Sueldo": IncomeType.SALARY,
@@ -114,10 +114,10 @@ def _kpi_card(
         st.caption(formatted_sub)
 
 
-def _render_summary(summary: MonthlySummary) -> None:
-    """Render live monthly KPIs with 50/30/20 colors, progress bar and installments table."""
+def _render_summary(summary: MonthlySummary, rule: BudgetRule) -> None:
+    """Render live monthly KPIs with dynamic budget-rule colors, progress bar and installments."""
     st.subheader(f"Resumen de {format_month_label(summary.month)}")
-    health = evaluate_budget_health(summary)
+    health = evaluate_budget_health(summary, rule)
 
     col_income, col_committed, col_variable, col_balance = st.columns(4)
 
@@ -135,7 +135,7 @@ def _render_summary(summary: MonthlySummary) -> None:
 
     with col_committed:
         committed_sub = (
-            f"{format_percent(health.committed_pct)} del ingreso (tope 50 %)"
+            f"{format_percent(health.committed_pct)} del ingreso (tope {rule.committed_pct} %)"
             if health.committed_pct is not None
             else (
                 f"Fijos {format_ars(summary.fixed_expenses)} · "
@@ -151,7 +151,7 @@ def _render_summary(summary: MonthlySummary) -> None:
 
     with col_variable:
         variable_sub = (
-            f"{format_percent(health.variable_pct)} del ingreso (tope 30 %)"
+            f"{format_percent(health.variable_pct)} del ingreso (tope {rule.variable_pct} %)"
             if health.variable_pct is not None
             else "Gastos diarios del mes"
         )
@@ -164,7 +164,7 @@ def _render_summary(summary: MonthlySummary) -> None:
 
     with col_balance:
         balance_sub = (
-            f"{format_percent(health.savings_pct)} del ingreso (meta ≥ 20 %)"
+            f"{format_percent(health.savings_pct)} del ingreso (meta ≥ {rule.savings_pct} %)"
             if health.savings_pct is not None
             else f"Gastos totales: {format_ars(summary.total_expenses)}"
         )
@@ -187,21 +187,21 @@ def _render_summary(summary: MonthlySummary) -> None:
         f"Total egresos: {format_ars(summary.total_expenses)}"
     )
 
-    # 50/30/20 informative banners
+    # Informative banners based on the user's configured budget rule.
     if health.committed_over_limit and health.committed_pct is not None:
         st.error(
             f"Tus gastos fijos y cuotas representan el **{format_percent(health.committed_pct)}** "
-            "de tus ingresos (superan el límite recomendado del 50 %)."
+            f"de tus ingresos (superan tu límite configurado del {rule.committed_pct} %)."
         )
     if health.variable_over_limit and health.variable_pct is not None:
         st.error(
             f"Tus gastos variables representan el **{format_percent(health.variable_pct)}** "
-            "de tus ingresos (superan el límite recomendado del 30 %)."
+            f"de tus ingresos (superan tu límite configurado del {rule.variable_pct} %)."
         )
     if health.savings_on_target and health.savings_pct is not None:
         st.success(
             f"¡Muy bien! Tu sobrante alcanza el **{format_percent(health.savings_pct)}** "
-            "de tus ingresos (cumplís la meta de ahorro del 20 %)."
+            f"de tus ingresos (cumplís tu meta de ahorro del {rule.savings_pct} %)."
         )
 
     usage_pct = usage_percentage(summary.total_expenses, summary.income_ars)
@@ -433,12 +433,13 @@ def render_inicio() -> None:
         summary = client.get_monthly_summary(month=selected_month)
         categories = client.get_categories()
         fixed_expenses = client.get_fixed_expenses()
+        budget_rule = client.get_budget_rule()
     except ApiClientError as error:
         st.error(str(error))
         st.info("Iniciá la API en otra terminal con: `uv run uvicorn api.main:app --reload`")
         return
 
-    _render_summary(summary)
+    _render_summary(summary, budget_rule)
     st.divider()
 
     st.subheader("Cargar movimiento")
