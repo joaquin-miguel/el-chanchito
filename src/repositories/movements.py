@@ -8,7 +8,7 @@ populates database-generated fields (``id``, ``creado_en``) within the active tr
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from domain.enums import Currency
@@ -177,3 +177,95 @@ def list_installment_purchases_up_to_month(
     return [
         (purchase, category_name) for purchase, category_name in session.execute(statement).all()
     ]
+
+
+# -----------------------------------------------------------------------------
+# Monthly listings and deletes (recent movements UI)
+# -----------------------------------------------------------------------------
+def list_variable_expenses_for_month(
+    session: Session,
+    *,
+    month_start: date,
+    next_month_start: date,
+) -> list[tuple[VariableExpense, str]]:
+    """Return variable expenses in ``[month_start, next_month_start)`` with category name."""
+    statement = (
+        select(VariableExpense, Category.name)
+        .join(Category, VariableExpense.category_id == Category.id)
+        .where(
+            VariableExpense.occurred_on >= month_start,
+            VariableExpense.occurred_on < next_month_start,
+        )
+        .order_by(VariableExpense.occurred_on.desc(), VariableExpense.created_at.desc())
+    )
+    return [(row, category_name) for row, category_name in session.execute(statement).all()]
+
+
+def list_incomes_for_month(
+    session: Session,
+    *,
+    month_start: date,
+    next_month_start: date,
+) -> list[Income]:
+    """Return incomes in ``[month_start, next_month_start)`` ordered newest first."""
+    statement = (
+        select(Income)
+        .where(Income.occurred_on >= month_start, Income.occurred_on < next_month_start)
+        .order_by(Income.occurred_on.desc(), Income.created_at.desc())
+    )
+    return list(session.scalars(statement))
+
+
+def list_installment_purchases_for_month(
+    session: Session,
+    *,
+    month_start: date,
+    next_month_start: date,
+) -> list[tuple[InstallmentPurchase, str]]:
+    """Return purchases bought in or starting their first installment in the target month."""
+    statement = (
+        select(InstallmentPurchase, Category.name)
+        .join(Category, InstallmentPurchase.category_id == Category.id)
+        .where(
+            or_(
+                InstallmentPurchase.first_installment_month == month_start,
+                and_(
+                    InstallmentPurchase.purchase_date.is_not(None),
+                    InstallmentPurchase.purchase_date >= month_start,
+                    InstallmentPurchase.purchase_date < next_month_start,
+                ),
+            )
+        )
+        .order_by(InstallmentPurchase.created_at.desc())
+    )
+    return [(row, category_name) for row, category_name in session.execute(statement).all()]
+
+
+def delete_variable_expense(session: Session, expense_id: int) -> bool:
+    """Delete a variable expense by id; return False if not found."""
+    row = session.get(VariableExpense, expense_id)
+    if row is None:
+        return False
+    session.delete(row)
+    session.flush()
+    return True
+
+
+def delete_income(session: Session, income_id: int) -> bool:
+    """Delete an income by id; return False if not found."""
+    row = session.get(Income, income_id)
+    if row is None:
+        return False
+    session.delete(row)
+    session.flush()
+    return True
+
+
+def delete_installment_purchase(session: Session, purchase_id: int) -> bool:
+    """Delete an installment purchase plan by id; return False if not found."""
+    row = session.get(InstallmentPurchase, purchase_id)
+    if row is None:
+        return False
+    session.delete(row)
+    session.flush()
+    return True

@@ -6,6 +6,7 @@ Telegram bot have to repeat domain checks.
 
 from datetime import date, datetime
 from decimal import Decimal
+from enum import StrEnum
 from typing import Annotated, Final, Self
 
 from pydantic import (
@@ -275,6 +276,30 @@ class BudgetRule(BaseModel):
 
 
 DEFAULT_BUDGET_RULE: Final = BudgetRule(committed_pct=50, variable_pct=30, savings_pct=20)
+
+
+class MovementKind(StrEnum):
+    """Kind of punctual movement displayed in the monthly history list."""
+
+    VARIABLE_EXPENSE = "variable_expense"
+    INCOME = "income"
+    INSTALLMENT_PURCHASE = "installment_purchase"
+
+
+class MovementItem(BaseModel):
+    """Unified read item for the recent-movements list in 'Inicio'."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    kind: MovementKind
+    occurred_on: date
+    concept: str | None
+    category: str | None
+    amount: Decimal
+    currency: Currency
+    detail: str | None
+    created_at: datetime
 
 
 # -----------------------------------------------------------------------------
