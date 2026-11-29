@@ -11,6 +11,7 @@ from app.views.analisis import render_analisis
 from app.views.configuracion import render_configuracion
 from app.views.inicio import render_inicio
 from app.views.movimientos import render_movimientos
+from app.views.viajes import render_viajes
 
 # Any button whose key starts with "danger_" renders in red (reserved for destructive
 # actions like closing a fixed expense or deleting a movement).
@@ -59,6 +60,12 @@ def main() -> None:
                 title="Análisis",
                 icon=":material/bar_chart:",
                 url_path="analisis",
+            ),
+            st.Page(
+                render_viajes,
+                title="Viajes",
+                icon=":material/flight_takeoff:",
+                url_path="viajes",
             ),
             st.Page(
                 render_configuracion,

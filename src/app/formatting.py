@@ -82,6 +82,17 @@ def format_usd(amount: Decimal) -> str:
     return f"{prefix} {_format_number_es(amount)}"
 
 
+def format_currency(amount: Decimal, currency: str) -> str:
+    """Format an amount in any supported currency (ARS, USD, EUR, BRL, CLP, UYU)."""
+    code = currency.strip().upper()
+    if code == "ARS":
+        return format_ars(amount)
+    if code == "USD":
+        return format_usd(amount)
+    prefix = f"-{code}" if amount < ZERO else code
+    return f"{prefix} {_format_number_es(amount)}"
+
+
 def format_quote_label(currency: str, kind: str) -> str:
     """Human-friendly Spanish label for an exchange rate row."""
     if currency == QuoteCurrency.USD.value:
