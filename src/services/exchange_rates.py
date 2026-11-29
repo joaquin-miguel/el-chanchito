@@ -4,6 +4,7 @@ import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from decimal import Decimal
 from threading import Lock
 from typing import Final
 
@@ -12,11 +13,15 @@ from sqlalchemy.orm import Session
 from core.clock import now
 from core.config import get_settings
 from core.exceptions import ExchangeRatesUnavailableError
-from domain.enums import QuoteCurrency, ReferenceDollarType
+from domain.enums import QuoteCurrency, ReferenceDollarType, TripCurrency
 from domain.schemas import ExchangeRateRead, RatesSnapshot
 from repositories import exchange_rates as rates_repo
 from repositories.models import ExchangeRate
-from services.dolarapi_client import DolarApiClient, DolarApiError
+from services.dolarapi_client import (
+    REGIONAL_TRAVEL_CURRENCIES,
+    DolarApiClient,
+    DolarApiError,
+)
 from services.settings import get_reference_rate_type
 
 logger = logging.getLogger(__name__)
@@ -40,13 +45,15 @@ class _CacheEntry:
 
 _cache_lock = Lock()
 _cache: _CacheEntry | None = None
+_regional_cache: _CacheEntry | None = None
 
 
 def clear_rates_cache() -> None:
-    """Clear the process-wide in-memory rates cache (primarily for tests)."""
-    global _cache
+    """Clear the process-wide in-memory rates caches (primarily for tests)."""
+    global _cache, _regional_cache
     with _cache_lock:
         _cache = None
+        _regional_cache = None
 
 
 def _sort_key(rate: ExchangeRateRead) -> tuple[int, int, str]:
@@ -178,3 +185,106 @@ def get_rates_snapshot(
         is_stale=False,
         fetched_at=fetched_at,
     )
+
+
+def _get_regional_rates(
+    session: Session,
+    *,
+    client: DolarApiClient | None = None,
+    cache_ttl_seconds: int | None = None,
+) -> tuple[tuple[ExchangeRateRead, ...], bool]:
+    """Fetch EUR/BRL/CLP/UYU quotes for Trips (cache -> DolarAPI + UPSERT -> DB fallback)."""
+    global _regional_cache
+    settings = get_settings()
+    ttl = settings.rates_cache_ttl_seconds if cache_ttl_seconds is None else cache_ttl_seconds
+
+    if ttl > 0:
+        with _cache_lock:
+            cached = _regional_cache
+        if cached is not None and time.monotonic() < cached.expires_at_monotonic:
+            return cached.rates, False
+
+    api_client = client or DolarApiClient(base_url=settings.dolarapi_base_url)
+    try:
+        raw_quotes = api_client.fetch_regional_currencies()
+    except DolarApiError as error:
+        logger.warning("Regional DolarAPI lookup failed (%s); using stored snapshots.", error)
+        stored_rows = rates_repo.list_latest(session)
+        regional = tuple(
+            rate
+            for row in stored_rows
+            if (rate := _to_read(row)).currency in REGIONAL_TRAVEL_CURRENCIES
+        )
+        return regional, bool(regional)
+
+    rates_repo.upsert_daily_snapshots(
+        session,
+        [
+            (q.quoted_on, q.currency, q.kind, q.buy, q.sell, q.source, q.updated_at)
+            for q in raw_quotes
+        ],
+    )
+    fresh = tuple(
+        ExchangeRateRead(
+            quoted_on=q.quoted_on,
+            currency=q.currency,
+            kind=q.kind,
+            buy=q.buy,
+            sell=q.sell,
+            source=q.source,
+            updated_at=q.updated_at,
+        )
+        for q in raw_quotes
+    )
+    if ttl > 0:
+        with _cache_lock:
+            _regional_cache = _CacheEntry(
+                expires_at_monotonic=time.monotonic() + ttl,
+                rates=fresh,
+                fetched_at=now(),
+            )
+    return fresh, False
+
+
+def get_travel_currency_rates(
+    session: Session,
+    *,
+    needed_currencies: set[TripCurrency],
+    client: DolarApiClient | None = None,
+    cache_ttl_seconds: int | None = None,
+) -> tuple[dict[TripCurrency, Decimal], ReferenceDollarType | None, bool]:
+    """Resolve sell rates needed for a trip without leaking regional quotes into Settings.
+
+    Returns ``(sell_rates_by_currency, reference_dollar_type, any_stale)``.
+    """
+    rates_map: dict[TripCurrency, Decimal] = {TripCurrency.ARS: Decimal("1.0000")}
+    ref_type: ReferenceDollarType | None = None
+    any_stale = False
+
+    try:
+        usd_snapshot = get_rates_snapshot(
+            session, client=client, cache_ttl_seconds=cache_ttl_seconds
+        )
+        ref_type = usd_snapshot.reference_type
+        any_stale = any_stale or usd_snapshot.is_stale
+        if usd_snapshot.reference_rate is not None:
+            rates_map[TripCurrency.USD] = usd_snapshot.reference_rate.sell
+    except ExchangeRatesUnavailableError:
+        pass
+
+    needs_regional = any(
+        currency.value in REGIONAL_TRAVEL_CURRENCIES for currency in needed_currencies
+    )
+    if needs_regional:
+        regional_rates, regional_stale = _get_regional_rates(
+            session, client=client, cache_ttl_seconds=cache_ttl_seconds
+        )
+        any_stale = any_stale or regional_stale
+        for quote in regional_rates:
+            try:
+                trip_curr = TripCurrency(quote.currency)
+            except ValueError:
+                continue
+            rates_map[trip_curr] = quote.sell
+
+    return rates_map, ref_type, any_stale
