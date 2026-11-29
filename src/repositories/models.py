@@ -21,6 +21,7 @@ from sqlalchemy import (
     SmallInteger,
     String,
     Text,
+    UniqueConstraint,
     func,
     text,
 )
@@ -205,6 +206,32 @@ class Setting(Base):
     key: Mapped[str] = mapped_column("clave", String(100), primary_key=True)
     value: Mapped[str] = mapped_column("valor", Text)
     description: Mapped[str | None] = mapped_column("descripcion", Text)
+    updated_at: Mapped[datetime] = mapped_column(
+        "actualizado_en", DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class ExchangeRate(Base):
+    """Daily exchange rate snapshot per currency and variant (``cotizaciones``).
+
+    One row per ``(fecha, moneda, tipo)`` keeps storage bounded while building a daily
+    historical series and serving as a resilient fallback when DolarAPI is unreachable.
+    """
+
+    __tablename__ = "cotizaciones"
+    __table_args__ = (
+        UniqueConstraint("fecha", "moneda", "tipo"),
+        CheckConstraint("compra IS NULL OR compra > 0", name="compra_positiva"),
+        CheckConstraint("venta > 0", name="venta_positiva"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    quoted_on: Mapped[date] = mapped_column("fecha", Date, index=True)
+    currency: Mapped[str] = mapped_column("moneda", CHAR(3))
+    kind: Mapped[str] = mapped_column("tipo", String(30))
+    buy: Mapped[Decimal | None] = mapped_column("compra", EXCHANGE_RATE_TYPE)
+    sell: Mapped[Decimal] = mapped_column("venta", EXCHANGE_RATE_TYPE)
+    source: Mapped[str] = mapped_column("fuente", String(30), server_default=text("'dolarapi'"))
     updated_at: Mapped[datetime] = mapped_column(
         "actualizado_en", DateTime(timezone=True), server_default=func.now()
     )
