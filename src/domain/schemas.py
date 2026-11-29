@@ -20,17 +20,26 @@ from pydantic import (
 )
 
 from core.clock import today
-from domain.enums import Currency, IncomeType, ReferenceDollarType
+from domain.enums import (
+    Currency,
+    IncomeType,
+    ReferenceDollarType,
+    TripCategory,
+    TripCurrency,
+    TripItemStatus,
+)
 from domain.installments import (
     MAX_INSTALLMENT_COUNT,
     MIN_INSTALLMENT_COUNT,
     InstallmentPlan,
 )
-from domain.money import ZERO, NonNegativePercentage, PositiveMoney
+from domain.money import ZERO, NonNegativePercentage, PositiveExchangeRate, PositiveMoney
 from domain.months import add_months, first_day_of_month
 
 CONCEPT_MAX_LENGTH: Final = 200
 CATEGORY_NAME_MAX_LENGTH: Final = 50
+TRIP_NAME_MAX_LENGTH: Final = 120
+TRIP_NOTES_MAX_LENGTH: Final = 500
 
 
 def _reject_datetime(value: object) -> object:
@@ -417,3 +426,132 @@ class RatesSnapshot(BaseModel):
     rates: tuple[ExchangeRateRead, ...]
     is_stale: bool
     fetched_at: datetime
+
+
+# -----------------------------------------------------------------------------
+# Trips module (separate from personal monthly expenses)
+# -----------------------------------------------------------------------------
+TripName = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=TRIP_NAME_MAX_LENGTH),
+]
+OptionalTripNotes = Annotated[
+    Annotated[str, Field(max_length=TRIP_NOTES_MAX_LENGTH)] | None,
+    BeforeValidator(_strip_optional_text),
+]
+
+
+class TripCreate(BaseModel):
+    """Payload to create a new trip plan."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: TripName
+    destination: TripName
+    start_date: StrictDate
+    end_date: StrictDate | None = None
+    notes: OptionalTripNotes = None
+
+    @model_validator(mode="after")
+    def _check_dates(self) -> Self:
+        if self.end_date is not None and self.end_date < self.start_date:
+            raise ValueError("La fecha de regreso no puede ser anterior a la fecha de inicio.")
+        return self
+
+
+class TripRead(BaseModel):
+    """A persisted trip header."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    name: str
+    destination: str
+    start_date: date
+    end_date: date | None
+    notes: str | None
+    created_at: datetime
+
+
+class TripItemCreate(BaseModel):
+    """Payload to add a budget or expense item to a trip."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    category: TripCategory
+    concept: RequiredConcept
+    amount: PositiveMoney
+    currency: TripCurrency = TripCurrency.ARS
+    status: TripItemStatus = TripItemStatus.ESTIMATED
+    manual_exchange_rate: PositiveExchangeRate | None = None
+
+    @model_validator(mode="after")
+    def _ignore_manual_rate_for_ars(self) -> Self:
+        if self.currency == TripCurrency.ARS and self.manual_exchange_rate is not None:
+            raise ValueError("Los ítems en ARS no llevan tipo de cambio manual.")
+        return self
+
+
+class TripItemStatusUpdate(BaseModel):
+    """Payload to transition a trip item between estimado, reservado and pagado."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    status: TripItemStatus
+
+
+class TripItemRead(BaseModel):
+    """Persisted trip item enriched with its resolved ARS valuation."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    id: int
+    trip_id: int
+    category: TripCategory
+    concept: str
+    amount: Decimal
+    currency: TripCurrency
+    status: TripItemStatus
+    manual_exchange_rate: Decimal | None
+    exchange_rate_used: Decimal | None
+    rate_is_manual: bool
+    amount_ars: Decimal | None
+    created_at: datetime
+
+
+class TripCategoryBreakdown(BaseModel):
+    """Total ARS cost aggregated by trip category."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    category: TripCategory
+    total_ars: Decimal
+
+
+class TripSummary(BaseModel):
+    """Complete trip view: converted items, category breakdown and monthly savings plan."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    trip: TripRead
+    items: tuple[TripItemRead, ...]
+    category_breakdown: tuple[TripCategoryBreakdown, ...]
+    total_ars: Decimal
+    paid_ars: Decimal
+    reserved_ars: Decimal
+    estimated_ars: Decimal
+    remaining_ars: Decimal
+    paid_pct: Decimal
+    months_remaining: int
+    required_monthly_savings_ars: Decimal
+    current_monthly_savings_ars: Decimal
+    monthly_gap_ars: Decimal
+    on_track: bool
+    estimated_months_at_current_pace: int | None
+    reference_dollar_type: ReferenceDollarType | None
+    usd_reference_sell: Decimal | None
+    total_usd: Decimal | None
+    remaining_usd: Decimal | None
+    required_monthly_savings_usd: Decimal | None
+    missing_rate_currencies: tuple[str, ...]
+    rates_are_stale: bool
