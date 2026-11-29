@@ -17,6 +17,8 @@ EXPECTED_TABLES = {
         "inversiones",
         "configuracion",
         "cotizaciones",
+        "viajes",
+        "viaje_items",
     )
 }
 MONEY_COLUMNS = {"monto", "monto_total", "monto_cuota_real", "monto_ars", "monto_usd"}

@@ -19,6 +19,8 @@ from repositories.models import (
     Income,
     InstallmentPurchase,
     Setting,
+    Trip,
+    TripItem,
     VariableExpense,
 )
 from services.exchange_rates import clear_rates_cache
@@ -52,7 +54,15 @@ def db_session(db_engine: Engine) -> Iterator[Session]:
     outer_tx = connection.begin()
     session = Session(bind=connection, join_transaction_mode="create_savepoint")
     try:
-        for model in (VariableExpense, Income, InstallmentPurchase, FixedExpense, ExchangeRate):
+        for model in (
+            TripItem,
+            Trip,
+            VariableExpense,
+            Income,
+            InstallmentPurchase,
+            FixedExpense,
+            ExchangeRate,
+        ):
             session.execute(delete(model))
         session.execute(
             delete(Setting).where(

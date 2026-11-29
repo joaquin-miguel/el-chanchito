@@ -20,7 +20,8 @@ tests/
 │   ├── test_auth.py                       ← Bearer token (401 sin token / inválido, 200 válido, /health público)
 │   ├── test_fixed_expenses.py             ← ciclo completo de gastos fijos (/api/v1/expenses/fixed)
 │   ├── test_rates.py                      ← cotizaciones (/api/v1/rates) y dólar de referencia (/api/v1/settings/reference-rate)
-│   └── test_settings.py                   ← regla de presupuesto (/api/v1/settings/budget-rule)
+│   ├── test_settings.py                   ← regla de presupuesto (/api/v1/settings/budget-rule)
+│   └── test_trips.py                      ← CRUD de viajes e ítems (/api/v1/trips) y aislamiento de /api/v1/rates
 ├── app/
 │   ├── test_api_client.py                 ← cliente HTTP (MockTransport): Bearer header y errores 401/422/conexión
 │   └── test_formatting.py                 ← formato ARS/USD, conversión ARS→USD, normalización decimal y regla 50/30/20
@@ -32,6 +33,7 @@ tests/
 ├── domain/
 │   ├── test_money_and_months.py           ← centavos, redondeo HALF_UP y suma/resta de meses
 │   ├── test_schemas.py                    ← validación de esquemas Pydantic de entrada
+│   ├── test_trips.py                      ← conversión multimoneda y cálculo mensual de ahorro para Viajes
 │   └── installments/                      ← suite del motor de cuotas (dividida por tema)
 │       ├── helpers.py                     ← make_plan(), amounts(), months()
 │       ├── test_validation.py             ← reglas de entrada (rechazo de float, rangos, etc.)
@@ -44,7 +46,8 @@ tests/
     ├── test_fixed_expenses.py             ← gastos fijos SCD Tipo 2 (alta, solapamiento, cambio de precio, baja)
     ├── test_movements.py                  ← registro de gastos, ingresos y cuotas contra Postgres
     ├── test_settings.py                   ← preferencias de regla 50/30/20 con UPSERT en negocio.configuracion
-    └── test_summary.py                    ← resumen mensual (fijos con vigencia, variables, cuotas, sobrante)
+    ├── test_summary.py                    ← resumen mensual (fijos con vigencia, variables, cuotas, sobrante)
+    └── test_trips.py                      ← viajes multimoneda, cambio de estado, fallback offline y aislamiento personal
 ```
 
 > **Dato útil sobre `conftest.py`:** si alguna vez necesitás compartir *fixtures* entre varios

@@ -26,6 +26,8 @@ _USD_HOUSE_MAP: Final[dict[str, ReferenceDollarType]] = {
     "oficial": ReferenceDollarType.OFICIAL,
 }
 
+REGIONAL_TRAVEL_CURRENCIES: Final[frozenset[str]] = frozenset({"EUR", "BRL", "CLP", "UYU"})
+
 
 class DolarApiError(ElChanchitoError):
     """Raised when DolarAPI cannot be reached or returns an invalid payload."""
@@ -135,5 +137,39 @@ class DolarApiClient:
 
         if not quotes:
             raise DolarApiError("DolarAPI no devolvió cotizaciones de USD MEP/Oficial válidas.")
+
+        return quotes
+
+    def fetch_regional_currencies(self) -> list[RawQuote]:
+        """Fetch regional currencies (EUR, BRL, CLP, UYU) from ``/v1/cotizaciones`` for Trips."""
+        snapshot_day = today()
+        payload = self._get_json_list("/v1/cotizaciones")
+        quotes: list[RawQuote] = []
+
+        for item in payload:
+            code = str(item.get("moneda", "")).strip().upper()
+            if code not in REGIONAL_TRAVEL_CURRENCIES:
+                continue
+            sell = _parse_optional_positive_rate(item.get("venta"))
+            if sell is None:
+                continue
+            try:
+                buy = _parse_optional_positive_rate(item.get("compra"))
+            except DolarApiError:
+                buy = None
+            quotes.append(
+                RawQuote(
+                    quoted_on=snapshot_day,
+                    currency=code,
+                    kind="oficial",
+                    buy=buy,
+                    sell=sell,
+                    source=DOLARAPI_SOURCE,
+                    updated_at=_parse_timestamp(item.get("fechaActualizacion")),
+                )
+            )
+
+        if not quotes:
+            raise DolarApiError("DolarAPI no devolvió cotizaciones regionales válidas.")
 
         return quotes

@@ -19,6 +19,8 @@ ZERO: Final = Decimal(0)
 
 MONEY_MAX_DIGITS: Final = 14
 MONEY_DECIMAL_PLACES: Final = 2
+RATE_MAX_DIGITS: Final = 12
+RATE_DECIMAL_PLACES: Final = 4
 PERCENT_MAX_DIGITS: Final = 7
 PERCENT_DECIMAL_PLACES: Final = 4
 
@@ -41,6 +43,18 @@ Money = Annotated[
 
 PositiveMoney = Annotated[Money, Field(gt=ZERO)]
 """A strictly positive monetary amount (``> 0``)."""
+
+PositiveExchangeRate = Annotated[
+    Decimal,
+    BeforeValidator(reject_float),
+    Field(
+        gt=ZERO,
+        max_digits=RATE_MAX_DIGITS,
+        decimal_places=RATE_DECIMAL_PLACES,
+        allow_inf_nan=False,
+    ),
+]
+"""A strictly positive exchange rate that fits ``NUMERIC(12, 4)``."""
 
 Percentage = Annotated[
     Decimal,

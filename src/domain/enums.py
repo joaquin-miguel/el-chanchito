@@ -43,6 +43,41 @@ class QuoteCurrency(StrEnum):
     USD = "USD"
 
 
+class TripCategory(StrEnum):
+    """Expense categories specific to the Trips module (separate from daily expenses)."""
+
+    FLIGHTS = "Vuelos"
+    BUS = "Bus"
+    TRAIN = "Tren"
+    LOCAL_TRANSPORT = "Transporte local"
+    LODGING = "Alojamiento"
+    FOOD = "Comida"
+    EXCURSIONS = "Excursiones"
+    ACTIVITIES = "Actividades"
+    INSURANCE = "Seguro"
+    SHOPPING = "Compras"
+    OTHER = "Otros"
+
+
+class TripCurrency(StrEnum):
+    """Currencies supported for trip items (auto-converted via DolarAPI or manual rate)."""
+
+    ARS = "ARS"
+    USD = "USD"
+    EUR = "EUR"
+    BRL = "BRL"
+    CLP = "CLP"
+    UYU = "UYU"
+
+
+class TripItemStatus(StrEnum):
+    """Lifecycle status of a trip item (``viaje_items.estado``)."""
+
+    ESTIMATED = "estimado"
+    RESERVED = "reservado"
+    PAID = "pagado"
+
+
 DEFAULT_CATEGORIES: tuple[str, ...] = (
     "Vivienda",
     "Servicios",

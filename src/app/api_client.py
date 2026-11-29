@@ -11,7 +11,14 @@ import httpx2
 from pydantic import TypeAdapter
 
 from core.exceptions import ElChanchitoError
-from domain.enums import Currency, IncomeType, ReferenceDollarType
+from domain.enums import (
+    Currency,
+    IncomeType,
+    ReferenceDollarType,
+    TripCategory,
+    TripCurrency,
+    TripItemStatus,
+)
 from domain.schemas import (
     BudgetRule,
     CategoryExpenseRow,
@@ -25,6 +32,9 @@ from domain.schemas import (
     RatesSnapshot,
     ReferenceRateSetting,
     SavingsEvolutionRow,
+    TripItemRead,
+    TripRead,
+    TripSummary,
     VariableExpenseRead,
 )
 
@@ -35,6 +45,7 @@ _MOVEMENT_LIST_ADAPTER = TypeAdapter(list[MovementItem])
 _SAVINGS_LIST_ADAPTER = TypeAdapter(list[SavingsEvolutionRow])
 _CATEGORY_EXPENSE_LIST_ADAPTER = TypeAdapter(list[CategoryExpenseRow])
 _COMMITTED_INSTALLMENT_LIST_ADAPTER = TypeAdapter(list[CommittedInstallmentRow])
+_TRIP_LIST_ADAPTER = TypeAdapter(list[TripRead])
 
 _FIELD_LABELS_ES: Final[dict[str, str]] = {
     "amount": "monto",
@@ -58,6 +69,13 @@ _FIELD_LABELS_ES: Final[dict[str, str]] = {
     "purchase_date": "fecha de compra",
     "month": "mes",
     "reference_type": "cotización de referencia",
+    "name": "nombre",
+    "destination": "destino",
+    "start_date": "fecha de inicio",
+    "end_date": "fecha de regreso",
+    "notes": "notas",
+    "status": "estado",
+    "manual_exchange_rate": "tipo de cambio manual",
 }
 
 
@@ -391,3 +409,78 @@ class ChanchitoApiClient:
             json_body={"reference_type": reference_type.value},
         )
         return ReferenceRateSetting.model_validate(data).reference_type
+
+    def get_trips(self) -> list[TripRead]:
+        """Fetch all trip plans ordered by start date descending."""
+        data = self._request("GET", "/api/v1/trips")
+        return _TRIP_LIST_ADAPTER.validate_python(data)
+
+    def create_trip(
+        self,
+        *,
+        name: str,
+        destination: str,
+        start_date: date,
+        end_date: date | None = None,
+        notes: str | None = None,
+    ) -> TripRead:
+        """Create a new trip plan."""
+        payload: dict[str, Any] = {
+            "name": name,
+            "destination": destination,
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat() if end_date is not None else None,
+            "notes": notes,
+        }
+        data = self._request("POST", "/api/v1/trips", json_body=payload)
+        return TripRead.model_validate(data)
+
+    def get_trip_summary(self, trip_id: int) -> TripSummary:
+        """Fetch full cost breakdown and monthly savings plan for ``trip_id``."""
+        data = self._request("GET", f"/api/v1/trips/{trip_id}/summary")
+        return TripSummary.model_validate(data)
+
+    def delete_trip(self, trip_id: int) -> None:
+        """Delete a trip and all of its items."""
+        self._request("DELETE", f"/api/v1/trips/{trip_id}")
+
+    def add_trip_item(
+        self,
+        trip_id: int,
+        *,
+        category: TripCategory,
+        concept: str,
+        amount: str,
+        currency: TripCurrency,
+        status: TripItemStatus,
+        manual_exchange_rate: str | None = None,
+    ) -> TripItemRead:
+        """Add a budget/expense item to ``trip_id``."""
+        payload: dict[str, Any] = {
+            "category": category.value,
+            "concept": concept,
+            "amount": amount,
+            "currency": currency.value,
+            "status": status.value,
+            "manual_exchange_rate": manual_exchange_rate,
+        }
+        data = self._request("POST", f"/api/v1/trips/{trip_id}/items", json_body=payload)
+        return TripItemRead.model_validate(data)
+
+    def update_trip_item_status(
+        self,
+        trip_id: int,
+        item_id: int,
+        status: TripItemStatus,
+    ) -> TripItemRead:
+        """Update an item's lifecycle status (estimado / reservado / pagado)."""
+        data = self._request(
+            "PATCH",
+            f"/api/v1/trips/{trip_id}/items/{item_id}/status",
+            json_body={"status": status.value},
+        )
+        return TripItemRead.model_validate(data)
+
+    def delete_trip_item(self, trip_id: int, item_id: int) -> None:
+        """Delete one item from ``trip_id``."""
+        self._request("DELETE", f"/api/v1/trips/{trip_id}/items/{item_id}")
