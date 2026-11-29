@@ -15,7 +15,7 @@ from app.formatting import (
     progress_percent,
     usage_percentage,
 )
-from domain.schemas import MonthlySummary
+from domain.schemas import BudgetRule, MonthlySummary
 
 D = Decimal
 
@@ -131,3 +131,19 @@ class TestBudgetHealth503020:
         assert health.committed_over_limit
         assert health.variable_over_limit
         assert not health.savings_on_target
+
+    def test_respects_custom_budget_rule(self) -> None:
+        # 55% committed and 15% savings are healthy under a 60 / 25 / 15 custom rule.
+        custom = BudgetRule(committed_pct=60, variable_pct=25, savings_pct=15)
+        health = evaluate_budget_health(
+            _make_summary(
+                income_ars="1000000.00",
+                fixed="550000.00",
+                variable="300000.00",
+            ),
+            rule=custom,
+        )
+
+        assert not health.committed_over_limit
+        assert health.variable_over_limit
+        assert health.savings_on_target

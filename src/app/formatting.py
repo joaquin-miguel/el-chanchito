@@ -11,7 +11,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict
 
 from domain.money import CENT, HUNDRED, ZERO
-from domain.schemas import MonthlySummary
+from domain.schemas import DEFAULT_BUDGET_RULE, BudgetRule, MonthlySummary
 
 MONTH_NAMES_ES: Final[tuple[str, ...]] = (
     "Enero",
@@ -29,22 +29,20 @@ MONTH_NAMES_ES: Final[tuple[str, ...]] = (
 )
 
 TENTH: Final = Decimal("0.1")
-COMMITTED_LIMIT_PCT: Final = Decimal("50")
-VARIABLE_LIMIT_PCT: Final = Decimal("30")
-SAVINGS_GOAL_PCT: Final = Decimal("20")
 
 
 class BudgetHealth(BaseModel):
-    """50/30/20 health evaluation for a monthly summary (ARS cash flow).
+    """Budget health evaluation for a monthly summary against a user's ``BudgetRule``.
 
-    Rules:
-    * Committed expenses (``fixed_expenses + installments``) > 50% -> over limit (red).
-    * Variable expenses > 30% -> over limit (red).
-    * Balance (savings) >= 20% -> on target (green).
+    Rules (default 50 / 30 / 20):
+    * Committed expenses (``fixed_expenses + installments``) > ``rule.committed_pct`` -> red.
+    * Variable expenses > ``rule.variable_pct`` -> red.
+    * Balance (savings) >= ``rule.savings_pct`` -> green.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
+    rule: BudgetRule
     committed_amount: Decimal
     committed_pct: Decimal | None
     variable_pct: Decimal | None
@@ -133,11 +131,15 @@ def format_percent(value: Decimal) -> str:
     return f"{str(value).replace('.', ',')} %"
 
 
-def evaluate_budget_health(summary: MonthlySummary) -> BudgetHealth:
-    """Evaluate the 50/30/20 rule against ``summary`` (returns neutral flags when income is 0)."""
+def evaluate_budget_health(
+    summary: MonthlySummary,
+    rule: BudgetRule = DEFAULT_BUDGET_RULE,
+) -> BudgetHealth:
+    """Evaluate ``summary`` against ``rule`` (neutral flags when ARS income is zero)."""
     committed = (summary.fixed_expenses + summary.installments).quantize(CENT)
     if summary.income_ars <= ZERO:
         return BudgetHealth(
+            rule=rule,
             committed_amount=committed,
             committed_pct=None,
             variable_pct=None,
@@ -152,11 +154,16 @@ def evaluate_budget_health(summary: MonthlySummary) -> BudgetHealth:
     savings_pct = usage_percentage(summary.balance_ars, summary.income_ars)
 
     return BudgetHealth(
+        rule=rule,
         committed_amount=committed,
         committed_pct=committed_pct,
         variable_pct=variable_pct,
         savings_pct=savings_pct,
-        committed_over_limit=(committed_pct is not None and committed_pct > COMMITTED_LIMIT_PCT),
-        variable_over_limit=variable_pct is not None and variable_pct > VARIABLE_LIMIT_PCT,
-        savings_on_target=savings_pct is not None and savings_pct >= SAVINGS_GOAL_PCT,
+        committed_over_limit=(
+            committed_pct is not None and committed_pct > Decimal(rule.committed_pct)
+        ),
+        variable_over_limit=(
+            variable_pct is not None and variable_pct > Decimal(rule.variable_pct)
+        ),
+        savings_on_target=(savings_pct is not None and savings_pct >= Decimal(rule.savings_pct)),
     )
