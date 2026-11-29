@@ -112,3 +112,11 @@ class TestApiClient:
 
         with pytest.raises(ApiClientError, match="No se pudo conectar"):
             _make_client(handler).get_categories()
+
+    def test_delete_handles_204_no_content_without_parsing_json(self) -> None:
+        def handler(request: httpx2.Request) -> httpx2.Response:
+            assert request.method == "DELETE"
+            assert request.url.path == "/api/v1/expenses/variable/42"
+            return httpx2.Response(204)
+
+        _make_client(handler).delete_variable_expense(42)
