@@ -6,12 +6,13 @@ Gestor de finanzas personales que reemplaza la planilla de Excel por una app de 
 pipeline de datos reproducible. Calcula la capacidad de ahorro mensual, las cuotas comprometidas a
 futuro, cotizaciones en tiempo real y planificación de viajes multimoneda.
 
-> Estado: **Fase 3 en curso (Paso 15 completo)** — PostgreSQL 18.7 con roles de mínimo privilegio,
+> Estado: **Fase 3 completa (`v1.0.0`)** — PostgreSQL 18.7 con roles de mínimo privilegio,
 > migraciones Alembic (`0001`–`0003`), motor de cuotas y viajes en `Decimal`, API FastAPI protegida
 > con Bearer token, interfaz Streamlit multipágina (`Inicio`, `Movimientos`, `Análisis`, `Viajes`,
 > `Configuración`), integración con DolarAPI (caché + fallback), Bot de Telegram desacoplado,
-> pipeline analítico completo en `dbt` (`staging` → `intermediate` → `marts`), CI con GitHub Actions
-> y stack completo en Docker Compose multi-etapa con generador de datos de ejemplo.
+> pipeline analítico completo en `dbt` (`staging` → `intermediate` → `marts`), CI con GitHub Actions,
+> stack completo en Docker Compose multi-etapa con datos demo y backups automáticos verificados con
+> retención de 7 copias y alertas por Telegram.
 > Ver el brief completo en [`docs/el-chanchito.md`](docs/el-chanchito.md).
 
 ## Arquitectura
@@ -36,8 +37,9 @@ Bot de Telegram (carga rápida + /saldo) ─────────────
 | `src/app/` | Streamlit: cliente HTTP de la API, sin SQL ni reglas de negocio |
 | `src/bot/` | Bot de Telegram: parser puro, atajos editables y long-polling por `chat_id` |
 | `migrations/` | Migraciones versionadas de Alembic (`0001`–`0003`) |
-| `scripts/` | Utilidades CLI (`check_db.py` para mínimo privilegio, `seed_demo.py` para datos demo) |
-| `Dockerfile` / `docker-compose.yml` | Imágenes multi-etapa con `uv` (no-root) y stack completo (`db`, `migrate`, `api`, `app`, perfiles `bot`/`demo`/`tools`) |
+| `scripts/` | Utilidades CLI (`check_db.py`, `seed_demo.py`, `send_alert.py`) |
+| `Dockerfile` / `docker-compose.yml` | Imágenes multi-etapa con `uv` (no-root) y stack completo (`db`, `migrate`, `api`, `app`, `backup`, perfiles `bot`/`demo`/`tools`) |
+| `docker/backup/` | Respaldos automáticos verificados de `negocio` (retención 7) y restauración en BD temporal |
 | `docker/postgres/` | Script de inicialización: roles de mínimo privilegio (`migrator`, `app`, `dbt`) |
 | `dbt/` | Transformaciones analíticas (`staging` → `intermediate` → `marts`), seeds y tests |
 | `.github/workflows/ci.yml` | CI automático en GitHub Actions (`ruff`, `mypy`, Alembic, `dbt build`, `pytest`) |
@@ -91,7 +93,7 @@ uv run --env-file .env dbt docs generate --project-dir dbt --profiles-dir dbt
 uv run --env-file .env dbt docs serve --project-dir dbt --profiles-dir dbt --port 8080
 ```
 
-## Calidad y CI
+## Calidad, backups y CI
 
 Activar los hooks locales de `pre-commit` una sola vez por clon:
 
@@ -106,6 +108,15 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy src tests scripts
 uv run pytest --cov
 ```
+
+Backups diarios automáticos (guardados en `data/private/backups/`, ignorado por git):
+
+```bash
+# Disparar un respaldo manual verificado ahora
+docker compose exec backup /scripts/backup.sh
+```
+
+Ver guía completa de restauración verificable y alertas en [`docs/estructura/fase_3_backups_y_alertas.md`](docs/estructura/fase_3_backups_y_alertas.md).
 
 ## Reglas del proyecto
 

@@ -1,7 +1,7 @@
 # =============================================================================
 # el-chanchito · Docker Compose completo (Fase 3)
 #
-# Arranque diario (Postgres + migraciones + API + Streamlit):
+# Arranque diario (Postgres + migraciones + API + Streamlit + backups):
 #   docker compose up -d
 #
 # Perfiles opcionales:
@@ -127,6 +127,35 @@ services:
       timeout: 5s
       retries: 5
       start_period: 15s
+
+  backup:
+    build:
+      context: ./docker/backup
+      dockerfile: Dockerfile
+      args:
+        POSTGRES_IMAGE_TAG: ${POSTGRES_IMAGE_TAG:-18.7-alpine}
+    container_name: chanchito-backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      TZ: America/Argentina/Buenos_Aires
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:?definir POSTGRES_DB en .env}
+      # Respaldos automáticos corren con el rol dueño de `negocio`, nunca con superusuario.
+      BACKUP_DB_USER: ${MIGRATOR_DB_USER:?definir MIGRATOR_DB_USER en .env}
+      BACKUP_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?definir MIGRATOR_DB_PASSWORD en .env}
+      BACKUP_RETENTION_COUNT: ${BACKUP_RETENTION_COUNT:-7}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_CHAT_ID: ${TELEGRAM_ALLOWED_CHAT_ID:-}
+    volumes:
+      # Carpeta dentro de data/private/ (ignorada por git para no filtrar backups).
+      - ./data/private/backups:/backups
 
   bot:
     build:
