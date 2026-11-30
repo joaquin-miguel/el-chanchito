@@ -42,6 +42,7 @@ tests/
 ├── repositories/
 │   └── test_models_metadata.py            ← guardas sobre el ORM (sin Float, NUMERIC(14,2), TZ)
 └── services/
+    ├── test_demo_seed.py                  ← datos sintéticos de ejemplo (6 meses) y protección contra BD no vacía
     ├── test_exchange_rates.py             ← DolarAPI client, caché TTL, UPSERT diario, fallback a BD y payload inválido
     ├── test_fixed_expenses.py             ← gastos fijos SCD Tipo 2 (alta, solapamiento, cambio de precio, baja)
     ├── test_movements.py                  ← registro de gastos, ingresos y cuotas contra Postgres
