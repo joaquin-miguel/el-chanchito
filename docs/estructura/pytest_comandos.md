@@ -29,6 +29,7 @@ tests/
 │   ├── test_handlers.py                   ← filtro por chat_id, botones inline, confirmación de 1 línea y TelegramClient
 │   └── test_parser.py                     ← parser puro de mensajes (gastos, +, cuotas, /saldo, atajos, sin float)
 ├── core/
+│   ├── test_alerts.py                     ← alertas operativas por Telegram (HTTPS simulado, sin token, sin fuga)
 │   └── test_clock.py                      ← zona horaria única (Buenos Aires) y fechas naive
 ├── domain/
 │   ├── test_money_and_months.py           ← centavos, redondeo HALF_UP y suma/resta de meses
