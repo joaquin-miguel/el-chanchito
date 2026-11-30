@@ -6,11 +6,12 @@ Gestor de finanzas personales que reemplaza la planilla de Excel por una app de 
 pipeline de datos reproducible. Calcula la capacidad de ahorro mensual, las cuotas comprometidas a
 futuro, cotizaciones en tiempo real y planificación de viajes multimoneda.
 
-> Estado: **Fase 2 completa** — PostgreSQL 18.7 con roles de mínimo privilegio, migraciones Alembic
-> (`0001`–`0003`), motor de cuotas y viajes en `Decimal`, API FastAPI protegida con Bearer token,
-> interfaz Streamlit multipágina (`Inicio`, `Movimientos`, `Análisis`, `Viajes`, `Configuración`),
-> integración con DolarAPI (caché + fallback), Bot de Telegram desacoplado, pipeline analítico
-> completo en `dbt` (`staging` → `intermediate` → `marts`) e integración continua con GitHub Actions.
+> Estado: **Fase 3 en curso (Paso 15 completo)** — PostgreSQL 18.7 con roles de mínimo privilegio,
+> migraciones Alembic (`0001`–`0003`), motor de cuotas y viajes en `Decimal`, API FastAPI protegida
+> con Bearer token, interfaz Streamlit multipágina (`Inicio`, `Movimientos`, `Análisis`, `Viajes`,
+> `Configuración`), integración con DolarAPI (caché + fallback), Bot de Telegram desacoplado,
+> pipeline analítico completo en `dbt` (`staging` → `intermediate` → `marts`), CI con GitHub Actions
+> y stack completo en Docker Compose multi-etapa con generador de datos de ejemplo.
 > Ver el brief completo en [`docs/el-chanchito.md`](docs/el-chanchito.md).
 
 ## Arquitectura
@@ -35,6 +36,8 @@ Bot de Telegram (carga rápida + /saldo) ─────────────
 | `src/app/` | Streamlit: cliente HTTP de la API, sin SQL ni reglas de negocio |
 | `src/bot/` | Bot de Telegram: parser puro, atajos editables y long-polling por `chat_id` |
 | `migrations/` | Migraciones versionadas de Alembic (`0001`–`0003`) |
+| `scripts/` | Utilidades CLI (`check_db.py` para mínimo privilegio, `seed_demo.py` para datos demo) |
+| `Dockerfile` / `docker-compose.yml` | Imágenes multi-etapa con `uv` (no-root) y stack completo (`db`, `migrate`, `api`, `app`, perfiles `bot`/`demo`/`tools`) |
 | `docker/postgres/` | Script de inicialización: roles de mínimo privilegio (`migrator`, `app`, `dbt`) |
 | `dbt/` | Transformaciones analíticas (`staging` → `intermediate` → `marts`), seeds y tests |
 | `.github/workflows/ci.yml` | CI automático en GitHub Actions (`ruff`, `mypy`, Alembic, `dbt build`, `pytest`) |
@@ -43,12 +46,27 @@ Bot de Telegram (carga rápida + /saldo) ─────────────
 
 ## Arranque rápido
 
+### Opción A · Todo en Docker Compose (recomendado para probar con datos de ejemplo)
+
+Requisito: Docker con Compose v2.
+
+```bash
+cp .env.example .env                             # completar contraseñas y API_TOKEN (openssl rand -hex 32)
+docker compose --profile demo up --build -d      # Postgres + migraciones + 6 meses demo + dbt + API + Streamlit
+```
+
+Abrí **Streamlit** en `http://localhost:8501` y **Swagger** en `http://127.0.0.1:8000/docs`.  
+Para uso personal sin datos de ejemplo: `docker compose up --build -d`. Perfiles opcionales:
+`--profile bot` (Telegram) y `--profile tools` (Adminer en `http://127.0.0.1:8040`).
+
+### Opción B · Desarrollo local con `uv`
+
 Requisitos: [uv](https://docs.astral.sh/uv/) y Docker con Compose v2.
 
 ```bash
 cp .env.example .env              # completar contraseñas y API_TOKEN (openssl rand -hex 32)
 uv sync                           # crea .venv con Python 3.12 y dependencias exactas (uv.lock)
-docker compose up -d --wait       # Postgres 18.7 con healthcheck
+docker compose up -d db           # solo Postgres 18.7 con healthcheck
 uv run alembic upgrade head       # crea el esquema `negocio` y carga categorías y configuración
 ```
 

@@ -1,0 +1,32 @@
+# Never bake secrets, personal data, local venvs or git history into Docker images.
+.git/
+.gitignore
+.github/
+.pre-commit-config.yaml
+.env
+.env.*
+data/
+docs/
+tests/
+docker/
+
+# Local virtual environments & Python caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# dbt build artifacts (generated at runtime)
+dbt/target/
+dbt/logs/
+dbt/dbt_packages/
+
+# Editor / OS junk
+.vscode/
+.idea/
+.DS_Store
