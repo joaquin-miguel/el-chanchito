@@ -97,11 +97,11 @@ class TestTripsApi:
             assert summary.status_code == 200
             assert summary.json()["total_ars"] == "580000.00"
 
-            # Verify /api/v1/rates still exposes ONLY USD MEP and Oficial.
+            # Verify /api/v1/rates returns USD MEP/Oficial + regional quotes (no blue/ccl/etc.).
             rates_resp = client.get("/api/v1/rates")
             assert rates_resp.status_code == 200
             returned_keys = {(r["currency"], r["kind"]) for r in rates_resp.json()["rates"]}
-            assert returned_keys == {("USD", "mep"), ("USD", "oficial")}
+            assert returned_keys == {("USD", "mep"), ("USD", "oficial"), ("BRL", "oficial")}
 
             patched = client.patch(
                 f"/api/v1/trips/{trip_id}/items/{item_id}/status",

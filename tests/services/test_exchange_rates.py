@@ -45,9 +45,30 @@ SAMPLE_DOLARES: list[dict[str, object]] = [
 ]
 
 
+SAMPLE_COTIZACIONES: list[dict[str, object]] = [
+    {
+        "moneda": "EUR",
+        "casa": "oficial",
+        "nombre": "Euro",
+        "compra": 1700.0,
+        "venta": 1750.5,
+        "fechaActualizacion": "2026-11-29T12:00:00.000Z",
+    },
+    {
+        "moneda": "BRL",
+        "casa": "oficial",
+        "nombre": "Real",
+        "compra": 280.0,
+        "venta": 290.25,
+        "fechaActualizacion": "2026-11-29T12:00:00.000Z",
+    },
+]
+
+
 def _make_mock_client(
     *,
     dolares: object = SAMPLE_DOLARES,
+    cotizaciones: object = SAMPLE_COTIZACIONES,
     call_counter: list[str] | None = None,
 ) -> DolarApiClient:
     def _handler(request: httpx2.Request) -> httpx2.Response:
@@ -55,6 +76,8 @@ def _make_mock_client(
             call_counter.append(request.url.path)
         if request.url.path == "/v1/dolares":
             return httpx2.Response(200, text=json.dumps(dolares))
+        if request.url.path == "/v1/cotizaciones":
+            return httpx2.Response(200, text=json.dumps(cotizaciones))
         return httpx2.Response(404)
 
     return DolarApiClient("https://dolarapi.test", transport=httpx2.MockTransport(_handler))
@@ -83,11 +106,17 @@ class TestExchangeRatesService:
         assert snapshot.reference_rate.buy == D("1135.2500")
 
         by_key = {(r.currency, r.kind): r for r in snapshot.rates}
-        assert set(by_key.keys()) == {("USD", "mep"), ("USD", "oficial")}
+        assert set(by_key.keys()) == {
+            ("USD", "mep"),
+            ("USD", "oficial"),
+            ("EUR", "oficial"),
+            ("BRL", "oficial"),
+        }
         assert by_key[("USD", "oficial")].sell == D("1045.5000")
+        assert by_key[("EUR", "oficial")].sell == D("1750.5000")
 
         initial_count = db_session.scalar(select(func.count(ExchangeRate.id)))
-        assert initial_count == 2
+        assert initial_count == 4
 
         # Re-fetching on the same day updates rows via UPSERT without creating duplicates.
         updated_dolares = [
@@ -110,7 +139,7 @@ class TestExchangeRatesService:
         rates_service.get_rates_snapshot(db_session, client=client, cache_ttl_seconds=300)
         rates_service.get_rates_snapshot(db_session, client=client, cache_ttl_seconds=300)
 
-        assert calls == ["/v1/dolares"]
+        assert calls == ["/v1/dolares", "/v1/cotizaciones"]
 
     def test_falls_back_to_saved_snapshot_when_api_fails(self, db_session: Session) -> None:
         rates_service.get_rates_snapshot(db_session, client=_make_mock_client())

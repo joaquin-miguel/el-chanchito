@@ -246,6 +246,7 @@ class ChanchitoApiClient:
         total_amount: str,
         installment_count: int,
         first_installment_month: date,
+        currency: Currency = Currency.ARS,
         interest_rate_pct: str = "0",
         actual_installment_amount: str | None = None,
         purchase_date: date | None = None,
@@ -255,6 +256,7 @@ class ChanchitoApiClient:
             "concept": concept,
             "category": category,
             "total_amount": total_amount,
+            "currency": currency.value,
             "installment_count": installment_count,
             "first_installment_month": first_installment_month.isoformat(),
             "interest_rate_pct": interest_rate_pct,
@@ -276,6 +278,7 @@ class ChanchitoApiClient:
         category: str,
         amount: str,
         valid_from: date,
+        currency: Currency = Currency.ARS,
         valid_to: date | None = None,
     ) -> FixedExpenseRead:
         """Register a new recurring fixed expense or subscription."""
@@ -283,6 +286,7 @@ class ChanchitoApiClient:
             "concept": concept,
             "category": category,
             "amount": amount,
+            "currency": currency.value,
             "valid_from": valid_from.isoformat(),
             "valid_to": valid_to.isoformat() if valid_to is not None else None,
         }

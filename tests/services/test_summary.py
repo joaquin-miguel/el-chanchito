@@ -260,3 +260,49 @@ class TestMonthlySummary:
         assert jan_summary.installments == D("33.33")
         assert len(jan_summary.installment_items) == 1
         assert jan_summary.installment_items[0].label == "3/3"
+
+    def test_usd_fixed_and_installment_expenses_stay_separated_from_ars(
+        self, db_session: Session
+    ) -> None:
+        register_income(
+            db_session,
+            IncomeCreate(
+                amount=D("500000.00"),
+                concept="Sueldo",
+                kind=IncomeType.SALARY,
+                occurred_on=date(2026, 11, 1),
+            ),
+        )
+        category = category_repo.get_by_name(db_session, "Suscripciones")
+        assert category is not None
+        db_session.add(
+            FixedExpense(
+                concept="ChatGPT Plus",
+                category_id=category.id,
+                amount=D("20.00"),
+                currency="USD",
+                valid_from=date(2026, 1, 1),
+            )
+        )
+        db_session.flush()
+
+        register_installment_purchase(
+            db_session,
+            InstallmentPurchaseCreate(
+                concept="Vuelo USD",
+                category="Compras",
+                total_amount=D("300.00"),
+                currency=Currency.USD,
+                installment_count=3,
+                first_installment_month=date(2026, 11, 1),
+            ),
+        )
+
+        summary = get_monthly_summary(db_session, month=date(2026, 11, 1))
+        assert summary.fixed_expenses == D("0.00")
+        assert summary.fixed_expenses_usd == D("20.00")
+        assert summary.installments == D("0.00")
+        assert summary.installments_usd == D("100.00")
+        assert summary.total_expenses == D("0.00")
+        assert summary.balance_ars == D("500000.00")
+        assert summary.installment_items[0].currency is Currency.USD

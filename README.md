@@ -44,7 +44,7 @@ Bot de Telegram (carga rápida + /saldo) ─────────────
 | `dbt/` | Transformaciones analíticas (`staging` → `intermediate` → `marts`), seeds y tests |
 | `.github/workflows/ci.yml` | CI automático en GitHub Actions (`ruff`, `mypy`, Alembic, `dbt build`, `pytest`) |
 | `.pre-commit-config.yaml` | Hooks rápidos locales de formato, lint e higiene en cada `git commit` |
-| `docs/` | Brief y guías paso a paso en `docs/estructura/` |
+| `docs/` | Especificación del proyecto (`el-chanchito.md`) y guía operativa (`operacion.md`) |
 
 ## Arranque rápido
 
@@ -116,7 +116,7 @@ Backups diarios automáticos (guardados en `data/private/backups/`, ignorado por
 docker compose exec backup /scripts/backup.sh
 ```
 
-Ver guía completa de restauración verificable y alertas en [`docs/estructura/fase_3_backups_y_alertas.md`](docs/estructura/fase_3_backups_y_alertas.md).
+Ver guía de restauración verificable, bot de Telegram y despliegue seguro en [`docs/operacion.md`](docs/operacion.md).
 
 ## Reglas del proyecto
 

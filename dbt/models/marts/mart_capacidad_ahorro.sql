@@ -14,17 +14,25 @@ with por_mes as (
             0
         )::numeric(14, 2) as ingresos_usd,
         coalesce(
-            sum(monto) filter (where tipo_movimiento = 'gasto_fijo'),
+            sum(monto) filter (where tipo_movimiento = 'gasto_fijo' and moneda = 'ARS'),
             0
         )::numeric(14, 2) as gastos_fijos,
         coalesce(
-            sum(monto) filter (where tipo_movimiento = 'gasto_variable'),
+            sum(monto) filter (where tipo_movimiento = 'gasto_fijo' and moneda = 'USD'),
+            0
+        )::numeric(14, 2) as gastos_fijos_usd,
+        coalesce(
+            sum(monto) filter (where tipo_movimiento = 'gasto_variable' and moneda = 'ARS'),
             0
         )::numeric(14, 2) as gastos_variables,
         coalesce(
-            sum(monto) filter (where tipo_movimiento = 'cuota'),
+            sum(monto) filter (where tipo_movimiento = 'cuota' and moneda = 'ARS'),
             0
-        )::numeric(14, 2) as gastos_cuotas
+        )::numeric(14, 2) as gastos_cuotas,
+        coalesce(
+            sum(monto) filter (where tipo_movimiento = 'cuota' and moneda = 'USD'),
+            0
+        )::numeric(14, 2) as gastos_cuotas_usd
     from {{ ref('mart_movimientos_mensuales') }}
     group by mes
 )
@@ -34,8 +42,10 @@ select
     ingresos_ars,
     ingresos_usd,
     gastos_fijos,
+    gastos_fijos_usd,
     gastos_variables,
     gastos_cuotas,
+    gastos_cuotas_usd,
     (gastos_fijos + gastos_cuotas)::numeric(14, 2) as gastos_comprometidos,
     (gastos_fijos + gastos_variables + gastos_cuotas)::numeric(14, 2) as egresos_totales,
     (ingresos_ars - (gastos_fijos + gastos_variables + gastos_cuotas))::numeric(14, 2)

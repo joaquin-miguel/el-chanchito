@@ -3,8 +3,9 @@
 .env.*
 !.env.example
 
-# Datos personales
+# Datos personales y apuntes locales
 data/private/
+docs/estructura/
 docs/uso_prompt.md
 docs/guia_el_chanchito.md
 

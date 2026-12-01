@@ -95,6 +95,7 @@ class FixedExpense(Base):
     __tablename__ = "gastos_fijos"
     __table_args__ = (
         CheckConstraint("monto > 0", name="monto_positivo"),
+        CheckConstraint(_in_values("moneda", Currency), name="moneda_valida"),
         CheckConstraint(
             "vigente_hasta IS NULL OR vigente_hasta >= vigente_desde", name="vigencia_valida"
         ),
@@ -115,6 +116,9 @@ class FixedExpense(Base):
         index=True,
     )
     amount: Mapped[Decimal] = mapped_column("monto")
+    currency: Mapped[str] = mapped_column(
+        "moneda", CHAR(3), server_default=text(f"'{Currency.ARS.value}'")
+    )
     valid_from: Mapped[date] = mapped_column("vigente_desde", Date)
     valid_to: Mapped[date | None] = mapped_column("vigente_hasta", Date)
     created_at: Mapped[datetime] = _created_at()
@@ -149,6 +153,7 @@ class InstallmentPurchase(Base):
     __tablename__ = "compras_cuotas"
     __table_args__ = (
         CheckConstraint("monto_total > 0", name="monto_total_positivo"),
+        CheckConstraint(_in_values("moneda", Currency), name="moneda_valida"),
         CheckConstraint(
             f"cant_cuotas BETWEEN {MIN_INSTALLMENT_COUNT} AND {MAX_INSTALLMENT_COUNT}",
             name="cant_cuotas_rango",
@@ -175,6 +180,9 @@ class InstallmentPurchase(Base):
         index=True,
     )
     total_amount: Mapped[Decimal] = mapped_column("monto_total")
+    currency: Mapped[str] = mapped_column(
+        "moneda", CHAR(3), server_default=text(f"'{Currency.ARS.value}'")
+    )
     installment_count: Mapped[int] = mapped_column("cant_cuotas", SmallInteger)
     first_installment_month: Mapped[date] = mapped_column("mes_primera_cuota", Date, index=True)
     interest_rate_pct: Mapped[Decimal] = mapped_column(

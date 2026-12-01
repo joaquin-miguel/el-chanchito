@@ -199,6 +199,7 @@ class BotHandler:
             concept=concept,
             category=category,
             total_amount=str(intent.total_amount),
+            currency=intent.currency,
             installment_count=intent.installment_count,
             first_installment_month=current_month(),
             interest_rate_pct=str(intent.interest_rate_pct),
@@ -209,8 +210,13 @@ class BotHandler:
             if intent.interest_rate_pct > ZERO
             else ""
         )
+        formatted = (
+            format_usd(created.total_amount)
+            if created.currency == Currency.USD
+            else format_ars(created.total_amount)
+        )
         return (
-            f"✓ Cuotas {format_ars(created.total_amount)} en {created.installment_count}c"
+            f"✓ Cuotas {formatted} en {created.installment_count}c"
             f"{rate_part} en {created.category} ({created.concept}) · {self._balance_tail()}"
         )
 

@@ -16,6 +16,7 @@ tramos as (
         gf.categoria_id,
         cat.categoria_nombre,
         gf.monto,
+        gf.moneda,
         gf.vigente_desde,
         gf.vigente_hasta,
         date_trunc('month', gf.vigente_desde)::date as mes_inicio,
@@ -37,6 +38,7 @@ expandidos as (
         t.categoria_id,
         t.categoria_nombre,
         t.monto,
+        t.moneda,
         t.vigente_desde,
         t.vigente_hasta,
         gs.mes_ts::date as mes
@@ -56,6 +58,7 @@ select distinct on (concepto, mes)
     categoria_nombre,
     mes,
     monto,
+    moneda,
     vigente_desde,
     vigente_hasta
 from expandidos

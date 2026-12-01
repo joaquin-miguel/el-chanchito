@@ -10,6 +10,7 @@ from app.components import as_date, as_optional_date, get_api_client
 from app.formatting import (
     MONTH_NAMES_ES,
     format_ars,
+    format_currency,
     format_month_label,
     format_percent,
     format_usd,
@@ -200,9 +201,15 @@ def _render_installment_form(
         with col_category:
             category = st.selectbox("Categoría *", options=category_names)
 
-        col_total, col_count = st.columns([2, 1])
+        col_total, col_currency, col_count = st.columns([2, 1, 1])
         with col_total:
-            total_raw = st.text_input("Monto total (ARS) *", placeholder="Ej. 85000")
+            total_raw = st.text_input("Monto total *", placeholder="Ej. 85000 o 120,00")
+        with col_currency:
+            inst_currency_value = st.selectbox(
+                "Moneda *",
+                options=[Currency.ARS.value, Currency.USD.value],
+                key="installment_currency",
+            )
         with col_count:
             count = int(
                 st.number_input(
@@ -225,7 +232,7 @@ def _render_installment_form(
             rate_raw = st.text_input("Recargo total (%) *", placeholder="Ej. 20 o 12,5")
         elif pricing_mode == _MODE_ACTUAL_AMOUNT:
             actual_raw = st.text_input(
-                "Monto real de cada cuota (ARS) *", placeholder="Ej. 17500 o 17500,50"
+                "Monto real de cada cuota *", placeholder="Ej. 17500 o 45,50"
             )
 
         purchase_date_raw = st.date_input(
@@ -250,6 +257,7 @@ def _render_installment_form(
             concept=concept,
             category=category,
             total_amount=total_amount,
+            currency=Currency(inst_currency_value),
             installment_count=count,
             first_installment_month=first_month,
             interest_rate_pct=interest_rate,
@@ -260,9 +268,10 @@ def _render_installment_form(
         st.error(str(error))
         return
 
+    financed_fmt = format_currency(created.financed_total, created.currency.value)
     st.session_state["flash_success"] = (
         f"Compra en cuotas guardada: {created.concept} · {created.installment_count} cuotas "
-        f"(total financiado {format_ars(created.financed_total)}, "
+        f"(total financiado {financed_fmt}, "
         f"arranca en {format_month_label(created.first_installment_month)})."
     )
     st.rerun()

@@ -88,6 +88,7 @@ class ParsedInstallmentPurchase:
     interest_rate_pct: Decimal
     category: str | None
     concept: str | None
+    currency: Currency = Currency.ARS
 
 
 type ParsedMessage = (
@@ -238,8 +239,18 @@ def parse_message(
         ) from error
 
     rest = tokens[1:]
-    if rest:
-        inst_match = _INSTALLMENT_TOKEN_RE.match(rest[0])
+    installment_currency = Currency.ARS
+    inst_rest = rest
+    if len(rest) >= 2 and _INSTALLMENT_TOKEN_RE.match(rest[1]) is not None:
+        first_curr = normalize_token(rest[0])
+        if first_curr in _USD_TOKENS:
+            installment_currency = Currency.USD
+            inst_rest = rest[1:]
+        elif first_curr in _ARS_TOKENS:
+            inst_rest = rest[1:]
+
+    if inst_rest:
+        inst_match = _INSTALLMENT_TOKEN_RE.match(inst_rest[0])
         if inst_match is not None:
             installment_count = int(inst_match.group(1))
             if not (MIN_INSTALLMENT_COUNT <= installment_count <= MAX_INSTALLMENT_COUNT):
@@ -247,7 +258,7 @@ def parse_message(
                     f"La cantidad de cuotas debe estar entre {MIN_INSTALLMENT_COUNT} "
                     f"y {MAX_INSTALLMENT_COUNT}."
                 )
-            after_count = rest[1:]
+            after_count = inst_rest[1:]
             interest_rate_pct = ZERO
             if after_count and after_count[0].endswith("%"):
                 interest_rate_pct = _parse_percentage_token(after_count[0])
@@ -260,6 +271,7 @@ def parse_message(
                 interest_rate_pct=interest_rate_pct,
                 category=category,
                 concept=concept,
+                currency=installment_currency,
             )
 
     category, concept = extract_category_and_concept(rest, shortcuts=shortcuts)

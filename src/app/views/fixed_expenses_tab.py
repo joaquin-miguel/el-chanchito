@@ -4,8 +4,9 @@ import streamlit as st
 
 from app.api_client import ApiClientError, ChanchitoApiClient
 from app.components import as_date, as_optional_date
-from app.formatting import format_ars, normalize_decimal_input
+from app.formatting import format_currency, normalize_decimal_input
 from core.clock import today
+from domain.enums import Currency
 from domain.schemas import FixedExpenseRead
 
 
@@ -13,7 +14,12 @@ from domain.schemas import FixedExpenseRead
 def _open_create_dialog(client: ChanchitoApiClient, category_names: list[str]) -> None:
     concept = st.text_input("Concepto *", placeholder="Ej. Plan celular, Spotify, Alquiler")
     category = st.selectbox("Categoría *", options=category_names)
-    amount_raw = st.text_input("Monto mensual (ARS) *", placeholder="Ej. 15000 o 15000,50")
+
+    col_amount, col_curr = st.columns([2, 1])
+    with col_amount:
+        amount_raw = st.text_input("Monto mensual *", placeholder="Ej. 15000 o 9,99")
+    with col_curr:
+        currency_value = st.selectbox("Moneda *", options=[Currency.ARS.value, Currency.USD.value])
 
     col_from, col_to = st.columns(2)
     with col_from:
@@ -36,6 +42,7 @@ def _open_create_dialog(client: ChanchitoApiClient, category_names: list[str]) -
             concept=concept,
             category=category,
             amount=normalize_decimal_input(amount_raw),
+            currency=Currency(currency_value),
             valid_from=as_date(valid_from_raw, fallback=today()),
             valid_to=as_optional_date(valid_to_raw),
         )
@@ -43,22 +50,24 @@ def _open_create_dialog(client: ChanchitoApiClient, category_names: list[str]) -
         st.error(str(error))
         return
 
-    st.session_state["flash_success"] = (
-        f"Gasto fijo guardado: {created.concept} ({format_ars(created.amount)}/mes)."
-    )
+    formatted = format_currency(created.amount, created.currency.value)
+    st.session_state["flash_success"] = f"Gasto fijo guardado: {created.concept} ({formatted}/mes)."
     st.rerun()
 
 
 @st.dialog("Actualizar precio")
 def _open_update_dialog(client: ChanchitoApiClient, item: FixedExpenseRead) -> None:
+    current_fmt = format_currency(item.amount, item.currency.value)
     st.markdown(
         f"**{item.concept}** ({item.category})  \n"
-        f"Monto actual: **{format_ars(item.amount)}** "
+        f"Monto actual: **{current_fmt}** "
         f"(vigente desde {item.valid_from.strftime('%d/%m/%Y')})"
     )
     st.caption("Se conserva el precio anterior en los meses pasados sin pisar el historial.")
 
-    new_amount_raw = st.text_input("Nuevo monto (ARS) *", placeholder="Ej. 18500 o 18500,50")
+    new_amount_raw = st.text_input(
+        f"Nuevo monto ({item.currency.value}) *", placeholder="Ej. 18500 o 12,99"
+    )
     effective_raw = st.date_input("Vigente desde", value=today(), format="DD/MM/YYYY")
 
     col_save, col_cancel = st.columns(2)
@@ -81,8 +90,9 @@ def _open_update_dialog(client: ChanchitoApiClient, item: FixedExpenseRead) -> N
         st.error(str(error))
         return
 
+    updated_fmt = format_currency(updated.amount, updated.currency.value)
     st.session_state["flash_success"] = (
-        f"Precio actualizado: {updated.concept} → {format_ars(updated.amount)} "
+        f"Precio actualizado: {updated.concept} → {updated_fmt} "
         f"desde {updated.valid_from.strftime('%d/%m/%Y')}."
     )
     st.rerun()
@@ -91,7 +101,8 @@ def _open_update_dialog(client: ChanchitoApiClient, item: FixedExpenseRead) -> N
 @st.dialog("Dar de baja gasto fijo")
 def _open_close_dialog(client: ChanchitoApiClient, item: FixedExpenseRead) -> None:
     st.markdown(
-        f"¿Dar de baja **{item.concept}** ({format_ars(item.amount)}/mes)?  \n"
+        f"¿Dar de baja **{item.concept}** "
+        f"({format_currency(item.amount, item.currency.value)}/mes)?  \n"
         "Los meses anteriores conservan su historial; desde el mes siguiente deja de contarse."
     )
     valid_to_raw = st.date_input("Último día de vigencia", value=today(), format="DD/MM/YYYY")
@@ -168,7 +179,7 @@ def render_fixed_expenses_tab(
             )
             c_concept.markdown(f"**{item.concept}**")
             c_cat.write(item.category)
-            c_amount.write(format_ars(item.amount))
+            c_amount.write(format_currency(item.amount, item.currency.value))
 
             if item.valid_to is None:
                 c_dates.caption(f"Desde {item.valid_from.strftime('%d/%m/%Y')} · Sin fin")

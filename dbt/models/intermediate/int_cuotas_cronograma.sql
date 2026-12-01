@@ -11,6 +11,7 @@ with compras as (
         c.categoria_id,
         cat.categoria_nombre,
         c.monto_total,
+        c.moneda,
         c.cant_cuotas,
         c.mes_primera_cuota,
         c.tasa_interes_pct,
@@ -60,6 +61,7 @@ select
         )::numeric(14, 2)
     end as monto_cuota,
     c.monto_total,
+    c.moneda,
     c.monto_financiado,
     c.modo_precio,
     c.fecha_compra

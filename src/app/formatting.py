@@ -39,6 +39,13 @@ REFERENCE_DOLLAR_LABELS: Final[dict[ReferenceDollarType, str]] = {
     ReferenceDollarType.OFICIAL: "Dólar Oficial",
 }
 
+_CURRENCY_LABELS_ES: Final[dict[str, str]] = {
+    "EUR": "Euro",
+    "BRL": "Real brasileño",
+    "CLP": "Peso chileno",
+    "UYU": "Peso uruguayo",
+}
+
 TENTH: Final = Decimal("0.1")
 
 
@@ -100,7 +107,8 @@ def format_quote_label(currency: str, kind: str) -> str:
             return REFERENCE_DOLLAR_LABELS[ReferenceDollarType(kind)]
         except ValueError:
             return f"USD ({kind})"
-    return f"{currency} ({kind})"
+    label = _CURRENCY_LABELS_ES.get(currency, currency)
+    return f"{label} ({currency})"
 
 
 def convert_ars_to_usd(amount_ars: Decimal, sell_rate: Decimal) -> Decimal | None:
@@ -108,6 +116,46 @@ def convert_ars_to_usd(amount_ars: Decimal, sell_rate: Decimal) -> Decimal | Non
     if sell_rate <= ZERO:
         return None
     return (amount_ars / sell_rate).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def convert_usd_to_ars(amount_usd: Decimal, sell_rate: Decimal) -> Decimal | None:
+    """Convert a USD amount to ARS multiplying by ``sell_rate`` using exact ``Decimal`` math."""
+    if sell_rate <= ZERO:
+        return None
+    return (amount_usd * sell_rate).quantize(CENT, rounding=ROUND_HALF_UP)
+
+
+def consolidate_summary_with_usd(
+    summary: MonthlySummary,
+    sell_rate: Decimal,
+) -> MonthlySummary:
+    """Fold USD incomes, fixed expenses and installments into ARS totals using ``sell_rate``.
+
+    Original USD fields (``income_usd``, ``fixed_expenses_usd``, ``installments_usd``)
+    and ``installment_items`` are preserved so the UI can show transparent breakdowns.
+    """
+    if sell_rate <= ZERO:
+        return summary
+
+    inc_usd_ars = convert_usd_to_ars(summary.income_usd, sell_rate) or ZERO
+    fix_usd_ars = convert_usd_to_ars(summary.fixed_expenses_usd, sell_rate) or ZERO
+    inst_usd_ars = convert_usd_to_ars(summary.installments_usd, sell_rate) or ZERO
+
+    income_ars = (summary.income_ars + inc_usd_ars).quantize(CENT)
+    fixed_ars = (summary.fixed_expenses + fix_usd_ars).quantize(CENT)
+    installments_ars = (summary.installments + inst_usd_ars).quantize(CENT)
+    total_expenses = (fixed_ars + summary.variable_expenses + installments_ars).quantize(CENT)
+    balance_ars = (income_ars - total_expenses).quantize(CENT)
+
+    return summary.model_copy(
+        update={
+            "income_ars": income_ars,
+            "fixed_expenses": fixed_ars,
+            "installments": installments_ars,
+            "total_expenses": total_expenses,
+            "balance_ars": balance_ars,
+        }
+    )
 
 
 def format_month_label(month: date) -> str:

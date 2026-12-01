@@ -155,6 +155,7 @@ class InstallmentPurchaseCreate(BaseModel):
     concept: RequiredConcept
     category: CategoryName
     total_amount: PositiveMoney
+    currency: Currency = Currency.ARS
     installment_count: int = Field(ge=MIN_INSTALLMENT_COUNT, le=MAX_INSTALLMENT_COUNT, strict=True)
     first_installment_month: StrictDate
     interest_rate_pct: NonNegativePercentage = ZERO
@@ -197,6 +198,7 @@ class InstallmentPurchaseRead(BaseModel):
     category_id: int
     category: str
     total_amount: Decimal
+    currency: Currency = Currency.ARS
     installment_count: int
     first_installment_month: date
     interest_rate_pct: Decimal
@@ -217,6 +219,7 @@ class FixedExpenseCreate(BaseModel):
     concept: RequiredConcept
     category: CategoryName
     amount: PositiveMoney
+    currency: Currency = Currency.ARS
     valid_from: StrictDate = Field(default_factory=today)
     valid_to: StrictDate | None = None
 
@@ -254,6 +257,7 @@ class FixedExpenseRead(BaseModel):
     category_id: int
     category: str
     amount: Decimal
+    currency: Currency = Currency.ARS
     valid_from: date
     valid_to: date | None
     created_at: datetime
@@ -326,14 +330,15 @@ class MonthlyInstallmentItem(BaseModel):
     count: int
     label: str
     amount: Decimal
+    currency: Currency = Currency.ARS
 
 
 class MonthlySummary(BaseModel):
     """Live snapshot of a calendar month (lightweight SQL, no dbt needed).
 
     ``balance_ars`` reflects ARS cash flow (``income_ars - total_expenses``).
-    USD incomes are reported separately in ``income_usd`` so currencies are never mixed
-    without an explicit exchange rate (added in Phase 2).
+    USD incomes, fixed expenses and installments are reported separately so currencies
+    are never mixed without an explicit exchange rate.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -342,8 +347,10 @@ class MonthlySummary(BaseModel):
     income_ars: Decimal
     income_usd: Decimal
     fixed_expenses: Decimal
+    fixed_expenses_usd: Decimal = Decimal("0.00")
     variable_expenses: Decimal
     installments: Decimal
+    installments_usd: Decimal = Decimal("0.00")
     total_expenses: Decimal
     balance_ars: Decimal
     installment_items: tuple[MonthlyInstallmentItem, ...]
@@ -361,8 +368,10 @@ class SavingsEvolutionRow(BaseModel):
     income_ars: Decimal
     income_usd: Decimal
     fixed_expenses: Decimal
+    fixed_expenses_usd: Decimal = Decimal("0.00")
     variable_expenses: Decimal
     installments: Decimal
+    installments_usd: Decimal = Decimal("0.00")
     committed_expenses: Decimal
     total_expenses: Decimal
     savings_ars: Decimal
@@ -387,6 +396,7 @@ class CommittedInstallmentRow(BaseModel):
     installment_count: int
     purchase_count: int
     committed_amount: Decimal
+    committed_amount_usd: Decimal = Decimal("0.00")
     is_current_month: bool
     is_future_month: bool
 

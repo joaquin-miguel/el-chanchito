@@ -39,7 +39,7 @@ def run_bot() -> int:
     if settings.telegram_bot_token is None or settings.telegram_allowed_chat_id is None:
         logger.error(
             "Falta configurar TELEGRAM_BOT_TOKEN y/o TELEGRAM_ALLOWED_CHAT_ID en tu .env. "
-            "Revisá docs/estructura/fase_2_bot_telegram.md para el paso a paso."
+            "Revisá docs/operacion.md para el paso a paso."
         )
         return 1
 

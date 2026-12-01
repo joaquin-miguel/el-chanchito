@@ -5,6 +5,7 @@ focused on a quick, zero-scroll financial snapshot of the selected month.
 """
 
 from datetime import date
+from decimal import Decimal
 from typing import Final
 
 import plotly.graph_objects as go
@@ -15,9 +16,12 @@ from app.components import get_api_client, render_kpi_card
 from app.formatting import (
     MONTH_NAMES_ES,
     REFERENCE_DOLLAR_SHORT,
+    consolidate_summary_with_usd,
     convert_ars_to_usd,
+    convert_usd_to_ars,
     evaluate_budget_health,
     format_ars,
+    format_currency,
     format_month_label,
     format_percent,
     format_usd,
@@ -25,6 +29,7 @@ from app.formatting import (
     usage_percentage,
 )
 from core.clock import current_month
+from domain.enums import Currency
 from domain.money import HUNDRED, ZERO
 from domain.schemas import BudgetRule, MonthlySummary, RatesSnapshot
 
@@ -85,22 +90,50 @@ def _render_summary(
     summary: MonthlySummary,
     rule: BudgetRule,
     rates: RatesSnapshot | None = None,
+    *,
+    include_usd_in_ars: bool = True,
 ) -> None:
     """Render live monthly KPIs, rule alerts, usage progress, 4-bar chart and installments."""
-    st.subheader(f"Resumen de {format_month_label(summary.month)}")
-    health = evaluate_budget_health(summary, rule)
+    has_usd = (
+        summary.income_usd > ZERO
+        or summary.fixed_expenses_usd > ZERO
+        or summary.installments_usd > ZERO
+    )
+    raw_sell: Decimal | None = (
+        rates.reference_rate.sell
+        if rates is not None and rates.reference_rate is not None
+        else None
+    )
+    sell_rate: Decimal | None = raw_sell if raw_sell is not None and raw_sell > ZERO else None
+    ref_short = REFERENCE_DOLLAR_SHORT[rates.reference_type] if rates is not None else "USD"
+
+    usd_converted = has_usd and include_usd_in_ars and sell_rate is not None
+    effective = (
+        consolidate_summary_with_usd(summary, sell_rate)
+        if usd_converted and sell_rate is not None
+        else summary
+    )
+
+    st.subheader(f"Resumen de {format_month_label(effective.month)}")
+    if has_usd and include_usd_in_ars and sell_rate is None:
+        st.warning("Sin cotización USD disponible ahora; mostrando valores solo en ARS.")
+
+    health = evaluate_budget_health(effective, rule)
 
     col_income, col_committed, col_variable, col_balance = st.columns(4)
 
     with col_income:
-        income_sub = (
-            f"+ {format_usd(summary.income_usd)} en USD"
-            if summary.income_usd > ZERO
-            else "Ingresos totales en ARS"
-        )
+        if summary.income_usd > ZERO and usd_converted and sell_rate is not None:
+            inc_ars_eq = convert_usd_to_ars(summary.income_usd, sell_rate)
+            eq_part = f" (≈ {format_ars(inc_ars_eq)} al {ref_short})" if inc_ars_eq else ""
+            income_sub = f"Incluye {format_usd(summary.income_usd)}{eq_part}"
+        elif summary.income_usd > ZERO:
+            income_sub = f"+ {format_usd(summary.income_usd)} en USD (aparte)"
+        else:
+            income_sub = "Ingresos totales en ARS"
         render_kpi_card(
             label="Ingresos (ARS)",
-            value=format_ars(summary.income_ars),
+            value=format_ars(effective.income_ars),
             subtitle=income_sub,
         )
 
@@ -109,15 +142,25 @@ def _render_summary(
             f"{format_percent(health.committed_pct)} del ingreso (tope {rule.committed_pct} %)"
             if health.committed_pct is not None
             else (
-                f"Fijos {format_ars(summary.fixed_expenses)} · "
-                f"Cuotas {format_ars(summary.installments)}"
+                f"Fijos {format_ars(effective.fixed_expenses)} · "
+                f"Cuotas {format_ars(effective.installments)}"
             )
         )
+        committed_usd = summary.fixed_expenses_usd + summary.installments_usd
+        committed_usd_caption: str | None = None
+        if committed_usd > ZERO:
+            if usd_converted and sell_rate is not None:
+                comm_eq = convert_usd_to_ars(committed_usd, sell_rate)
+                eq_part = f" (≈ {format_ars(comm_eq)} al {ref_short})" if comm_eq else ""
+                committed_usd_caption = f"Incluye {format_usd(committed_usd)}{eq_part}"
+            else:
+                committed_usd_caption = f"+ {format_usd(committed_usd)} en USD (aparte)"
         render_kpi_card(
             label="Fijos + Cuotas",
             value=format_ars(health.committed_amount),
             subtitle=committed_sub,
             color="red" if health.committed_over_limit else None,
+            extra_caption=committed_usd_caption,
         )
 
     with col_variable:
@@ -128,7 +171,7 @@ def _render_summary(
         )
         render_kpi_card(
             label="Variables",
-            value=format_ars(summary.variable_expenses),
+            value=format_ars(effective.variable_expenses),
             subtitle=variable_sub,
             color="red" if health.variable_over_limit else None,
         )
@@ -137,36 +180,41 @@ def _render_summary(
         balance_sub = (
             f"{format_percent(health.savings_pct)} del ingreso (meta ≥ {rule.savings_pct} %)"
             if health.savings_pct is not None
-            else f"Gastos totales: {format_ars(summary.total_expenses)}"
+            else f"Gastos totales: {format_ars(effective.total_expenses)}"
         )
         balance_color: str | None = None
         if health.savings_on_target:
             balance_color = "green"
-        elif summary.balance_ars < ZERO:
+        elif effective.balance_ars < ZERO:
             balance_color = "red"
         usd_caption: str | None = None
-        if rates is not None and rates.reference_rate is not None:
-            usd_equiv = convert_ars_to_usd(summary.balance_ars, rates.reference_rate.sell)
+        if rates is not None and sell_rate is not None:
+            usd_equiv = convert_ars_to_usd(effective.balance_ars, sell_rate)
             if usd_equiv is not None:
-                ref_short = REFERENCE_DOLLAR_SHORT[rates.reference_type]
                 stale_suffix = " · última guardada" if rates.is_stale else ""
                 usd_caption = (
-                    f"≈ {format_usd(usd_equiv)} "
-                    f"({ref_short} {format_ars(rates.reference_rate.sell)}{stale_suffix})"
+                    f"≈ {format_usd(usd_equiv)} ({ref_short} {format_ars(sell_rate)}{stale_suffix})"
                 )
         render_kpi_card(
             label="Sobrante (ARS)",
-            value=format_ars(summary.balance_ars),
+            value=format_ars(effective.balance_ars),
             subtitle=balance_sub,
             color=balance_color,
             extra_caption=usd_caption,
         )
 
+    usd_expenses_note = ""
+    if summary.fixed_expenses_usd > ZERO or summary.installments_usd > ZERO:
+        mode_tag = f"incluidos al {ref_short}" if usd_converted else "aparte"
+        usd_expenses_note = (
+            f" · USD ({mode_tag}) · Fijos: {format_usd(summary.fixed_expenses_usd)} · "
+            f"Cuotas: {format_usd(summary.installments_usd)}"
+        )
     st.caption(
-        f"Desglose · Fijos: {format_ars(summary.fixed_expenses)} · "
-        f"Cuotas: {format_ars(summary.installments)} · "
-        f"Variables: {format_ars(summary.variable_expenses)} · "
-        f"Total egresos: {format_ars(summary.total_expenses)}"
+        f"Desglose · Fijos: {format_ars(effective.fixed_expenses)} · "
+        f"Cuotas: {format_ars(effective.installments)} · "
+        f"Variables: {format_ars(effective.variable_expenses)} · "
+        f"Total egresos: {format_ars(effective.total_expenses)}{usd_expenses_note}"
     )
 
     if health.committed_over_limit and health.committed_pct is not None:
@@ -185,9 +233,9 @@ def _render_summary(
             f"de tus ingresos (cumplís tu meta de ahorro del {rule.savings_pct} %)."
         )
 
-    usage_pct = usage_percentage(summary.total_expenses, summary.income_ars)
+    usage_pct = usage_percentage(effective.total_expenses, effective.income_ars)
     if usage_pct is None:
-        st.progress(0, text="Porcentaje usado: — (cargá un ingreso en ARS para calcularlo)")
+        st.progress(0, text="Porcentaje usado: — (cargá un ingreso para calcularlo)")
     else:
         pct_text = format_percent(usage_pct)
         st.progress(progress_percent(usage_pct), text=f"Usaste el {pct_text} de tus ingresos")
@@ -197,33 +245,44 @@ def _render_summary(
     st.divider()
 
     # Visual summary + active installments side by side on wide screens.
-    if summary.installment_items:
+    if effective.installment_items:
         col_chart, col_installments = st.columns([1.4, 1], vertical_alignment="top")
     else:
         col_chart = st.container()
         col_installments = None
 
     with col_chart:
-        st.markdown("##### Distribución del mes")
-        st.plotly_chart(_build_monthly_bars_chart(summary), width="stretch")
+        chart_title = (
+            f"##### Distribución del mes (ARS + USD al {ref_short})"
+            if usd_converted
+            else "##### Distribución del mes"
+        )
+        st.markdown(chart_title)
+        st.plotly_chart(_build_monthly_bars_chart(effective), width="stretch")
 
     if col_installments is not None:
         with (
             col_installments,
             st.expander(
-                f"Cuotas facturadas este mes ({len(summary.installment_items)})",
+                f"Cuotas facturadas este mes ({len(effective.installment_items)})",
                 expanded=True,
             ),
         ):
-            rows = [
-                {
-                    "Concepto": item.concept,
-                    "Categoría": item.category,
-                    "Cuota": item.label,
-                    "Monto": format_ars(item.amount),
-                }
-                for item in summary.installment_items
-            ]
+            rows = []
+            for item in effective.installment_items:
+                amount_str = format_currency(item.amount, item.currency.value)
+                if item.currency is Currency.USD and usd_converted and sell_rate is not None:
+                    ars_eq = convert_usd_to_ars(item.amount, sell_rate)
+                    if ars_eq is not None:
+                        amount_str = f"{amount_str} (≈ {format_ars(ars_eq)})"
+                rows.append(
+                    {
+                        "Concepto": item.concept,
+                        "Categoría": item.category,
+                        "Cuota": item.label,
+                        "Monto": amount_str,
+                    }
+                )
             st.table(rows)
 
 
@@ -248,4 +307,22 @@ def render_inicio() -> None:
     except ApiClientError:
         rates_snapshot = None
 
-    _render_summary(summary, budget_rule, rates_snapshot)
+    has_usd = (
+        summary.income_usd > ZERO
+        or summary.fixed_expenses_usd > ZERO
+        or summary.installments_usd > ZERO
+    )
+    include_usd_in_ars = True
+    if has_usd:
+        ref_label = (
+            REFERENCE_DOLLAR_SHORT[rates_snapshot.reference_type]
+            if rates_snapshot is not None
+            else "USD"
+        )
+        include_usd_in_ars = st.toggle(
+            f"Incluir USD convertidos a pesos (al {ref_label})",
+            value=True,
+            key="inicio_include_usd",
+        )
+
+    _render_summary(summary, budget_rule, rates_snapshot, include_usd_in_ars=include_usd_in_ars)
