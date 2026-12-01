@@ -6,7 +6,9 @@ from decimal import Decimal
 import pytest
 
 from app.formatting import (
+    consolidate_summary_with_usd,
     convert_ars_to_usd,
+    convert_usd_to_ars,
     evaluate_budget_health,
     format_ars,
     format_month_label,
@@ -94,6 +96,34 @@ class TestFormatting:
         assert format_quote_label("USD", "oficial") == "Dólar Oficial"
         assert format_quote_label("EUR", "oficial") == "Euro (EUR)"
         assert format_quote_label("BRL", "oficial") == "Real brasileño (BRL)"
+
+    def test_consolidates_usd_incomes_fixed_and_installments_at_reference_rate(self) -> None:
+        assert convert_usd_to_ars(D("5.00"), D("1640.0000")) == D("8200.00")
+        assert convert_usd_to_ars(D("5.00"), D("0")) is None
+
+        raw = MonthlySummary(
+            month=date(2026, 12, 1),
+            income_ars=D("1000000.00"),
+            income_usd=D("100.00"),
+            fixed_expenses=D("300000.00"),
+            fixed_expenses_usd=D("5.00"),
+            variable_expenses=D("200000.00"),
+            installments=D("50000.00"),
+            installments_usd=D("20.00"),
+            total_expenses=D("550000.00"),
+            balance_ars=D("450000.00"),
+            installment_items=(),
+        )
+        # Oficial sell = 1600 -> +160k income, +8k fixed, +32k installments.
+        consolidated = consolidate_summary_with_usd(raw, D("1600.0000"))
+        assert consolidated.income_ars == D("1160000.00")
+        assert consolidated.fixed_expenses == D("308000.00")
+        assert consolidated.installments == D("82000.00")
+        assert consolidated.total_expenses == D("590000.00")
+        assert consolidated.balance_ars == D("570000.00")
+        # Original USD values remain intact for transparent UI captions.
+        assert consolidated.fixed_expenses_usd == D("5.00")
+        assert consolidated.installments_usd == D("20.00")
 
 
 class TestBudgetHealth503020:
