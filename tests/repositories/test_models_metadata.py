@@ -19,9 +19,17 @@ EXPECTED_TABLES = {
         "cotizaciones",
         "viajes",
         "viaje_items",
+        "historico_gastos_mensuales",
     )
 }
-MONEY_COLUMNS = {"monto", "monto_total", "monto_cuota_real", "monto_ars", "monto_usd"}
+MONEY_COLUMNS = {
+    "monto",
+    "monto_total",
+    "monto_cuota_real",
+    "monto_ars",
+    "monto_usd",
+    "gasto_total",
+}
 
 
 def test_expected_tables_are_mapped() -> None:
