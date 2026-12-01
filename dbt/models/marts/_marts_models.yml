@@ -64,13 +64,19 @@ models:
         description: Suma de ingresos del mes en USD, separados de ARS (NUMERIC(14,2)).
         data_tests: [not_null]
       - name: gastos_fijos
-        description: Suma de gastos fijos y suscripciones vigentes en el mes (NUMERIC(14,2)).
+        description: Suma de gastos fijos y suscripciones vigentes en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: gastos_fijos_usd
+        description: Suma de gastos fijos y suscripciones vigentes en USD, separados de ARS.
         data_tests: [not_null]
       - name: gastos_variables
         description: Suma de gastos variables del mes (NUMERIC(14,2)).
         data_tests: [not_null]
       - name: gastos_cuotas
-        description: Suma de cuotas facturadas en el mes (NUMERIC(14,2)).
+        description: Suma de cuotas facturadas en el mes en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: gastos_cuotas_usd
+        description: Suma de cuotas facturadas en el mes en USD, separadas de ARS.
         data_tests: [not_null]
       - name: gastos_comprometidos
         description: Suma de gastos fijos más cuotas del mes (base del tope del 50 %).
@@ -100,6 +106,9 @@ models:
         data_tests: [not_null]
       - name: monto_comprometido
         description: Total en ARS comprometido en cuotas para ese mes (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: monto_comprometido_usd
+        description: Total en USD comprometido en cuotas para ese mes, separado de ARS.
         data_tests: [not_null]
       - name: es_mes_actual
         description: True si corresponde al mes en curso (hora de Buenos Aires).

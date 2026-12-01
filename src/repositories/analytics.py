@@ -55,8 +55,10 @@ def list_savings_evolution(
             ingresos_ars,
             ingresos_usd,
             gastos_fijos,
+            gastos_fijos_usd,
             gastos_variables,
             gastos_cuotas,
+            gastos_cuotas_usd,
             gastos_comprometidos,
             egresos_totales,
             capacidad_ahorro_ars,
@@ -73,8 +75,10 @@ def list_savings_evolution(
             income_ars=_money(row.ingresos_ars),
             income_usd=_money(row.ingresos_usd),
             fixed_expenses=_money(row.gastos_fijos),
+            fixed_expenses_usd=_money(row.gastos_fijos_usd),
             variable_expenses=_money(row.gastos_variables),
             installments=_money(row.gastos_cuotas),
+            installments_usd=_money(row.gastos_cuotas_usd),
             committed_expenses=_money(row.gastos_comprometidos),
             total_expenses=_money(row.egresos_totales),
             savings_ars=_money(row.capacidad_ahorro_ars),
@@ -90,8 +94,8 @@ def list_expenses_by_category(
     year: int | None = None,
     month: date | None = None,
 ) -> list[CategoryExpenseRow]:
-    """Aggregate expenses by category from ``analytics.mart_movimientos_mensuales``."""
-    clauses = ["direccion = 'egreso'", "categoria_nombre IS NOT NULL"]
+    """Aggregate ARS expenses by category from ``analytics.mart_movimientos_mensuales``."""
+    clauses = ["direccion = 'egreso'", "moneda = 'ARS'", "categoria_nombre IS NOT NULL"]
     params: dict[str, object] = {}
     if year is not None:
         clauses.append("EXTRACT(YEAR FROM mes)::int = :year")
@@ -130,6 +134,7 @@ def list_committed_installments(session: Session) -> list[CommittedInstallmentRo
             cantidad_cuotas,
             cantidad_compras,
             monto_comprometido,
+            monto_comprometido_usd,
             es_mes_actual,
             es_mes_futuro
         FROM analytics.mart_cuotas_comprometidas
@@ -143,6 +148,7 @@ def list_committed_installments(session: Session) -> list[CommittedInstallmentRo
             installment_count=row.cantidad_cuotas,
             purchase_count=row.cantidad_compras,
             committed_amount=_money(row.monto_comprometido),
+            committed_amount_usd=_money(row.monto_comprometido_usd),
             is_current_month=row.es_mes_actual,
             is_future_month=row.es_mes_futuro,
         )

@@ -62,8 +62,15 @@ models:
                 to: ref('stg_categorias')
                 field: categoria_id
       - name: monto
-        description: Monto mensual vigente en ARS (NUMERIC(14,2)).
+        description: Monto mensual vigente en su moneda original (NUMERIC(14,2)).
         data_tests: [not_null]
+      - name: moneda
+        description: Código de moneda ISO 4217 (`ARS` o `USD`).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ARS", "USD"]
       - name: vigente_desde
         description: Fecha de inicio de la vigencia (inclusiva).
         data_tests: [not_null]
@@ -115,8 +122,15 @@ models:
                 to: ref('stg_categorias')
                 field: categoria_id
       - name: monto_total
-        description: Monto base antes de recargo (NUMERIC(14,2)).
+        description: Monto base antes de recargo en su moneda original (NUMERIC(14,2)).
         data_tests: [not_null]
+      - name: moneda
+        description: Código de moneda ISO 4217 (`ARS` o `USD`).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["ARS", "USD"]
       - name: cant_cuotas
         description: Cantidad total de cuotas (1..120).
         data_tests: [not_null]

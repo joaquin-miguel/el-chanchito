@@ -29,7 +29,7 @@ gastos_fijos as (
         null::varchar(50) as detalle,
         monto,
         (-monto)::numeric(14, 2) as monto_con_signo,
-        'ARS'::varchar(3) as moneda
+        moneda
     from {{ ref('int_gastos_fijos_mensuales') }}
 ),
 
@@ -63,7 +63,7 @@ cuotas as (
         etiqueta_cuota::varchar(50) as detalle,
         monto_cuota as monto,
         (-monto_cuota)::numeric(14, 2) as monto_con_signo,
-        'ARS'::varchar(3) as moneda
+        moneda
     from {{ ref('int_cuotas_cronograma') }}
 )
 
