@@ -27,6 +27,7 @@ from domain.schemas import (
     FixedExpenseRead,
     IncomeRead,
     InstallmentPurchaseRead,
+    MonthlyExpenseHistoryRow,
     MonthlySummary,
     MovementItem,
     RatesSnapshot,
@@ -45,6 +46,7 @@ _MOVEMENT_LIST_ADAPTER = TypeAdapter(list[MovementItem])
 _SAVINGS_LIST_ADAPTER = TypeAdapter(list[SavingsEvolutionRow])
 _CATEGORY_EXPENSE_LIST_ADAPTER = TypeAdapter(list[CategoryExpenseRow])
 _COMMITTED_INSTALLMENT_LIST_ADAPTER = TypeAdapter(list[CommittedInstallmentRow])
+_EXPENSE_HISTORY_LIST_ADAPTER = TypeAdapter(list[MonthlyExpenseHistoryRow])
 _TRIP_LIST_ADAPTER = TypeAdapter(list[TripRead])
 
 _FIELD_LABELS_ES: Final[dict[str, str]] = {
@@ -389,6 +391,25 @@ class ChanchitoApiClient:
         """Fetch the monthly schedule of committed card installments built by dbt."""
         data = self._request("GET", "/api/v1/analytics/committed-installments")
         return _COMMITTED_INSTALLMENT_LIST_ADAPTER.validate_python(data)
+
+    def get_monthly_expenses_history(
+        self,
+        *,
+        year: int | None = None,
+        include_excel: bool = True,
+    ) -> list[MonthlyExpenseHistoryRow]:
+        """Fetch unified monthly total expenses (app + historical Excel) built by dbt."""
+        params: dict[str, str] = {}
+        if year is not None:
+            params["year"] = str(year)
+        if not include_excel:
+            params["include_excel"] = "false"
+        data = self._request(
+            "GET",
+            "/api/v1/analytics/monthly-expenses-history",
+            params=params or None,
+        )
+        return _EXPENSE_HISTORY_LIST_ADAPTER.validate_python(data)
 
     def get_rates(self, *, refresh: bool = False) -> RatesSnapshot:
         """Fetch current exchange rates (cached 5 min unless ``refresh=True``)."""
