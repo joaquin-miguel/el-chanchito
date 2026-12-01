@@ -292,8 +292,8 @@ def render_movimientos() -> None:
     _render_live_balance_strip(summary)
 
     category_names = [cat.name for cat in categories]
-    tab_expense, tab_income, tab_installment, tab_fixed = st.tabs(
-        ["Gasto variable", "Ingreso", "Compra en cuotas", "Gastos fijos"]
+    tab_income, tab_fixed, tab_installment, tab_expense = st.tabs(
+        ["Ingreso", "Gastos fijos", "Compra en cuotas", "Gasto variable"]
     )
     with tab_expense:
         _render_variable_expense_form(client, category_names)

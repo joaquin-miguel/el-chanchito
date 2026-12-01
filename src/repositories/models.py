@@ -297,3 +297,22 @@ class TripItem(Base):
         "tipo_cambio_manual", EXCHANGE_RATE_TYPE
     )
     created_at: Mapped[datetime] = _created_at()
+
+
+class MonthlyExpenseHistory(Base):
+    """Historical monthly total expenses imported from prior spreadsheets.
+
+    Kept separate from granular operational tables so flat historical totals enrich
+    monthly expense trend analysis without distorting category breakdowns or savings.
+    """
+
+    __tablename__ = "historico_gastos_mensuales"
+    __table_args__ = (
+        CheckConstraint("EXTRACT(DAY FROM mes) = 1", name="mes_dia_uno"),
+        CheckConstraint("gasto_total > 0", name="gasto_total_positivo"),
+    )
+
+    month: Mapped[date] = mapped_column("mes", Date, primary_key=True)
+    total_expense: Mapped[Decimal] = mapped_column("gasto_total")
+    source: Mapped[str] = mapped_column("fuente", String(30), server_default=text("'excel'"))
+    created_at: Mapped[datetime] = _created_at()

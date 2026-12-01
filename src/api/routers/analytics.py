@@ -8,6 +8,7 @@ from api.dependencies import DbSession, parse_month_query
 from domain.schemas import (
     CategoryExpenseRow,
     CommittedInstallmentRow,
+    MonthlyExpenseHistoryRow,
     SavingsEvolutionRow,
 )
 from services import analytics as analytics_service
@@ -82,3 +83,30 @@ def get_expenses_by_category(
 def get_committed_installments(session: DbSession) -> list[CommittedInstallmentRow]:
     """Return the committed installments schedule."""
     return analytics_service.get_committed_installments(session)
+
+
+@router.get(
+    "/monthly-expenses-history",
+    response_model=list[MonthlyExpenseHistoryRow],
+    summary="Evolución histórica de gasto mensual",
+    description=(
+        "Lee `analytics.mart_gasto_mensual_historico` combinando los meses registrados en la "
+        "app con los totales históricos importados desde planillas, más promedio móvil 3M y MoM %."
+    ),
+    responses=ANALYTICS_NOT_READY_RESPONSE,
+)
+def get_monthly_expenses_history(
+    session: DbSession,
+    year: Annotated[
+        int | None,
+        Query(ge=2000, le=2100, description="Año a filtrar (opcional)."),
+    ] = None,
+    include_excel: Annotated[
+        bool,
+        Query(description="Si es false, devuelve únicamente meses registrados en la app."),
+    ] = True,
+) -> list[MonthlyExpenseHistoryRow]:
+    """Return unified monthly expenses history."""
+    return analytics_service.get_monthly_expenses_history(
+        session, year=year, include_excel=include_excel
+    )

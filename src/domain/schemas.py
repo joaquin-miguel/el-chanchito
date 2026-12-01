@@ -391,6 +391,18 @@ class CommittedInstallmentRow(BaseModel):
     is_future_month: bool
 
 
+class MonthlyExpenseHistoryRow(BaseModel):
+    """One month from ``analytics.mart_gasto_mensual_historico`` (app + Excel history)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    month: date
+    total_expense: Decimal
+    source: str
+    moving_avg_3m: Decimal
+    mom_change_pct: Decimal | None
+
+
 # -----------------------------------------------------------------------------
 # Exchange rates (DolarAPI + daily snapshots in negocio.cotizaciones)
 # -----------------------------------------------------------------------------

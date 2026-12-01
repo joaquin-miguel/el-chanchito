@@ -18,6 +18,7 @@ from domain.money import CENT
 from domain.schemas import (
     CategoryExpenseRow,
     CommittedInstallmentRow,
+    MonthlyExpenseHistoryRow,
     SavingsEvolutionRow,
 )
 
@@ -144,6 +145,47 @@ def list_committed_installments(session: Session) -> list[CommittedInstallmentRo
             committed_amount=_money(row.monto_comprometido),
             is_current_month=row.es_mes_actual,
             is_future_month=row.es_mes_futuro,
+        )
+        for row in rows
+    ]
+
+
+def list_monthly_expenses_history(
+    session: Session,
+    *,
+    year: int | None = None,
+    include_excel: bool = True,
+) -> list[MonthlyExpenseHistoryRow]:
+    """Read unified monthly total expenses from ``analytics.mart_gasto_mensual_historico``."""
+    clauses: list[str] = []
+    params: dict[str, object] = {}
+    if year is not None:
+        clauses.append("EXTRACT(YEAR FROM mes)::int = :year")
+        params["year"] = year
+    if not include_excel:
+        clauses.append("fuente = 'app'")
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    statement = text(
+        f"""
+        SELECT
+            mes,
+            gasto_total,
+            fuente,
+            promedio_movil_3m,
+            variacion_mom_pct
+        FROM analytics.mart_gasto_mensual_historico
+        {where_sql}
+        ORDER BY mes
+        """  # noqa: S608 - static clauses, value bound via :year
+    )
+    rows = _run_mart_query(session, lambda: session.execute(statement, params).all())
+    return [
+        MonthlyExpenseHistoryRow(
+            month=row.mes,
+            total_expense=_money(row.gasto_total),
+            source=row.fuente,
+            moving_avg_3m=_money(row.promedio_movil_3m),
+            mom_change_pct=row.variacion_mom_pct,
         )
         for row in rows
     ]
