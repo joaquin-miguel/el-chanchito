@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from core.clock import today
 from core.exceptions import DomainError, NotFoundError
+from domain.enums import Currency
 from domain.money import CENT
 from domain.schemas import (
     FixedExpenseClose,
@@ -30,6 +31,7 @@ def _to_read(row: FixedExpense, category_name: str) -> FixedExpenseRead:
         category_id=row.category_id,
         category=category_name,
         amount=row.amount.quantize(CENT),
+        currency=Currency(row.currency.strip()),
         valid_from=row.valid_from,
         valid_to=row.valid_to,
         created_at=row.created_at,
@@ -71,6 +73,7 @@ def register_fixed_expense(
         concept=data.concept,
         category_id=category.id,
         amount=data.amount,
+        currency=data.currency.value,
         valid_from=data.valid_from,
         valid_to=data.valid_to,
     )
@@ -129,6 +132,7 @@ def update_fixed_expense_amount(
         concept=current.concept,
         category_id=current.category_id,
         amount=data.new_amount,
+        currency=current.currency.strip(),
         valid_from=data.effective_from,
         valid_to=None,
     )

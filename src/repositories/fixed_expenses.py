@@ -67,6 +67,7 @@ def create(
     concept: str,
     category_id: int,
     amount: Decimal,
+    currency: str = "ARS",
     valid_from: date,
     valid_to: date | None,
 ) -> FixedExpense:
@@ -75,6 +76,7 @@ def create(
         concept=concept,
         category_id=category_id,
         amount=amount,
+        currency=currency,
         valid_from=valid_from,
         valid_to=valid_to,
     )

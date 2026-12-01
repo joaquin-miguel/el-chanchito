@@ -23,8 +23,8 @@ def get_dolarapi_client() -> DolarApiClient:
     response_model=RatesSnapshot,
     summary="Consultar cotizaciones actuales",
     description=(
-        "Devuelve las cotizaciones de Dólar MEP y Dólar Oficial usando caché de 5 min, "
-        "foto diaria en `negocio.cotizaciones` y fallback automático si DolarAPI falla."
+        "Devuelve Dólar MEP, Dólar Oficial y monedas regionales (EUR, BRL, CLP, UYU) usando "
+        "caché de 5 min, foto diaria en `negocio.cotizaciones` y fallback si DolarAPI falla."
     ),
     responses={503: {"description": "DolarAPI no respondió y no existe histórico guardado."}},
 )

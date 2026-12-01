@@ -29,9 +29,11 @@ def get_monthly_summary(
     incomes = movement_repo.sum_incomes_by_currency_for_month(
         session, month_start=target_month, next_month_start=next_month
     )
-    fixed_expenses = movement_repo.sum_fixed_expenses_for_month(
+    fixed_by_currency = movement_repo.sum_fixed_expenses_by_currency_for_month(
         session, month_start=target_month, next_month_start=next_month
     )
+    fixed_expenses = fixed_by_currency[Currency.ARS]
+    fixed_expenses_usd = fixed_by_currency[Currency.USD]
     variable_expenses = movement_repo.sum_variable_expenses_for_month(
         session, month_start=target_month, next_month_start=next_month
     )
@@ -59,11 +61,19 @@ def get_monthly_summary(
                     count=installment.count,
                     label=installment.label,
                     amount=installment.amount,
+                    currency=Currency(purchase.currency.strip()),
                 )
             )
 
-    installments_total = sum((item.amount for item in installment_items), start=ZERO).quantize(CENT)
-    total_expenses = (fixed_expenses + variable_expenses + installments_total).quantize(CENT)
+    installments_ars = sum(
+        (item.amount for item in installment_items if item.currency is Currency.ARS),
+        start=ZERO,
+    ).quantize(CENT)
+    installments_usd = sum(
+        (item.amount for item in installment_items if item.currency is Currency.USD),
+        start=ZERO,
+    ).quantize(CENT)
+    total_expenses = (fixed_expenses + variable_expenses + installments_ars).quantize(CENT)
     income_ars = incomes[Currency.ARS]
     income_usd = incomes[Currency.USD]
     balance_ars = (income_ars - total_expenses).quantize(CENT)
@@ -73,8 +83,10 @@ def get_monthly_summary(
         income_ars=income_ars,
         income_usd=income_usd,
         fixed_expenses=fixed_expenses,
+        fixed_expenses_usd=fixed_expenses_usd,
         variable_expenses=variable_expenses,
-        installments=installments_total,
+        installments=installments_ars,
+        installments_usd=installments_usd,
         total_expenses=total_expenses,
         balance_ars=balance_ars,
         installment_items=tuple(installment_items),

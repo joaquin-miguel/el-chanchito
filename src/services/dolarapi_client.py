@@ -6,6 +6,7 @@ currencies (EUR, BRL, CLP, UYU) will plug into this client when the Trips module
 """
 
 import json
+import logging
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -16,6 +17,8 @@ import httpx2
 from core.clock import now, to_local, today
 from core.exceptions import ElChanchitoError
 from domain.enums import QuoteCurrency, ReferenceDollarType
+
+logger = logging.getLogger(__name__)
 
 DOLARAPI_SOURCE: Final = "dolarapi"
 DEFAULT_TIMEOUT_SECONDS: Final = 5
@@ -137,6 +140,14 @@ class DolarApiClient:
 
         if not quotes:
             raise DolarApiError("DolarAPI no devolvió cotizaciones de USD MEP/Oficial válidas.")
+
+        # Secondary endpoint for EUR/BRL/CLP/UYU: keep USD quotes if transiently unavailable.
+        try:
+            quotes.extend(self.fetch_regional_currencies())
+        except DolarApiError:
+            logger.warning(
+                "DolarAPI /v1/cotizaciones unavailable; continuing with USD MEP/Oficial."
+            )
 
         return quotes
 

@@ -79,6 +79,7 @@ def create_installment_purchase(
     concept: str,
     category_id: int,
     total_amount: Decimal,
+    currency: str = "ARS",
     installment_count: int,
     first_installment_month: date,
     interest_rate_pct: Decimal,
@@ -90,6 +91,7 @@ def create_installment_purchase(
         concept=concept,
         category_id=category_id,
         total_amount=total_amount,
+        currency=currency,
         installment_count=installment_count,
         first_installment_month=first_installment_month,
         interest_rate_pct=interest_rate_pct,
@@ -137,19 +139,19 @@ def sum_variable_expenses_for_month(
     return _quantize(session.scalar(statement))
 
 
-def sum_fixed_expenses_for_month(
+def sum_fixed_expenses_by_currency_for_month(
     session: Session,
     *,
     month_start: date,
     next_month_start: date,
-) -> Decimal:
-    """Return the sum of fixed expenses in force during ``[month_start, next_month_start)``.
+) -> dict[Currency, Decimal]:
+    """Return total fixed expenses per currency in force during ``[month_start, next_month_start)``.
 
     Uses ``DISTINCT ON (concepto)`` ordered by ``vigente_desde DESC`` so that if a fixed
     expense changes mid-month, only its latest amount in force that month is counted.
     """
     active_per_concept = (
-        select(FixedExpense.amount)
+        select(FixedExpense.amount, FixedExpense.currency)
         .distinct(FixedExpense.concept)
         .where(
             FixedExpense.valid_from < next_month_start,
@@ -158,8 +160,14 @@ def sum_fixed_expenses_for_month(
         .order_by(FixedExpense.concept, FixedExpense.valid_from.desc())
         .subquery()
     )
-    statement = select(func.sum(active_per_concept.c.amount))
-    return _quantize(session.scalar(statement))
+    statement = select(
+        active_per_concept.c.currency, func.sum(active_per_concept.c.amount)
+    ).group_by(active_per_concept.c.currency)
+    totals: dict[Currency, Decimal] = {Currency.ARS: ZERO_MONEY, Currency.USD: ZERO_MONEY}
+    for raw_currency, total in session.execute(statement).all():
+        currency = Currency(raw_currency.strip())
+        totals[currency] = _quantize(total)
+    return totals
 
 
 def list_installment_purchases_up_to_month(
