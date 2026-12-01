@@ -18,6 +18,7 @@ from app.formatting import (
     convert_ars_to_usd,
     evaluate_budget_health,
     format_ars,
+    format_currency,
     format_month_label,
     format_percent,
     format_usd,
@@ -113,11 +114,16 @@ def _render_summary(
                 f"Cuotas {format_ars(summary.installments)}"
             )
         )
+        committed_usd = summary.fixed_expenses_usd + summary.installments_usd
+        committed_usd_caption = (
+            f"+ {format_usd(committed_usd)} en USD" if committed_usd > ZERO else None
+        )
         render_kpi_card(
             label="Fijos + Cuotas",
             value=format_ars(health.committed_amount),
             subtitle=committed_sub,
             color="red" if health.committed_over_limit else None,
+            extra_caption=committed_usd_caption,
         )
 
     with col_variable:
@@ -162,11 +168,17 @@ def _render_summary(
             extra_caption=usd_caption,
         )
 
+    usd_expenses_note = ""
+    if summary.fixed_expenses_usd > ZERO or summary.installments_usd > ZERO:
+        usd_expenses_note = (
+            f" · Egresos USD · Fijos: {format_usd(summary.fixed_expenses_usd)} · "
+            f"Cuotas: {format_usd(summary.installments_usd)}"
+        )
     st.caption(
-        f"Desglose · Fijos: {format_ars(summary.fixed_expenses)} · "
+        f"Desglose ARS · Fijos: {format_ars(summary.fixed_expenses)} · "
         f"Cuotas: {format_ars(summary.installments)} · "
         f"Variables: {format_ars(summary.variable_expenses)} · "
-        f"Total egresos: {format_ars(summary.total_expenses)}"
+        f"Total egresos: {format_ars(summary.total_expenses)}{usd_expenses_note}"
     )
 
     if health.committed_over_limit and health.committed_pct is not None:
@@ -220,7 +232,7 @@ def _render_summary(
                     "Concepto": item.concept,
                     "Categoría": item.category,
                     "Cuota": item.label,
-                    "Monto": format_ars(item.amount),
+                    "Monto": format_currency(item.amount, item.currency.value),
                 }
                 for item in summary.installment_items
             ]

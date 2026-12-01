@@ -92,6 +92,8 @@ class TestFormatting:
         assert convert_ars_to_usd(D("1000.00"), D("0")) is None
         assert format_quote_label("USD", "mep") == "Dólar MEP"
         assert format_quote_label("USD", "oficial") == "Dólar Oficial"
+        assert format_quote_label("EUR", "oficial") == "Euro (EUR)"
+        assert format_quote_label("BRL", "oficial") == "Real brasileño (BRL)"
 
 
 class TestBudgetHealth503020:

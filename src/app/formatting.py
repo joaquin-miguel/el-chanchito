@@ -39,6 +39,13 @@ REFERENCE_DOLLAR_LABELS: Final[dict[ReferenceDollarType, str]] = {
     ReferenceDollarType.OFICIAL: "Dólar Oficial",
 }
 
+_CURRENCY_LABELS_ES: Final[dict[str, str]] = {
+    "EUR": "Euro",
+    "BRL": "Real brasileño",
+    "CLP": "Peso chileno",
+    "UYU": "Peso uruguayo",
+}
+
 TENTH: Final = Decimal("0.1")
 
 
@@ -100,7 +107,8 @@ def format_quote_label(currency: str, kind: str) -> str:
             return REFERENCE_DOLLAR_LABELS[ReferenceDollarType(kind)]
         except ValueError:
             return f"USD ({kind})"
-    return f"{currency} ({kind})"
+    label = _CURRENCY_LABELS_ES.get(currency, currency)
+    return f"{label} ({currency})"
 
 
 def convert_ars_to_usd(amount_ars: Decimal, sell_rate: Decimal) -> Decimal | None:

@@ -103,6 +103,14 @@ class TestInstallmentParsing:
             category=None,
             concept="auriculares",
         )
+        assert parse_message("300 usd 3c compras auriculares") == ParsedInstallmentPurchase(
+            total_amount=D("300"),
+            installment_count=3,
+            interest_rate_pct=D("0"),
+            category="Compras",
+            concept="auriculares",
+            currency=Currency.USD,
+        )
 
     @pytest.mark.parametrize("bad", ["120000 0c compras", "120000 121c compras", "120000 6c -5%"])
     def test_rejects_invalid_installment_count_or_rate(self, bad: str) -> None:
