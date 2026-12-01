@@ -44,3 +44,11 @@ sources:
         columns:
           - name: id
             data_tests: [not_null, unique]
+
+      - name: historico_gastos_mensuales
+        description: Totales mensuales de gasto histórico importados de planillas previas (sin detalle por categoría).
+        columns:
+          - name: mes
+            data_tests: [not_null, unique]
+          - name: gasto_total
+            data_tests: [not_null]

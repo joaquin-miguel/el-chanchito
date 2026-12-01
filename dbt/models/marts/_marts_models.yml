@@ -107,3 +107,28 @@ models:
       - name: es_mes_futuro
         description: True si corresponde a un mes posterior al actual.
         data_tests: [not_null]
+
+  - name: mart_gasto_mensual_historico
+    description: >
+      Serie mensual unificada de gasto total en ARS combinando los meses detallados de la app
+      (prioritarios) con el histórico plano importado de planillas Excel, más promedio móvil 3M
+      y variación porcentual mes a mes (MoM).
+    columns:
+      - name: mes
+        description: Primer día del mes (clave única).
+        data_tests: [not_null, unique]
+      - name: gasto_total
+        description: Gasto total del mes en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: fuente
+        description: Origen del dato (`app` si proviene de movimientos detallados, `excel` si es histórico).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["app", "excel"]
+      - name: promedio_movil_3m
+        description: Promedio móvil de los últimos 3 meses (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: variacion_mom_pct
+        description: Variación porcentual respecto al mes anterior (NULL en el primer mes).

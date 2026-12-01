@@ -155,3 +155,16 @@ models:
       - name: cotizacion
         description: Tipo de cambio aplicado en la operación (NUMERIC(12,4)).
         data_tests: [not_null]
+
+  - name: stg_historico_gastos
+    description: Totales mensuales de gasto histórico importados desde planillas anteriores.
+    columns:
+      - name: mes
+        description: Primer día del mes histórico (YYYY-MM-01, clave única).
+        data_tests: [not_null, unique]
+      - name: gasto_total
+        description: Gasto total del mes en ARS (NUMERIC(14,2)).
+        data_tests: [not_null]
+      - name: fuente
+        description: Origen del registro histórico (por ejemplo `excel`).
+        data_tests: [not_null]
