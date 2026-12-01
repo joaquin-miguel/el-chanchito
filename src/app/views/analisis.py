@@ -32,7 +32,6 @@ from domain.schemas import (
 )
 
 _ALL_YEARS: Final = "Todos"
-_RANGE_OPTIONS: Final[list[str]] = ["6M", "12M", "Todo"]
 _CURRENCY_OPTIONS: Final[list[str]] = ["ARS", "USD"]
 _VIEW_HISTORY: Final = "Gasto histórico"
 _VIEW_SAVINGS: Final = "Ahorro mensual"
@@ -74,14 +73,6 @@ def _convert_value(amount_ars: Decimal, *, usd_sell: Decimal | None) -> Decimal:
 
 def _format_money(amount: Decimal, *, in_usd: bool) -> str:
     return format_usd(amount) if in_usd else format_ars(amount)
-
-
-def _slice_by_range[T](rows: list[T], range_key: str) -> list[T]:
-    if range_key == "6M":
-        return rows[-6:]
-    if range_key == "12M":
-        return rows[-12:]
-    return rows
 
 
 def _build_history_chart(
@@ -363,16 +354,18 @@ def render_analisis() -> None:
         return
 
     # -------------------------------------------------------------------------
-    # Top Bar: Title + Dynamic Slicer Pills (Year, Range, Currency, Excel)
+    # Top Bar: Title + Compact Dynamic Slicers (Year, ARS / USD)
     # -------------------------------------------------------------------------
     years_set = {r.month.year for r in all_history} | {r.month.year for r in all_savings}
     year_options = [_ALL_YEARS, *[str(y) for y in sorted(years_set, reverse=True)]]
 
-    col_title, col_year, col_range, col_curr, col_excel = st.columns(
-        [1.5, 1.3, 1.2, 0.9, 1.1], vertical_alignment="center"
+    col_title, col_spacer, col_year, col_curr = st.columns(
+        [1.8, 1.5, 1.3, 0.9], vertical_alignment="center"
     )
     with col_title:
         st.markdown("### 📊 Análisis")
+    with col_spacer:
+        pass
     with col_year:
         chosen_year = (
             st.segmented_control(
@@ -383,17 +376,6 @@ def render_analisis() -> None:
                 label_visibility="collapsed",
             )
             or _ALL_YEARS
-        )
-    with col_range:
-        chosen_range = (
-            st.segmented_control(
-                "Rango",
-                options=_RANGE_OPTIONS,
-                default="Todo",
-                key="bi_range",
-                label_visibility="collapsed",
-            )
-            or "Todo"
         )
     with col_curr:
         chosen_currency = (
@@ -406,8 +388,6 @@ def render_analisis() -> None:
             )
             or "ARS"
         )
-    with col_excel:
-        include_excel = st.toggle("Histórico Excel", value=True, key="bi_include_excel")
 
     selected_year: int | None = None if chosen_year == _ALL_YEARS else int(chosen_year)
 
@@ -427,17 +407,11 @@ def render_analisis() -> None:
 
     # Apply interactive filters consistently across every widget.
     filtered_history = [
-        r
-        for r in all_history
-        if (selected_year is None or r.month.year == selected_year)
-        and (include_excel or r.source == "app")
+        r for r in all_history if selected_year is None or r.month.year == selected_year
     ]
-    filtered_history = _slice_by_range(filtered_history, chosen_range)
-
     filtered_savings = [
         r for r in all_savings if selected_year is None or r.month.year == selected_year
     ]
-    filtered_savings = _slice_by_range(filtered_savings, chosen_range)
 
     # -------------------------------------------------------------------------
     # Compact 4-KPI Strip
