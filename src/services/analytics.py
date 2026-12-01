@@ -8,6 +8,7 @@ from domain.months import first_day_of_month
 from domain.schemas import (
     CategoryExpenseRow,
     CommittedInstallmentRow,
+    MonthlyExpenseHistoryRow,
     SavingsEvolutionRow,
 )
 from repositories import analytics as analytics_repo
@@ -36,3 +37,15 @@ def get_expenses_by_category(
 def get_committed_installments(session: Session) -> list[CommittedInstallmentRow]:
     """Return the monthly schedule of committed installments."""
     return analytics_repo.list_committed_installments(session)
+
+
+def get_monthly_expenses_history(
+    session: Session,
+    *,
+    year: int | None = None,
+    include_excel: bool = True,
+) -> list[MonthlyExpenseHistoryRow]:
+    """Return unified monthly expenses combining app movements and historical Excel totals."""
+    return analytics_repo.list_monthly_expenses_history(
+        session, year=year, include_excel=include_excel
+    )
