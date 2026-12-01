@@ -14,7 +14,7 @@ caídas y valuación del sobrante mensual en USD.
 | **Excepciones y enums** | `src/core/exceptions.py`, `src/domain/enums.py` | `ExchangeRatesUnavailableError` (HTTP `503`), `ReferenceDollarType` (`mep`, `oficial`) y `QuoteCurrency` (`USD`; preparado para sumar otras monedas en Viajes) |
 | **Base de datos** | `src/repositories/models.py`, `migrations/versions/20261129_0002_add_cotizaciones.py` | Tabla `negocio.cotizaciones` (`NUMERIC(12, 4)`) con unicidad por `(fecha, moneda, tipo)` y `CHECK` de valores positivos |
 | **Repositorio** | `src/repositories/exchange_rates.py` | `upsert_daily_snapshots` (`ON CONFLICT DO UPDATE` para guardar una sola foto por día) y `list_latest` (`DISTINCT ON (moneda, tipo)`) |
-| **Cliente externo** | `src/services/dolarapi_client.py` | Consulta `/v1/dolares` (solo **MEP** y **Oficial**) con `httpx2` y `json.loads(..., parse_float=Decimal)` para no tocar nunca `float` binario |
+| **Cliente externo** | `src/services/dolarapi_client.py` | Consulta `/v1/dolares` (solo **MEP** y **Oficial**) y `/v1/cotizaciones` (**EUR, BRL, CLP, UYU**) con `httpx2` y `json.loads(..., parse_float=Decimal)` para no tocar nunca `float` binario |
 | **Servicio y caché** | `src/services/exchange_rates.py`, `src/services/settings.py` | Flujo `caché TTL -> DolarAPI + UPSERT diario -> fallback BD (is_stale=True) -> 503` y lectura/actualización de `cotizacion_referencia` en `negocio.configuracion` |
 | **API FastAPI** | `src/api/routers/rates.py`, `src/api/routers/settings.py`, `src/api/errors.py`, `src/api/main.py` | `GET /api/v1/rates` (con `?refresh=true`), `GET /api/v1/settings/reference-rate` y `PUT /api/v1/settings/reference-rate` |
 | **Streamlit UI** | `src/app/formatting.py`, `src/app/api_client.py`, `src/app/views/configuracion.py`, `src/app/views/inicio.py` | Selector de dólar de referencia + tabla de cotizaciones en **Configuración**, y equivalente en USD del sobrante mensual en **Inicio** |
@@ -43,7 +43,7 @@ GET /api/v1/rates
    ├─ ¿Caché en memoria vigente (< 5 min) y refresh=false?
    │     └─ SÍ → responde inmediato (is_stale=false) sin pegarle a DolarAPI
    │
-   └─ NO → consulta DolarAPI (/v1/dolares → solo MEP y Oficial)
+   └─ NO → consulta DolarAPI (/v1/dolares MEP/Oficial + /v1/cotizaciones EUR/BRL/CLP/UYU)
          ├─ ÉXITO → UPSERT en negocio.cotizaciones (1 fila por fecha/moneda/tipo)
          │          + actualiza caché → responde (is_stale=false)
          │
