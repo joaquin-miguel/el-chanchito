@@ -1,5 +1,5 @@
 # Perfil reproducible versionado en git: CERO contraseñas escritas acá.
-# Todas las credenciales salen del `.env` mediante:
+# Todas las credenciales salen del `.env` (o secrets de CI) mediante:
 #   uv run --env-file .env dbt build --project-dir dbt --profiles-dir dbt
 el_chanchito:
   target: dev
@@ -12,4 +12,5 @@ el_chanchito:
       password: "{{ env_var('DBT_DB_PASSWORD') }}"
       dbname: "{{ env_var('POSTGRES_DB') }}"
       schema: analytics
+      sslmode: "{{ env_var('POSTGRES_SSLMODE', 'prefer') }}"
       threads: 4
