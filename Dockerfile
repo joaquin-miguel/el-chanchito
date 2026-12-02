@@ -2,9 +2,10 @@
 # el-chanchito · multi-stage Dockerfile (uv + Python 3.12 + non-root runtime)
 #
 # Targets:
-#   - api : FastAPI + Alembic + scripts + dbt (used by `api`, `migrate`, `demo`)
 #   - app : Streamlit multipage UI (talks to `api` over HTTP only)
 #   - bot : Telegram long-polling bot (talks to `api` over HTTP only)
+#   - api : FastAPI + Alembic + scripts + dbt (FINAL default stage; also used by
+#           `migrate`, `demo`, and PaaS deploys like Render that build the last stage)
 # =============================================================================
 
 FROM python:3.12-slim AS builder
@@ -45,23 +46,7 @@ COPY --from=builder --chown=appuser:appuser /app/.venv /app/.venv
 
 
 # -----------------------------------------------------------------------------
-# Target 1: FastAPI backend (also serves `migrate` and `demo` one-shot jobs)
-# -----------------------------------------------------------------------------
-FROM runtime-base AS api
-
-COPY --chown=appuser:appuser alembic.ini ./
-COPY --chown=appuser:appuser migrations ./migrations
-COPY --chown=appuser:appuser scripts ./scripts
-COPY --chown=appuser:appuser dbt ./dbt
-
-USER appuser
-EXPOSE 8000
-
-CMD ["uvicorn", "api.main:app", "--host", "0.0.0.0", "--port", "8000"]
-
-
-# -----------------------------------------------------------------------------
-# Target 2: Streamlit multipage UI
+# Target 1: Streamlit multipage UI
 # -----------------------------------------------------------------------------
 FROM runtime-base AS app
 
@@ -75,10 +60,27 @@ CMD ["streamlit", "run", "src/app/main.py", "--server.address=0.0.0.0", "--serve
 
 
 # -----------------------------------------------------------------------------
-# Target 3: Telegram bot (optional profile)
+# Target 2: Telegram bot (optional profile)
 # -----------------------------------------------------------------------------
 FROM runtime-base AS bot
 
 USER appuser
 
 CMD ["python", "-m", "bot.main"]
+
+
+# -----------------------------------------------------------------------------
+# Target 3 (FINAL default stage): FastAPI backend + Alembic + scripts + dbt
+# Kept last so platforms without multi-stage `--target` (e.g. Render) build `api`.
+# -----------------------------------------------------------------------------
+FROM runtime-base AS api
+
+COPY --chown=appuser:appuser alembic.ini ./
+COPY --chown=appuser:appuser migrations ./migrations
+COPY --chown=appuser:appuser scripts ./scripts
+COPY --chown=appuser:appuser dbt ./dbt
+
+USER appuser
+EXPOSE 8000
+
+CMD ["sh", "scripts/start_api.sh"]
