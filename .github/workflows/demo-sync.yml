@@ -1,0 +1,138 @@
+name: Sync Cloud Demo (Neon + dbt)
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    # Mondays at 06:00 UTC (03:00 AM America/Argentina/Buenos_Aires): fresh weekly demo.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+    inputs:
+      reset_data:
+        description: "Reiniciar y recargar los 6 meses de datos sintéticos en la base DEMO"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-sync
+  cancel-in-progress: false
+
+jobs:
+  sync-demo:
+    name: Bootstrap, Migrate, Seed & dbt Build (Demo)
+    runs-on: ubuntu-latest
+    env:
+      DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+    steps:
+      - name: Check if cloud demo database secret is configured
+        id: check_secret
+        run: |
+          if [ -z "${DEMO_DATABASE_URL:-}" ]; then
+            echo "DEMO_DATABASE_URL secret is not configured — skipping cloud demo sync."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Checkout repository
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: actions/checkout@v4
+
+      - name: Set up uv and Python 3.12
+        if: steps.check_secret.outputs.configured == 'true'
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          python-version-file: .python-version
+
+      - name: Install locked dependencies
+        if: steps.check_secret.outputs.configured == 'true'
+        run: uv sync --locked --no-dev
+
+      - name: Derive connection parameters from DEMO_DATABASE_URL
+        if: steps.check_secret.outputs.configured == 'true'
+        run: |
+          uv run python - <<'PY'
+          import os
+          from urllib.parse import parse_qs, unquote, urlparse
+
+          raw = os.environ["DEMO_DATABASE_URL"].strip()
+          if raw.startswith("postgres://"):
+              psycopg_url = "postgresql+psycopg://" + raw[len("postgres://"):]
+          elif raw.startswith("postgresql://"):
+              psycopg_url = "postgresql+psycopg://" + raw[len("postgresql://"):]
+          elif raw.startswith("postgresql+psycopg://"):
+              psycopg_url = raw
+          else:
+              raise SystemExit("DEMO_DATABASE_URL must be a PostgreSQL connection URL.")
+
+          parsed = urlparse(psycopg_url.replace("postgresql+psycopg://", "postgresql://", 1))
+          host = parsed.hostname or ""
+          port = str(parsed.port or 5432)
+          dbname = parsed.path.lstrip("/")
+          user = unquote(parsed.username or "")
+          password = unquote(parsed.password or "")
+          query = parse_qs(parsed.query)
+          sslmode = (query.get("sslmode") or ["require"])[0]
+
+          if not all((host, dbname, user, password)):
+              raise SystemExit("DEMO_DATABASE_URL is missing host, database, user, or password.")
+
+          print(f"::add-mask::{password}")
+          print(f"::add-mask::{psycopg_url}")
+
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as fh:
+              fh.write(f"DATABASE_URL={psycopg_url}\n")
+              fh.write(f"MIGRATIONS_DATABASE_URL={psycopg_url}\n")
+              fh.write(f"POSTGRES_HOST={host}\n")
+              fh.write(f"POSTGRES_PORT={port}\n")
+              fh.write(f"POSTGRES_DB={dbname}\n")
+              fh.write(f"DBT_DB_USER={user}\n")
+              fh.write(f"DBT_DB_PASSWORD={password}\n")
+              fh.write(f"POSTGRES_SSLMODE={sslmode}\n")
+              fh.write("API_TOKEN=demo-sync-not-used-over-http\n")
+          PY
+
+      - name: Bootstrap managed PostgreSQL schemas and extensions (idempotent)
+        if: steps.check_secret.outputs.configured == 'true'
+        run: |
+          uv run python - <<'PY'
+          import os
+          from pathlib import Path
+          import psycopg
+
+          sql = Path("scripts/bootstrap_managed_pg.sql").read_text(encoding="utf-8")
+          dsn = os.environ["MIGRATIONS_DATABASE_URL"].replace(
+              "postgresql+psycopg://", "postgresql://", 1
+          )
+          with psycopg.connect(dsn, autocommit=True) as conn:
+              conn.execute(sql)
+          print("Managed PostgreSQL bootstrap verified.")
+          PY
+
+      - name: Apply Alembic migrations
+        if: steps.check_secret.outputs.configured == 'true'
+        run: uv run alembic upgrade head
+
+      - name: Reset demo dataset (weekly schedule or explicit manual trigger)
+        if: >-
+          steps.check_secret.outputs.configured == 'true' &&
+          (github.event_name == 'schedule' || inputs.reset_data == true)
+        env:
+          ALLOW_DEMO_RESET: "true"
+        run: uv run python scripts/reset_demo.py --confirm-reset-demo
+
+      - name: Ensure demo dataset exists on initial push
+        if: >-
+          steps.check_secret.outputs.configured == 'true' &&
+          github.event_name != 'schedule' &&
+          inputs.reset_data != true
+        run: uv run python scripts/seed_demo.py
+
+      - name: Build and test dbt analytics models
+        if: steps.check_secret.outputs.configured == 'true'
+        run: uv run dbt build --project-dir dbt --profiles-dir dbt

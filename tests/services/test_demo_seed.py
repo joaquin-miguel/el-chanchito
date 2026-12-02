@@ -1,4 +1,4 @@
-"""Tests for the synthetic demo dataset loader (runs inside rolled-back transaction)."""
+"""Tests for the synthetic demo dataset loader & reset (runs inside rolled-back transaction)."""
 
 from datetime import date
 from decimal import Decimal
@@ -22,19 +22,21 @@ class TestDemoSeed:
         result = demo_seed.seed_demo_data(db_session, reference_month=ref_month)
 
         assert result.incomes == 9
-        assert result.fixed_expense_rows == 6
+        assert result.fixed_expense_rows == 7
         assert result.variable_expenses >= 50
-        assert result.installment_purchases == 3
-        assert result.exchange_rates == 4
+        assert result.installment_purchases == 4
+        assert result.exchange_rates == 6
         assert result.trips == 1
         assert result.trip_items == 6
 
-        # Current month live summary must show positive income, fixed, installments and variable.
+        # Current month live summary must show positive ARS and USD activity.
         monthly = summary_service.get_monthly_summary(db_session, month=ref_month)
         assert monthly.income_ars == D("1650000.00")
         assert monthly.income_usd == D("300.00")
         assert monthly.fixed_expenses == D("487000.00")
+        assert monthly.fixed_expenses_usd == D("12.00")
         assert monthly.installments > D("0.00")
+        assert monthly.installments_usd == D("40.00")
         assert monthly.variable_expenses > D("0.00")
         assert monthly.balance_ars > D("0.00")
 
@@ -47,3 +49,16 @@ class TestDemoSeed:
 
         with pytest.raises(DomainError, match="ya contiene datos"):
             demo_seed.seed_demo_data(db_session, reference_month=date(2026, 11, 1))
+
+    def test_reset_demo_data_replaces_existing_rows_cleanly(self, db_session: Session) -> None:
+        ref_month = date(2026, 11, 1)
+        demo_seed.seed_demo_data(db_session, reference_month=ref_month)
+
+        result = demo_seed.reset_demo_data(db_session, reference_month=ref_month)
+
+        assert result.incomes == 9
+        assert result.fixed_expense_rows == 7
+        monthly = summary_service.get_monthly_summary(db_session, month=ref_month)
+        assert monthly.income_ars == D("1650000.00")
+        assert monthly.fixed_expenses_usd == D("12.00")
+        assert monthly.installments_usd == D("40.00")

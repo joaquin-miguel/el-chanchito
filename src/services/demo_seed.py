@@ -12,7 +12,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 from typing import Final
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from core.clock import current_month, now, today
@@ -20,6 +20,7 @@ from core.exceptions import DomainError
 from domain.enums import Currency, IncomeType, TripCategory, TripCurrency, TripItemStatus
 from domain.months import add_months, first_day_of_month
 from domain.schemas import (
+    DEFAULT_BUDGET_RULE,
     FixedExpenseClose,
     FixedExpenseCreate,
     FixedExpenseUpdateAmount,
@@ -32,21 +33,26 @@ from domain.schemas import (
 from repositories import exchange_rates as rates_repo
 from repositories import trips as trips_repo
 from repositories.models import (
+    ExchangeRate,
     FixedExpense,
     Income,
     InstallmentPurchase,
+    Investment,
+    MonthlyExpenseHistory,
     Trip,
+    TripItem,
     VariableExpense,
 )
 from services import fixed_expenses as fixed_service
 from services import movements as movements_service
+from services import settings as settings_service
 from services import trips as trips_service
 
 D = Decimal
 
 # Realistic monthly variable expense templates: (day_of_month, category, amount, concept).
 _MONTHLY_VARIABLES: Final[tuple[tuple[int, str, str, str], ...]] = (
-    (3, "Comida", "82500.00", "Supermercado quincenal"),
+    (1, "Comida", "82500.00", "Supermercado quincenal"),
     (6, "Transporte", "24000.00", "Carga SUBE y traslados"),
     (9, "Comida", "31200.00", "Verdulería y carnicería"),
     (12, "Salidas y ocio", "46500.00", "Cena con amigos"),
@@ -208,6 +214,17 @@ def seed_demo_data(
         ),
     )
 
+    fixed_service.register_fixed_expense(
+        session,
+        FixedExpenseCreate(
+            concept="Cloud y suscripciones USD (demo)",
+            category="Suscripciones",
+            amount=D("12.00"),
+            currency=Currency.USD,
+            valid_from=first_month,
+        ),
+    )
+
     gym = fixed_service.register_fixed_expense(
         session,
         FixedExpenseCreate(
@@ -222,9 +239,9 @@ def seed_demo_data(
         gym.id,
         FixedExpenseClose(valid_to=months[4] - timedelta(days=1)),
     )
-    fixed_rows_count = 6
+    fixed_rows_count = 7
 
-    # 3. Installment purchases showcasing all 3 pricing modes (present + future schedule)
+    # 3. Installment purchases showcasing all 3 pricing modes + USD card plan
     installment_payloads = (
         InstallmentPurchaseCreate(
             concept="Notebook trabajo (demo)",
@@ -251,6 +268,15 @@ def seed_demo_data(
             first_installment_month=months[5],
             actual_installment_amount=D("74500.00"),
             purchase_date=_month_day(months[5], 3),
+        ),
+        InstallmentPurchaseCreate(
+            concept="Auriculares wireless USD (demo)",
+            category="Compras",
+            total_amount=D("120.00"),
+            currency=Currency.USD,
+            installment_count=3,
+            first_installment_month=months[4],
+            purchase_date=_month_day(months[4], 8),
         ),
     )
     for inst_payload in installment_payloads:
@@ -284,6 +310,8 @@ def seed_demo_data(
         (today_date, "USD", "oficial", D("1575.0000"), D("1625.0000"), "demo", stamp),
         (today_date, "EUR", "oficial", D("1740.0000"), D("1760.0000"), "demo", stamp),
         (today_date, "BRL", "oficial", D("285.0000"), D("290.0000"), "demo", stamp),
+        (today_date, "CLP", "oficial", D("1.6500"), D("1.7000"), "demo", stamp),
+        (today_date, "UYU", "oficial", D("37.5000"), D("39.0000"), "demo", stamp),
     ]
     rates_repo.upsert_daily_snapshots(session, sample_quotes)
 
@@ -364,3 +392,33 @@ def seed_demo_data(
         trips=1,
         trip_items=len(trip_items),
     )
+
+
+def reset_demo_data(
+    session: Session,
+    *,
+    reference_month: date | None = None,
+) -> DemoSeedSummary:
+    """Atomically wipe transactional tables, restore default settings, and re-seed demo data.
+
+    Intended ONLY for public portfolio demo environments (guarded by CLI locks in
+    ``scripts/reset_demo.py`` so it can never be invoked accidentally on personal data).
+    """
+    for model in (
+        TripItem,
+        Trip,
+        InstallmentPurchase,
+        VariableExpense,
+        FixedExpense,
+        Income,
+        Investment,
+        MonthlyExpenseHistory,
+        ExchangeRate,
+    ):
+        session.execute(delete(model))
+
+    settings_service.update_budget_rule(session, DEFAULT_BUDGET_RULE)
+    settings_service.update_reference_rate_type(session, settings_service.DEFAULT_REFERENCE_RATE)
+    session.flush()
+
+    return seed_demo_data(session, reference_month=reference_month, allow_non_empty=True)
