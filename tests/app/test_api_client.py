@@ -113,6 +113,13 @@ class TestApiClient:
         with pytest.raises(ApiClientError, match="No se pudo conectar"):
             _make_client(handler).get_categories()
 
+    def test_translates_timeout_error_with_cold_start_hint(self) -> None:
+        def handler(request: httpx2.Request) -> httpx2.Response:
+            raise httpx2.ReadTimeout("Timed out", request=request)
+
+        with pytest.raises(ApiClientError, match="tardó demasiado"):
+            _make_client(handler).get_categories()
+
     def test_delete_handles_204_no_content_without_parsing_json(self) -> None:
         def handler(request: httpx2.Request) -> httpx2.Response:
             assert request.method == "DELETE"
