@@ -1,0 +1,28 @@
+# Render Blueprint for the free portfolio demo API (paired with Neon + Streamlit Cloud).
+# Secrets marked `sync: false` are prompted once in the Render dashboard and never committed.
+services:
+  - type: web
+    name: el-chanchito-api
+    runtime: docker
+    plan: free
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: TZ
+        value: America/Argentina/Buenos_Aires
+      - key: RUN_MIGRATIONS_ON_STARTUP
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATIONS_DATABASE_URL
+        sync: false
+      - key: API_TOKEN
+        sync: false
+      - key: DOLARAPI_BASE_URL
+        value: https://dolarapi.com
+      - key: RATES_CACHE_TTL_SECONDS
+        value: "300"
+      - key: CORS_ORIGINS
+        value: '["http://localhost:8501"]'

@@ -7,6 +7,7 @@ Run locally (with FastAPI running in another terminal)::
 
 import streamlit as st
 
+from app.config import get_frontend_settings
 from app.views.analisis import render_analisis
 from app.views.configuracion import render_configuracion
 from app.views.inicio import render_inicio
@@ -39,6 +40,16 @@ def main() -> None:
         layout="wide",
     )
     st.markdown(_DANGER_BUTTON_CSS, unsafe_allow_html=True)
+
+    try:
+        is_demo = get_frontend_settings().demo_mode
+    except Exception:
+        is_demo = False
+    if is_demo:
+        st.sidebar.info(
+            "**Entorno demo** · Datos sintéticos de ejemplo. Podés probar cargar o editar "
+            "movimientos libremente (la base se reinicia semanalmente)."
+        )
 
     navigation = st.navigation(
         [

@@ -5,15 +5,16 @@ from datetime import date
 import streamlit as st
 
 from app.api_client import ChanchitoApiClient
-from core.config import get_settings
+from app.config import get_frontend_settings
 
 
 def get_api_client() -> ChanchitoApiClient:
-    """Build an authenticated ``ChanchitoApiClient`` from runtime settings."""
-    settings = get_settings()
+    """Build an authenticated ``ChanchitoApiClient`` from frontend runtime settings."""
+    settings = get_frontend_settings()
     return ChanchitoApiClient(
         base_url=settings.api_base_url,
         api_token=settings.api_token.get_secret_value(),
+        timeout=settings.api_timeout_seconds,
     )
 
 

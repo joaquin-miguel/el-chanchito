@@ -50,6 +50,7 @@ services:
       start_period: 10s
 
   migrate:
+    image: ghcr.io/joaquin-miguel/el-chanchito-api:${IMAGE_TAG:-latest}
     build:
       context: .
       target: api
@@ -66,6 +67,7 @@ services:
     command: ["alembic", "upgrade", "head"]
 
   api:
+    image: ghcr.io/joaquin-miguel/el-chanchito-api:${IMAGE_TAG:-latest}
     build:
       context: .
       target: api
@@ -99,6 +101,7 @@ services:
       start_period: 10s
 
   app:
+    image: ghcr.io/joaquin-miguel/el-chanchito-app:${IMAGE_TAG:-latest}
     build:
       context: .
       target: app
@@ -110,9 +113,10 @@ services:
     environment:
       TZ: America/Argentina/Buenos_Aires
       # Mínimo privilegio: Streamlit solo habla con FastAPI, nunca recibe claves de PostgreSQL.
-      DATABASE_URL: postgresql+psycopg://api-only@unused:5432/unused
       API_BASE_URL: http://api:8000
       API_TOKEN: ${API_TOKEN:?definir API_TOKEN en .env}
+      API_TIMEOUT_SECONDS: ${API_TIMEOUT_SECONDS:-10}
+      DEMO_MODE: ${DEMO_MODE:-false}
     ports:
       - "127.0.0.1:${APP_PORT:-8501}:8501"
     healthcheck:
@@ -158,6 +162,7 @@ services:
       - ./data/private/backups:/backups
 
   bot:
+    image: ghcr.io/joaquin-miguel/el-chanchito-bot:${IMAGE_TAG:-latest}
     build:
       context: .
       target: bot
@@ -176,6 +181,7 @@ services:
       TELEGRAM_ALLOWED_CHAT_ID: ${TELEGRAM_ALLOWED_CHAT_ID:-}
 
   demo:
+    image: ghcr.io/joaquin-miguel/el-chanchito-api:${IMAGE_TAG:-latest}
     build:
       context: .
       target: api

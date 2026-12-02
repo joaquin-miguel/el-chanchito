@@ -140,6 +140,12 @@ class ChanchitoApiClient:
                 transport=self._transport,
             ) as http:
                 response = http.request(method, path, params=params, json=json_body)
+        except httpx2.TimeoutException as error:
+            raise ApiClientError(
+                f"La API en {self._base_url} tardó demasiado en responder. "
+                "Si estás en la demo gratuita, el servidor puede estar despertando "
+                "tras inactividad; volvé a intentar en unos segundos."
+            ) from error
         except httpx2.RequestError as error:
             raise ApiClientError(
                 f"No se pudo conectar con la API en {self._base_url}. "

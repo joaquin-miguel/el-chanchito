@@ -48,7 +48,12 @@ def create_db_engine(url: str, *, search_path: str | None = None) -> Engine:
     options = f"-c timezone={TIMEZONE_NAME}"
     if search_path is not None:
         options += f" -c search_path={search_path}"
-    return create_engine(url, pool_pre_ping=True, connect_args={"options": options})
+    return create_engine(
+        url,
+        pool_pre_ping=True,
+        pool_recycle=300,
+        connect_args={"options": options},
+    )
 
 
 @lru_cache(maxsize=1)
