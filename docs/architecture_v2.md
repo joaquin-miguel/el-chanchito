@@ -1,0 +1,223 @@
+# Brief de Arquitectura: el-chanchito (v2)
+
+> Documento base para el nuevo repositorio `el-chanchito`.
+
+## 1. Objetivo y visión del producto
+
+**el-chanchito** es un gestor de finanzas personales open-source, self-hosted y de **uso individual por instancia** (sin base de datos compartida ni multiusuario). Reemplaza la planilla de Excel por una aplicación web moderna (instalable como PWA en celular y escritorio), una API desacoplada y un bot de Telegram para carga diaria al vuelo.
+
+### Principios rectores de esta nueva versión
+1. **Un solo dueño por instancia:** cada usuario despliega su propia instancia (en su PC con Docker o en la nube con su `.env`) y mantiene el 100% del control sobre sus datos financieros.
+2. **Modularidad real (Monolito Modular):** organizado por módulos de negocio autocontenidos (no por capas técnicas dispersas), para poder sumar funcionalidades futuras (viajes, presupuestos, metas, inflación) sin acoplar ni ensuciar el resto del sistema.
+3. **Aprendizaje y criterio técnico:** el código se construye en tickets chicos y verticales (*Vertical Slices*), entendiendo qué hace cada línea, siguiendo prácticas reales de equipos de ingeniería.
+4. **Preparado para crecer hacia móvil nativo:** la API REST versionada (`/api/v1`) y su esquema de autenticación permiten conectar en el futuro una app móvil nativa (ej. React Native / Expo) sin reescribir el backend.
+
+---
+
+## 2. Arquitectura general
+
+```mermaid
+flowchart LR
+    Web["Web / PWA (React + TS)"] -->|"HTTPS + Cookie HttpOnly / JWT"| API["API FastAPI (Monolito Modular)"]
+    Mobile["App Móvil futura (Expo)"] -.->|"HTTPS + Bearer JWT"| API
+    TG["Bot de Telegram (Webhook / Polling)"] -->|"Secret Header + chat_id"| API
+    API -->|"DML mínimo privilegio"| PG[("PostgreSQL 16/17 (Docker local o Nube)")]
+    API -->|"Caché TTL + fallback DB"| DolarAPI["DolarAPI"]
+```
+
+### Regla fundamental de desacoplamiento
+- **Ningún cliente habla directo con PostgreSQL.** Toda escritura, validación y cálculo pasa por la capa de servicios de los módulos detrás de FastAPI.
+- **Un único motor de base de datos (PostgreSQL):** funciona idéntico en local (Docker Compose) o en la nube (Neon, Supabase, RDS o VPS) cambiando únicamente las variables del `.env`.
+
+---
+
+## 3. Stack tecnológico
+
+| Capa | Tecnología | Justificación |
+| --- | --- | --- |
+| **Base de datos** | **PostgreSQL 16/17** | Precisión exacta (`NUMERIC(14, 2)`), `EXCLUDE USING gist` para vigencias sin solapamiento, vistas SQL nativas y roles de mínimo privilegio. |
+| **Backend / API** | **Python 3.15+ (`uv`) · FastAPI · Pydantic v2 · SQLAlchemy 2.0 (síncrono + `psycopg` 3) · Alembic** | Tipo `Decimal` nativo, contrato OpenAPI automático, migraciones versionadas y excelente rendimiento. |
+| **Analítica** | **Vistas y consultas SQL en PostgreSQL** (dentro del módulo `analytics`, sin `dbt`) | Resultados en tiempo real tras cada carga, cero procesos batch externos y arquitectura más simple de operar. |
+| **Frontend (Web + PWA)** | **React + TypeScript + Vite · Tailwind CSS · shadcn/ui · TanStack Query · Recharts/ECharts** | Interfaz moderna, rápida y responsive, instalable como PWA en celular y escritorio. |
+| **Contrato API ↔ UI** | **OpenAPI → TypeScript (`openapi-typescript` / `orval`)** | Genera tipos y cliente HTTP automáticamente desde FastAPI; evita desincronizaciones silenciosas. |
+| **Bot de Telegram** | **Módulo cliente interno** (webhook 24/7 en nube o long-polling en local) | Carga rápida de gastos desde el celular y consulta de `/saldo`, restringido a un único `chat_id`. |
+| **Infraestructura** | **Docker + Docker Compose + Nginx** | Levanta `db`, `api` y `web` con un solo comando en local, o se despliega por piezas en la nube. |
+| **Calidad** | **Backend:** `ruff`, `mypy --strict`, `pytest` · **Frontend:** `tsc --noEmit`, `eslint` · **CI:** GitHub Actions | Red de seguridad automática en cada Pull Request. |
+
+---
+
+## 4. Estructura del repositorio (Monolito Modular)
+
+Tanto el backend como el frontend se estructuran **por módulo de negocio** (en espejo), evitando archivos monolíticos globales:
+
+```text
+el-chanchito/
+├── backend/
+│   ├── pyproject.toml
+│   ├── uv.lock
+│   ├── alembic.ini
+│   ├── migrations/                  # Migraciones versionadas de Alembic
+│   ├── scripts/                     # bootstrap_pg.sql, seed_demo.py, check_db.py
+│   ├── src/
+│   │   ├── main.py                  # Punto de entrada FastAPI (monta routers de cada módulo)
+│   │   ├── core/                    # Infraestructura compartida (sin lógica de negocio)
+│   │   │   ├── config.py            # Settings desde .env (pydantic-settings)
+│   │   │   ├── db.py                # Engine, SessionLocal, Base ORM
+│   │   │   ├── clock.py             # Zona horaria única (America/Argentina/Buenos_Aires)
+│   │   │   ├── money.py             # Helpers exactos con Decimal (cero float)
+│   │   │   ├── months.py            # Aritmética de meses (primer día de mes, offsets)
+│   │   │   ├── errors.py            # Excepciones base de dominio y handlers HTTP
+│   │   │   └── security.py          # Argon2id, JWT access/refresh, rate limit
+│   │   └── modules/                 # Módulos de negocio autocontenidos
+│   │       ├── auth/                # Login dueño único, refresh rotation, logout, /me
+│   │       ├── categories/          # Categorías base (máx. 10 iniciales)
+│   │       ├── movements/           # Ingresos y gastos variables
+│   │       ├── fixed_expenses/      # Gastos fijos con vigencias (SCD2)
+│   │       ├── installments/        # Compras en cuotas + motor puro de cronograma
+│   │       ├── investments/         # Compra/venta de USD y otras inversiones
+│   │       ├── rates/               # Cotizaciones + cliente DolarAPI + caché + fallback
+│   │       ├── settings/            # Preferencias del usuario en DB (ej. dólar de referencia)
+│   │       ├── analytics/           # Resumen mensual en vivo + consultas/vistas SQL
+│   │       ├── history/             # Histórico de totales mensuales importados de Excel
+│   │       ├── trips/               # Planificador de viajes multimoneda (aislado)
+│   │       └── telegram/            # Parser puro + webhook/polling (consume servicios internos)
+│   └── tests/                       # Suite mínima quirúrgica (espejo de módulos críticos)
+├── frontend/
+│   ├── package.json
+│   └── src/
+│       ├── app/                     # Router, providers (TanStack Query, Auth), layout
+│       ├── shared/                  # Cliente API generado de OpenAPI, componentes UI, formateo ARS/USD
+│       └── features/                # Espejo modular del backend
+│           ├── auth/
+│           ├── dashboard/           # Resumen en vivo del mes + carga rápida
+│           ├── movements/
+│           ├── fixed-expenses/
+│           ├── installments/
+│           ├── investments/
+│           ├── analytics/
+│           ├── trips/
+│           └── settings/
+├── docker-compose.yml
+├── .env.example
+└── docs/
+    ├── architecture.md              # Este documento
+    ├── prompt-guide.md              # Guía de trabajo y prompts por tickets
+    └── operacion.md                 # Despliegue local/nube, mínimo privilegio y backups
+```
+
+### Anatomía estándar de cada módulo en `backend/src/modules/<nombre>/`
+Cada módulo contiene únicamente los archivos que necesita (sin crear archivos vacíos por obligación):
+- `models.py`: tablas SQLAlchemy propias del módulo.
+- `schemas.py`: modelos Pydantic de entrada/salida (API contract).
+- `domain.py`: *(opcional)* reglas puras sin DB ni HTTP (ej. cálculo de cuotas en `installments/`, plan de ahorro en `trips/`).
+- `repository.py`: consultas SQLAlchemy del módulo.
+- `service.py`: casos de uso y reglas de negocio (única puerta de entrada al módulo).
+- `router.py`: adaptador HTTP FastAPI delgado (solo valida, delega al `service` y devuelve `schema`).
+
+> [!IMPORTANT]
+> **Regla de oro de modularidad:** un módulo **nunca** importa el `repository.py` ni modifica directamente los `models.py` de otro módulo. Si necesita datos o acciones de otro módulo, llama únicamente a su `service.py` (o a funciones de lectura públicas bien definidas).
+
+---
+
+## 5. Modelo de datos y reglas de negocio
+
+Todas las tablas viven en el esquema `negocio` de PostgreSQL. Montos en `NUMERIC(14, 2)` (nunca `FLOAT`), tasas/cotizaciones en `NUMERIC(12, 4)` y porcentajes en `NUMERIC(7, 4)`. Zona horaria única: `America/Argentina/Buenos_Aires`.
+
+| Tabla | Módulo | Columnas clave y reglas de negocio |
+| --- | --- | --- |
+| `owner_account` / `refresh_sessions` | `auth` | Cuenta única del dueño (username + hash Argon2id) y registro de refresh tokens activos para soportar rotación y revocación (`logout`). |
+| `categorias` | `categories` | `id_categoria`, `nombre` (único). Seed inicial de 10 categorías: Vivienda, Servicios, Comida, Transporte, Salud, Salidas y ocio, Suscripciones, Compras, Educación, Otros. |
+| `ingresos` | `movements` | `id_ingreso`, `fecha`, `concepto`, `tipo` (`sueldo` / `bono` / `otro`), `monto > 0`, `moneda` (`ARS` / `USD`). |
+| `gastos_variables` | `movements` | `id_gasto_variable`, `fecha` (hoy por defecto), `concepto` (opcional), `categoria_id`, `monto > 0`. Carga mínima diaria: monto + categoría. |
+| `gastos_fijos` | `fixed_expenses` | `id_gasto_fijo`, `concepto`, `categoria_id`, `monto > 0`, `moneda` (`ARS` / `USD`), `vigente_desde`, `vigente_hasta` (`NULL` = vigente). **Patrón SCD2:** cada cambio de monto cierra la vigencia anterior y crea una nueva fila; `EXCLUDE USING gist` garantiza cero solapamiento para un mismo concepto. |
+| `compras_cuotas` | `installments` | `id_cuota`, `concepto`, `categoria_id`, `monto_total > 0`, `moneda` (`ARS` / `USD`), `cant_cuotas` (1–120), `mes_primera_cuota` (siempre día 1), `tasa_interes_pct >= 0`, `monto_cuota_real` (opcional), `fecha_compra` (opcional). **El número de cuota y el cronograma se calculan al vuelo, nunca se persisten.** |
+| `inversiones` | `investments` | `id_inversion`, `fecha`, `tipo` (`compra_usd` / `venta_usd` / `otro`), `monto_ars > 0`, `monto_usd > 0`, `cotizacion > 0`. |
+| `configuracion` | `settings` | Clave/valor para preferencias del usuario (ej. `dolar_referencia = mep` u `oficial`). Los secretos **nunca** van acá, van en `.env`. |
+| `cotizaciones` | `rates` | Snapshot diario único por `(fecha, moneda, tipo)` obtenido de DolarAPI con caché de pocos minutos; sirve como histórico liviano y fallback si DolarAPI cae. |
+| `viajes` y `viaje_items` | `trips` | Planificación aislada del gasto personal. `viajes` (`nombre`, `destino`, `fecha_inicio`, `fecha_fin`, `notas`) y `viaje_items` (`categoria`, `concepto`, `monto`, `moneda` en `ARS/USD/EUR/BRL/CLP/UYU`, `estado` en `estimado/reservado/pagado`, `tipo_cambio_manual` opcional). |
+| `historico_gastos_mensuales` | `history` | `mes` (PK, día 1), `gasto_total > 0`, `fuente` (`excel`). Enriquece la tendencia histórica sin distorsionar el detalle por categoría ni el ahorro operativo. |
+
+### Reglas matemáticas críticas (rescatadas de v1)
+- **Precedencia de cuotas (`installments/domain.py`):**
+  1. Si se informa `monto_cuota_real`, gana sobre la tasa; total financiado = `monto_cuota_real * cant_cuotas`.
+  2. Si `tasa_interes_pct > 0`, es un **recargo total** sobre `monto_total`; total financiado = `round_half_up(monto_total * (1 + tasa / 100))`.
+  3. Caso contrario, sin interés (`total financiado = monto_total`).
+  - **Redondeo exacto a centavos:** se divide el total en centavos enteros (`divmod`) y el resto de centavos se reparte uno a uno en las primeras cuotas. La suma de todas las cuotas iguala exactamente el total financiado.
+- **Plan de ahorro de viajes (`trips/domain.py`):** convierte cada ítem a ARS (priorizando `tipo_cambio_manual` sobre cotización de mercado), separa `pagado` / `reservado` / `estimado`, calcula cuánto falta y cuánto ahorrar por mes según los meses restantes hasta `fecha_inicio`, cruzándolo con la capacidad de ahorro mensual actual.
+- **Analítica en tiempo real (`analytics`):**
+  1. Resumen mensual en vivo (ingresos ARS/USD, fijos ARS/USD, variables, cuotas del mes ARS/USD, total egresos, sobrante).
+  2. Evolución mensual de ingresos, egresos y capacidad de ahorro (ARS y valuado en USD).
+  3. Gasto por categoría filtrable por año/mes.
+  4. Calendario futuro de cuotas comprometidas.
+  5. Serie histórica unificada (movimientos de la app + `historico_gastos_mensuales`) con promedio móvil.
+
+---
+
+## 6. Seguridad y operación
+
+1. **Autenticación real (sin tokens estáticos en el navegador):**
+   - Al ser una SPA en React, **jamás** se embebe un token fijo en el frontend.
+   - Existe un único usuario dueño (sin endpoint de registro público), creado en el primer arranque mediante comando CLI o bootstrap seguro, con contraseña hasheada con **Argon2id**.
+   - `POST /api/v1/auth/login` emite:
+     - **Access Token (JWT corto, ~15 min)** para autorizar llamadas.
+     - **Refresh Token (largo, ~14–30 días) con rotación** almacenado en cookie `HttpOnly`, `Secure` (en producción), `SameSite=Lax` (y soporte opcional vía payload seguro para una futura app móvil).
+   - Validación centralizada en una única dependencia FastAPI aplicada al router `/api/v1` (excepto `/health` y `/auth/login`).
+   - **Rate limiting** en `/auth/login` contra fuerza bruta, CORS cerrado a orígenes configurados y cabeceras de seguridad en Nginx/API.
+2. **Base de datos con mínimo privilegio (PostgreSQL):**
+   - Rol administrador/owner (`MIGRATIONS_DATABASE_URL`): usado **únicamente** para correr `alembic upgrade head`.
+   - Rol de aplicación (`DATABASE_URL`, ej. `chanchito_app`): `NOSUPERUSER NOCREATEDB NOCREATEROLE`, permisos solo de `SELECT, INSERT, UPDATE, DELETE` sobre `negocio` (cero DDL).
+3. **Bot de Telegram:**
+   - Autenticado por secreto de webhook (`X-Telegram-Bot-Api-Secret-Token`) y restringido estrictamente a `TELEGRAM_ALLOWED_CHAT_ID`.
+   - Permite solo carga rápida y `/saldo` (edición y borrado quedan en la web).
+4. **Secretos e higiene:** `.env` fuera de git, `.env.example` siempre actualizado, contenedores Docker corriendo como usuario **no-root**, dependencias bloqueadas en `uv.lock` y `package-lock.json`.
+
+---
+
+## 7. Metodología de trabajo y testing (estilo empresa, versión mínima)
+
+### Flujo de trabajo
+1. **Un ticket = una rama = un Pull Request chico:** rama descriptiva (`feat/installments-engine`, `fix/fixed-expense-overlap`), commits atómicos con **Conventional Commits** (`feat:`, `fix:`, `refactor:`, `test:`, `docs:`, `chore:`).
+2. **Vertical Slices:** avanzar construyendo funcionalidad usable de punta a punta, no capas gigantes aisladas sin probar.
+3. **Idioma:** código, identificadores, docstrings y commits en **inglés**; interfaz, documentación y nombres de tablas/columnas en **español** (consistente con el negocio).
+
+### Metodología de testing (mínima y quirúrgica)
+En lugar de generar cientos de tests automáticos que nadie entiende, aplicamos **testing de alto valor**:
+
+- **Regla de oro:** solo se testea lo que, si se rompe, **rompe plata, fechas o seguridad**.
+  - **SÍ testear:** reglas puras de dinero/cuotas (`installments/domain.py`), cálculo de viajes (`trips/domain.py`), parser de Telegram (`telegram/parser.py`), no-solapamiento de gastos fijos (SCD2), y seguridad/auth (`401` sin sesión, `200` con sesión válida, revocación en logout).
+  - **NO testear (en esta etapa):** getters triviales, serialización básica de Pydantic ni tests llenos de mocks frágiles que replican el código línea por línea.
+- **Estructura obligatoria AAA (Arrange / Act / Assert):**
+  ```python
+  def test_split_amount_assigns_remainder_cents_to_first_installments() -> None:
+      # Arrange (Preparar): datos de entrada explícitos y claros
+      total = Decimal("100.00")
+
+      # Act (Ejecutar): una única llamada al comportamiento bajo prueba
+      parts = split_amount(total, parts=3)
+
+      # Assert (Verificar): resultado exacto esperado
+      assert parts == (Decimal("33.34"), Decimal("33.33"), Decimal("33.33"))
+      assert sum(parts) == total
+  ```
+- **Convención de nombres:** `test_<funcion_o_endpoint>_<escenario>_<resultado_esperado>`.
+- **Dinámica de aprendizaje con la IA:** en cada módulo crítico, la IA escribe **solo 2 o 3 tests semilla bien comentados** (1 caso feliz, 1 caso borde, 1 caso de error) y propone una lista de casos borde adicionales para que el autor los escriba y amplíe según su propio criterio.
+
+---
+
+## 8. Hoja de ruta por fases
+
+| Fase | Objetivo | Resultado tangible |
+| --- | --- | --- |
+| **Fase 0 · Fundación** | Repo limpio, estructura modular, Docker Compose (Postgres local o nube vía `.env`), FastAPI `/health`, Alembic, `ruff`/`mypy`. | Base y API levantan con 1 comando. |
+| **Fase 1 · Seguridad** | Dueño único (Argon2id), login + JWT + Refresh cookie `HttpOnly`, rate limit y 2–3 tests semilla de auth. | API protegida con estándar real de producción. |
+| **Fase 2 · Primer Vertical Slice** | Módulos `categories` + `movements` + Frontend React/TS/Vite con OpenAPI codegen, login y carga rápida. | App web real funcionando de punta a punta. |
+| **Fase 3 · Core Financiero** | Módulos `fixed_expenses` (SCD2), `installments`, `investments`, `rates` (DolarAPI), `settings` y `analytics` (gráficos SQL en tiempo real). | Reemplaza por completo al Excel y a Streamlit. |
+| **Fase 4 · Satélites y Móvil** | Módulo `trips`, `history` (Excel histórico), **PWA instalable en celular** y módulo `telegram`. | Uso diario completo en PC y celular. |
+| **Fase 5 · Producción** | Dockerfiles productivos (API + Nginx/React), CI en GitHub Actions, backups con retención y guía de despliegue en nube. | Instancia personal 24/7 y repo open-source listo para compartir. |
+
+### Backlog futuro (fuera de alcance hasta usar v2 a diario)
+1. App móvil nativa con **React Native (Expo)** consumiendo `/api/v1`.
+2. Módulo `budgets` (presupuestos mensuales por categoría con alertas).
+3. Módulo `goals` (generalizar `trips` a metas de ahorro).
+4. Ajuste de ahorro real por inflación (IPC / INDEC).
+5. Categorización asistida por IA a partir del concepto.
