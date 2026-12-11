@@ -15,6 +15,7 @@ from core.db import BUSINESS_SCHEMA, Base
 # Register module ORM models here as modules are added so Alembic
 # autogenerate discovers all tables attached to `Base.metadata`.
 from modules.auth import models as _auth_models  # noqa: F401
+from modules.categories import models as _categories_models  # noqa: F401
 
 config = context.config
 
