@@ -105,6 +105,39 @@ export function formatMonthLabel({ year, month }: YearMonth): string {
   return `${name} ${year}`;
 }
 
+/** Return the 12 Spanish month names (index 0 = Enero .. 11 = Diciembre). */
+export function getSpanishMonthNames(): readonly string[] {
+  return SPANISH_MONTHS;
+}
+
+/** Parse `{ year, month }` from an ISO date string (`YYYY-MM-DD`). */
+export function parseIsoYearMonth(isoDate: string): YearMonth | null {
+  const parts = parseIsoDateParts(isoDate);
+  if (!parts) {
+    return null;
+  }
+  return { year: parts.year, month: parts.month };
+}
+
+/** Format an ISO month date (`YYYY-MM-01`) as `"Abril 2026"`. */
+export function formatIsoMonthLabel(isoDate: string): string {
+  const parsed = parseIsoYearMonth(isoDate);
+  if (!parsed) {
+    return isoDate;
+  }
+  return formatMonthLabel(parsed);
+}
+
+/** Format an ISO month date (`YYYY-MM-01`) compactly as `"abr 2026"`. */
+export function formatShortIsoMonthLabel(isoDate: string): string {
+  const parsed = parseIsoYearMonth(isoDate);
+  if (!parsed) {
+    return isoDate;
+  }
+  const shortName = SPANISH_SHORT_MONTHS[parsed.month - 1] ?? String(parsed.month);
+  return `${shortName} ${parsed.year}`;
+}
+
 /** Return the ISO first day of `{ year, month }` (e.g. `"2026-11-01"`). */
 export function formatYearMonthStartIso({ year, month }: YearMonth): string {
   const paddedYear = String(year).padStart(4, "0");

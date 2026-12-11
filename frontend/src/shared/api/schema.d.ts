@@ -160,6 +160,60 @@ export interface paths {
         patch: operations["update_fixed_expense_api_v1_fixed_expenses__id_gasto_fijo__patch"];
         trace?: never;
     };
+    "/api/v1/installments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List installment purchases active in a month (default ART month) or all purchases */
+        get: operations["list_installments_api_v1_installments_get"];
+        put?: never;
+        /** Create a new installment purchase */
+        post: operations["create_installment_api_v1_installments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/installments/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Project monthly committed installment totals across a future calendar horizon */
+        get: operations["get_future_calendar_api_v1_installments_calendar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/installments/{id_cuota}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get an installment purchase with its full month-by-month schedule */
+        get: operations["get_installment_detail_api_v1_installments__id_cuota__get"];
+        put?: never;
+        post?: never;
+        /** Delete an installment purchase */
+        delete: operations["delete_installment_api_v1_installments__id_cuota__delete"];
+        options?: never;
+        head?: never;
+        /** Partially update an existing installment purchase */
+        patch: operations["update_installment_api_v1_installments__id_cuota__patch"];
+        trace?: never;
+    };
     "/api/v1/movements/incomes": {
         parameters: {
             query?: never;
@@ -385,6 +439,38 @@ export interface components {
             previous_version: components["schemas"]["FixedExpenseResponse"];
             current_version: components["schemas"]["FixedExpenseResponse"];
         };
+        /**
+         * FutureCalendarMonthResponse
+         * @description Monthly aggregated installment commitments separated by currency.
+         */
+        FutureCalendarMonthResponse: {
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Cantidad Cuotas */
+            cantidad_cuotas: number;
+        };
+        /**
+         * FutureCalendarResponse
+         * @description Projected future monthly installment commitments across a calendar horizon.
+         */
+        FutureCalendarResponse: {
+            /**
+             * Start Month
+             * Format: date
+             */
+            start_month: string;
+            /** Months */
+            months: number;
+            /** Items */
+            items: components["schemas"]["FutureCalendarMonthResponse"][];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -477,6 +563,231 @@ export interface components {
             monto?: (number | string) | null;
             /** Moneda */
             moneda?: ("ARS" | "USD") | null;
+        };
+        /**
+         * InstallmentCreateRequest
+         * @description Payload submitted to `POST /api/v1/installments`.
+         */
+        InstallmentCreateRequest: {
+            /** Concepto */
+            concepto: string;
+            /** Categoria Id */
+            categoria_id: number;
+            /**
+             * Monto Total
+             * @description Cash/list purchase total as decimal string or integer (max 2 decimals).
+             */
+            monto_total: number | string;
+            /**
+             * Moneda
+             * @default ARS
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /**
+             * Cant Cuotas
+             * @description Number of monthly installments (1 to 120).
+             */
+            cant_cuotas: number;
+            /**
+             * Mes Primera Cuota
+             * Format: date
+             * @description First installment billing month normalized to day 1 (YYYY-MM-01).
+             */
+            mes_primera_cuota: string;
+            /**
+             * Tasa Interes Pct
+             * @description Optional total surcharge percentage (0 to 999.9999, max 4 decimals).
+             * @default 0.0000
+             */
+            tasa_interes_pct: number | string;
+            /**
+             * Monto Cuota Real
+             * @description Optional exact monthly installment from statement; takes precedence over interest.
+             */
+            monto_cuota_real?: (number | string) | null;
+            /**
+             * Fecha Compra
+             * @description Optional original purchase calendar date (YYYY-MM-DD).
+             */
+            fecha_compra?: string | null;
+        };
+        /**
+         * InstallmentDetailResponse
+         * @description Installment purchase snapshot plus its complete month-by-month schedule.
+         */
+        InstallmentDetailResponse: {
+            /** Id Cuota */
+            id_cuota: number;
+            /** Concepto */
+            concepto: string;
+            /** Categoria Id */
+            categoria_id: number;
+            /** Monto Total */
+            monto_total: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /** Cant Cuotas */
+            cant_cuotas: number;
+            /**
+             * Mes Primera Cuota
+             * Format: date
+             */
+            mes_primera_cuota: string;
+            /** Tasa Interes Pct */
+            tasa_interes_pct: string;
+            /** Monto Cuota Real */
+            monto_cuota_real: string | null;
+            /** Fecha Compra */
+            fecha_compra: string | null;
+            /**
+             * Reference Month
+             * Format: date
+             */
+            reference_month: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "active" | "finished";
+            /**
+             * Financing Mode
+             * @enum {string}
+             */
+            financing_mode: "real_installment" | "interest_rate" | "interest_free";
+            /** Total Financiado */
+            total_financiado: string;
+            /** Recargo Total */
+            recargo_total: string;
+            /**
+             * Mes Ultima Cuota
+             * Format: date
+             */
+            mes_ultima_cuota: string;
+            /** Cuota Actual */
+            cuota_actual: number | null;
+            /** Monto Cuota Actual */
+            monto_cuota_actual: string | null;
+            /** Cuotas Pagadas */
+            cuotas_pagadas: number;
+            /** Cuotas Restantes */
+            cuotas_restantes: number;
+            /** Monto Pagado */
+            monto_pagado: string;
+            /** Monto Restante */
+            monto_restante: string;
+            /** Cronograma */
+            cronograma: components["schemas"]["InstallmentScheduleEntryResponse"][];
+        };
+        /**
+         * InstallmentResponse
+         * @description Installment purchase combined with its on-the-fly computed status for a reference month.
+         */
+        InstallmentResponse: {
+            /** Id Cuota */
+            id_cuota: number;
+            /** Concepto */
+            concepto: string;
+            /** Categoria Id */
+            categoria_id: number;
+            /** Monto Total */
+            monto_total: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /** Cant Cuotas */
+            cant_cuotas: number;
+            /**
+             * Mes Primera Cuota
+             * Format: date
+             */
+            mes_primera_cuota: string;
+            /** Tasa Interes Pct */
+            tasa_interes_pct: string;
+            /** Monto Cuota Real */
+            monto_cuota_real: string | null;
+            /** Fecha Compra */
+            fecha_compra: string | null;
+            /**
+             * Reference Month
+             * Format: date
+             */
+            reference_month: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "scheduled" | "active" | "finished";
+            /**
+             * Financing Mode
+             * @enum {string}
+             */
+            financing_mode: "real_installment" | "interest_rate" | "interest_free";
+            /** Total Financiado */
+            total_financiado: string;
+            /** Recargo Total */
+            recargo_total: string;
+            /**
+             * Mes Ultima Cuota
+             * Format: date
+             */
+            mes_ultima_cuota: string;
+            /** Cuota Actual */
+            cuota_actual: number | null;
+            /** Monto Cuota Actual */
+            monto_cuota_actual: string | null;
+            /** Cuotas Pagadas */
+            cuotas_pagadas: number;
+            /** Cuotas Restantes */
+            cuotas_restantes: number;
+            /** Monto Pagado */
+            monto_pagado: string;
+            /** Monto Restante */
+            monto_restante: string;
+        };
+        /**
+         * InstallmentScheduleEntryResponse
+         * @description Single month entry in a purchase's full installment schedule.
+         */
+        InstallmentScheduleEntryResponse: {
+            /** Numero Cuota */
+            numero_cuota: number;
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /** Monto */
+            monto: string;
+        };
+        /**
+         * InstallmentUpdateRequest
+         * @description Partial update payload for `PATCH /api/v1/installments/{id_cuota}`.
+         */
+        InstallmentUpdateRequest: {
+            /** Concepto */
+            concepto?: string | null;
+            /** Categoria Id */
+            categoria_id?: number | null;
+            /** Monto Total */
+            monto_total?: (number | string) | null;
+            /** Moneda */
+            moneda?: ("ARS" | "USD") | null;
+            /** Cant Cuotas */
+            cant_cuotas?: number | null;
+            /** Mes Primera Cuota */
+            mes_primera_cuota?: string | null;
+            /** Tasa Interes Pct */
+            tasa_interes_pct?: (number | string) | null;
+            /** Monto Cuota Real */
+            monto_cuota_real?: (number | string) | null;
+            /** Fecha Compra */
+            fecha_compra?: string | null;
         };
         /**
          * LoginRequest
@@ -909,6 +1220,205 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FixedExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_installments_api_v1_installments_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                categoria_id?: number | null;
+                include_all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_installment_api_v1_installments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallmentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_future_calendar_api_v1_installments_calendar_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                months?: number;
+                categoria_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FutureCalendarResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_installment_detail_api_v1_installments__id_cuota__get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+            };
+            header?: never;
+            path: {
+                id_cuota: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_installment_api_v1_installments__id_cuota__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_cuota: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_installment_api_v1_installments__id_cuota__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_cuota: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstallmentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallmentResponse"];
                 };
             };
             /** @description Validation Error */

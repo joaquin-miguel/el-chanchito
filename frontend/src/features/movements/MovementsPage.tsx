@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { AlertCircle, Plus, Search } from "lucide-react";
 
 import { useCategoriesQuery } from "@/features/categories";
 import {
@@ -18,6 +18,7 @@ import {
   useIncomesQuery,
 } from "@/features/movements/queries";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
+import { MonthSelector } from "@/shared/components/MonthSelector";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
@@ -27,12 +28,9 @@ import {
   formatDisplayDate,
   formatMonthLabel,
   formatYearMonthStartIso,
-  isAtMaxMovementMonth,
-  isAtMinMovementMonth,
-  shiftYearMonth,
   type YearMonth,
 } from "@/shared/lib/dates";
-import { formatCents, formatMoney, sumAmountsInCents } from "@/shared/lib/money";
+import { formatCents, formatMoney, sumAmountsInCents, sumByCurrency } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 
 type ActiveTab = "expenses" | "incomes";
@@ -113,29 +111,18 @@ export function MovementsPage() {
     [filteredExpenses],
   );
 
-  const incomeTotals = useMemo(() => {
-    const arsAmounts: string[] = [];
-    const usdAmounts: string[] = [];
-    for (const income of filteredIncomes) {
-      if (income.moneda === "USD") {
-        usdAmounts.push(income.monto);
-      } else {
-        arsAmounts.push(income.monto);
-      }
-    }
-    return {
-      arsCents: sumAmountsInCents(arsAmounts),
-      usdCents: sumAmountsInCents(usdAmounts),
-      hasArs: arsAmounts.length > 0,
-      hasUsd: usdAmounts.length > 0,
-    };
-  }, [filteredIncomes]);
+  const incomeTotals = useMemo(
+    () =>
+      sumByCurrency(filteredIncomes, (income) => ({
+        amount: income.monto,
+        currency: income.moneda,
+      })),
+    [filteredIncomes],
+  );
 
   const isCurrentMonth =
     selectedMonth.year === todayMonth.year && selectedMonth.month === todayMonth.month;
   const monthLabel = formatMonthLabel(selectedMonth);
-  const atMinMonth = isAtMinMovementMonth(selectedMonth);
-  const atMaxMonth = isAtMaxMovementMonth(selectedMonth);
   const defaultNewMovementDate = isCurrentMonth
     ? todayIsoDate
     : formatYearMonthStartIso(selectedMonth);
@@ -213,46 +200,13 @@ export function MovementsPage() {
           </p>
         </div>
 
-        <div className="flex w-full items-center justify-end gap-2 sm:w-auto">
-          {!isCurrentMonth && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedMonth(todayMonth)}
-            >
-              Mes actual
-            </Button>
-          )}
-
-          <div className="flex shrink-0 items-center rounded-lg border border-border bg-card p-1 shadow-xs">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label="Mes anterior"
-              disabled={atMinMonth}
-              onClick={() => setSelectedMonth((prev) => shiftYearMonth(prev, -1))}
-            >
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </Button>
-            <span className="min-w-36 px-2 text-center text-sm font-medium text-foreground">
-              {monthLabel}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              aria-label="Mes siguiente"
-              disabled={atMaxMonth}
-              onClick={() => setSelectedMonth((prev) => shiftYearMonth(prev, 1))}
-            >
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </Button>
-          </div>
-        </div>
+        <MonthSelector
+          selectedMonth={selectedMonth}
+          todayMonth={todayMonth}
+          onChange={setSelectedMonth}
+          todayButtonPosition="left"
+          className="w-full justify-end sm:w-auto"
+        />
       </div>
 
       {categoriesQuery.isError && (
