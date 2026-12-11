@@ -211,3 +211,18 @@ npm run typecheck
 npm run lint
 npm run build
 ```
+
+---
+
+## 9. Cotizaciones USD (DolarAPI, caché TTL y fallback)
+
+Variables opcionales en `.env` (plantilla en `.env.example`, con valores por defecto seguros si se omiten):
+- `DOLARAPI_BASE_URL`: URL base de DolarAPI (por defecto `https://dolarapi.com/v1`).
+- `DOLARAPI_TIMEOUT_SECONDS`: timeout HTTP en segundos (por defecto `5`).
+- `RATES_CACHE_TTL_SECONDS`: duración en segundos del caché en memoria por `(moneda, tipo)` (por defecto `300`, es decir 5 minutos; `0` deshabilita el caché).
+
+### Prueba manual del fallback sin desconectar internet
+1. Con la API levantada y al menos una consulta exitosa a `GET /api/v1/rates` (esto persiste el snapshot diario de `mep` y `oficial` en `negocio.cotizaciones`).
+2. Cambiá temporalmente en `.env` `DOLARAPI_BASE_URL=http://127.0.0.1:1` y reiniciá `uvicorn` (para vaciar el caché en memoria).
+3. Consultá `GET /api/v1/rates` o recargá `/settings` en el navegador → debe responder `200` con el último snapshot guardado (`source: "db_fallback"`, `is_fallback: true`) y mostrar el aviso en la UI sin romperse.
+4. Restaurá `DOLARAPI_BASE_URL=https://dolarapi.com/v1` en `.env`.

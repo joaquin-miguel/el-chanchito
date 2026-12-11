@@ -57,6 +57,16 @@ const artIsoFormatter = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+const artDateTimeFormatter = new Intl.DateTimeFormat("es-AR", {
+  timeZone: APP_TIMEZONE,
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 /** Return today's calendar date in Argentina time (`YYYY-MM-DD`). */
 export function getTodayArtIsoDate(referenceDate: Date = new Date()): string {
   return artIsoFormatter.format(referenceDate);
@@ -170,6 +180,15 @@ export function formatDisplayDate(isoDate: string): string {
   const day = String(parts.day).padStart(2, "0");
   const month = String(parts.month).padStart(2, "0");
   return `${day}/${month}/${parts.year}`;
+}
+
+/** Format an ISO-8601 timestamp (`actualizado_en`, `updated_at`) in Argentina time (ART). */
+export function formatArtDateTime(isoTimestamp: string): string {
+  const parsed = new Date(isoTimestamp);
+  if (Number.isNaN(parsed.getTime())) {
+    return isoTimestamp;
+  }
+  return artDateTimeFormatter.format(parsed);
 }
 
 /** Format an ISO calendar date (`YYYY-MM-DD`) compactly for mobile cards (e.g. `"11 dic"`). */

@@ -69,6 +69,13 @@ class TooManyRequestsError(DomainError):
     default_code = "rate_limited"
 
 
+class ServiceUnavailableError(DomainError):
+    """Raised when an upstream provider fails and no local fallback data is available."""
+
+    default_status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    default_code = "service_unavailable"
+
+
 class UnsetType:
     """Sentinel type distinguishing omitted PATCH fields from explicit `None` values."""
 

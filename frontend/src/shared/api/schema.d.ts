@@ -214,6 +214,42 @@ export interface paths {
         patch: operations["update_installment_api_v1_installments__id_cuota__patch"];
         trace?: never;
     };
+    "/api/v1/investments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List investments */
+        get: operations["list_investments_api_v1_investments_get"];
+        put?: never;
+        /** Create investment */
+        post: operations["create_investment_api_v1_investments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/investments/{id_inversion}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete investment */
+        delete: operations["delete_investment_api_v1_investments__id_inversion__delete"];
+        options?: never;
+        head?: never;
+        /** Update investment */
+        patch: operations["update_investment_api_v1_investments__id_inversion__patch"];
+        trace?: never;
+    };
     "/api/v1/movements/incomes": {
         parameters: {
             query?: never;
@@ -284,6 +320,58 @@ export interface paths {
         head?: never;
         /** Partially update an existing variable expense */
         patch: operations["update_variable_expense_api_v1_movements_expenses__id_gasto_variable__patch"];
+        trace?: never;
+    };
+    "/api/v1/rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List current USD quotes */
+        get: operations["list_rates_api_v1_rates_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rates/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get current USD quote */
+        get: operations["get_current_rate_api_v1_rates_current_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read user preferences */
+        get: operations["get_settings_preferences_api_v1_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update user preferences */
+        patch: operations["update_settings_preferences_api_v1_settings_patch"];
         trace?: never;
     };
 }
@@ -789,6 +877,56 @@ export interface components {
             /** Fecha Compra */
             fecha_compra?: string | null;
         };
+        /** InvestmentCreateRequest */
+        InvestmentCreateRequest: {
+            /** Fecha */
+            fecha?: string | null;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "compra_usd" | "venta_usd" | "otro";
+            /** Monto Ars */
+            monto_ars: number | string;
+            /** Monto Usd */
+            monto_usd: number | string;
+            /** Cotizacion */
+            cotizacion?: (number | string) | null;
+        };
+        /** InvestmentResponse */
+        InvestmentResponse: {
+            /** Id Inversion */
+            id_inversion: number;
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "compra_usd" | "venta_usd" | "otro";
+            /** Monto Ars */
+            monto_ars: string;
+            /** Monto Usd */
+            monto_usd: string;
+            /** Cotizacion */
+            cotizacion: string;
+        };
+        /** InvestmentUpdateRequest */
+        InvestmentUpdateRequest: {
+            /** Fecha */
+            fecha?: string | null;
+            /** Tipo */
+            tipo?: ("compra_usd" | "venta_usd" | "otro") | null;
+            /** Monto Ars */
+            monto_ars?: (number | string) | null;
+            /** Monto Usd */
+            monto_usd?: (number | string) | null;
+            /** Cotizacion */
+            cotizacion?: (number | string) | null;
+        };
         /**
          * LoginRequest
          * @description Credentials payload submitted to `POST /api/v1/auth/login`.
@@ -818,6 +956,82 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * RateQuoteResponse
+         * @description Serialized USD quote returned by `/api/v1/rates` and `/api/v1/rates/current`.
+         */
+        RateQuoteResponse: {
+            /**
+             * Fecha
+             * Format: date
+             */
+            fecha: string;
+            /**
+             * Moneda
+             * @constant
+             */
+            moneda: "USD";
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "mep" | "oficial";
+            /** Compra */
+            compra: string | null;
+            /** Venta */
+            venta: string;
+            /** Fuente */
+            fuente: string;
+            /**
+             * Actualizado En
+             * Format: date-time
+             */
+            actualizado_en: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "dolarapi" | "cache" | "db_fallback";
+            /** Is Fallback */
+            is_fallback: boolean;
+        };
+        /**
+         * RatesOverviewResponse
+         * @description All supported USD quotes together with the active reference dollar preference.
+         */
+        RatesOverviewResponse: {
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Items */
+            items: components["schemas"]["RateQuoteResponse"][];
+        };
+        /**
+         * SettingsResponse
+         * @description Typed preferences returned by `GET/PATCH /api/v1/settings`.
+         */
+        SettingsResponse: {
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Updated At */
+            updated_at: string | null;
+        };
+        /**
+         * SettingsUpdateRequest
+         * @description Payload submitted to `PATCH /api/v1/settings`.
+         */
+        SettingsUpdateRequest: {
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
         };
         /** ValidationError */
         ValidationError: {
@@ -1432,6 +1646,136 @@ export interface operations {
             };
         };
     };
+    list_investments_api_v1_investments_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                include_all?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_investment_api_v1_investments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_investment_api_v1_investments__id_inversion__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_inversion: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_investment_api_v1_investments__id_inversion__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_inversion: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestmentUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestmentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_incomes_api_v1_movements_incomes_get: {
         parameters: {
             query?: {
@@ -1678,6 +2022,122 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariableExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rates_api_v1_rates_get: {
+        parameters: {
+            query?: {
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RatesOverviewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_current_rate_api_v1_rates_current_get: {
+        parameters: {
+            query?: {
+                tipo?: ("mep" | "oficial") | null;
+                refresh?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateQuoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_settings_preferences_api_v1_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsResponse"];
+                };
+            };
+        };
+    };
+    update_settings_preferences_api_v1_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsResponse"];
                 };
             };
             /** @description Validation Error */
