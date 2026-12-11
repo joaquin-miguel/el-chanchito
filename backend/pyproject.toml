@@ -9,12 +9,14 @@ dependencies = [
     "fastapi>=0.115",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.7",
+    "pyjwt>=2.10",
     "sqlalchemy>=2.0,<3.0",
     "uvicorn[standard]>=0.34",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx2>=2.18",
     "mypy>=1.15",
     "pytest>=8.3",
     "ruff>=0.9",

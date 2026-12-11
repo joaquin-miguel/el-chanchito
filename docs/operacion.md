@@ -138,10 +138,40 @@ uv run python scripts/create_owner.py --username tu_usuario
 ```
 Si ya existe un dueño, el comando falla con error de conflicto (`exit 1`) y rechaza crear una segunda cuenta.
 
-### Rotar la contraseña del dueño
+### Rotar o recuperar la contraseña del dueño (si la olvidaste)
+Como no existe registro público ni recuperación por email, si olvidás tu contraseña o querés cambiarla se rota directamente desde la terminal del host (o vía `docker compose exec` en producción):
 ```bash
 cd backend
 uv run python scripts/create_owner.py --rotate-password
 ```
 *(Opcional: agregar `--username tu_usuario` como verificación extra.)*
-Al rotar la contraseña, el servicio actualiza el hash Argon2id y **revoca todas las sesiones activas** en `negocio.refresh_sessions` dentro de la misma transacción.
+- **No solicita la contraseña anterior** (tener acceso al servidor/contenedor ya acredita ser el dueño de la instancia).
+- Actualiza el hash Argon2id y **revoca todas las sesiones activas** en `negocio.refresh_sessions` dentro de la misma transacción, cerrando cualquier sesión abierta en otros dispositivos.
+
+---
+
+## 7. Autenticación HTTP (`/api/v1/auth/*`) y verificación en Swagger
+
+Variables de entorno requeridas en `.env` (plantilla en `.env.example`):
+- `JWT_SECRET_KEY`: secreto HMAC para firmar Access JWT (`HS256`), mínimo **32 caracteres**. En `APP_ENV=production` se rechaza arrancar si empieza con `change_me`.
+- `ACCESS_TOKEN_EXPIRE_MINUTES`: vigencia del Access JWT (por defecto `15`).
+- `REFRESH_TOKEN_EXPIRE_DAYS`: vigencia del Refresh Token (por defecto `30`).
+- `COOKIE_SECURE`: `false` en desarrollo local (`http://127.0.0.1`), `true` en producción (HTTPS).
+
+Endpoints disponibles:
+- `POST /api/v1/auth/login` *(público, rate limit 5 intentos fallidos / 60s por IP → `429`)*: devuelve `access_token` (`Bearer`) y setea la cookie `HttpOnly` `chanchito_refresh_token` (`SameSite=Lax`, `Path=/api/v1/auth`).
+- `POST /api/v1/auth/refresh` *(público, lee la cookie `HttpOnly`)*: rota la sesión en `refresh_sessions` y entrega un nuevo Access JWT + nueva cookie. Reusar un token ya revocado invalida todas las sesiones activas y responde `401`.
+- `POST /api/v1/auth/logout` *(público, lee la cookie `HttpOnly`)*: revoca la sesión actual, borra la cookie y responde `204`.
+- `GET /api/v1/auth/me` *(protegido por la dependencia única de `/api/v1`)*: devuelve el perfil del dueño autenticado (`401` si falta o venció el `Bearer` JWT).
+
+**Exposición de Swagger / OpenAPI según entorno:**
+- En `APP_ENV=development` (y `staging`), `/docs`, `/redoc` y `/openapi.json` permanecen activos para pruebas locales y generación de tipos TypeScript (`npm run api:gen`).
+- En `APP_ENV=production`, FastAPI deshabilita automáticamente `/docs`, `/redoc` y `/openapi.json` (`404`) para no exponer públicamente el mapa de endpoints y schemas.
+
+### Prueba manual rápida desde Swagger UI
+1. Asegurá tener la cuenta creada (`scripts/create_owner.py`) y la API levantada en `http://127.0.0.1:8000/docs`.
+2. Ejecutá `GET /api/v1/auth/me` sin token → debe devolver `401`.
+3. Ejecutá `POST /api/v1/auth/login` con tus credenciales → copiá `access_token` y pegalo en el botón **Authorize** de Swagger.
+4. Ejecutá `GET /api/v1/auth/me` → debe devolver `200` con tu `username`.
+5. Ejecutá `POST /api/v1/auth/refresh` → devuelve un nuevo `access_token` y rota la cookie automáticamente.
+6. Ejecutá `POST /api/v1/auth/logout` (`204`) y volvé a probar `POST /api/v1/auth/refresh` → debe devolver `401`.

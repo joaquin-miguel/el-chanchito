@@ -157,12 +157,12 @@ Todas las tablas viven en el esquema `negocio` de PostgreSQL. Toda clave primari
 
 1. **Autenticación real (sin tokens estáticos en el navegador):**
    - Al ser una SPA en React, **jamás** se embebe un token fijo en el frontend.
-   - Existe un único usuario dueño (sin endpoint de registro público), inicializado o rotado mediante el CLI `backend/scripts/create_owner.py` (pidiendo la contraseña con `getpass`, mínimo 8 caracteres), con contraseña hasheada con **Argon2id** (`argon2-cffi`) y restricción `CHECK (id_owner_account = 1)` en PostgreSQL. Al rotar la contraseña se revocan automáticamente todas las sesiones activas en `refresh_sessions`.
+   - Existe un único usuario dueño (sin endpoint de registro público ni reset público por email), inicializado o recuperado/rotado mediante el CLI `backend/scripts/create_owner.py` (pidiendo la contraseña con `getpass`, mínimo 8 caracteres; `--rotate-password` permite recuperar acceso desde el host sin pedir la contraseña anterior), con contraseña hasheada con **Argon2id** (`argon2-cffi`) y restricción `CHECK (id_owner_account = 1)` en PostgreSQL. Al rotar la contraseña se revocan automáticamente todas las sesiones activas en `refresh_sessions`.
    - `POST /api/v1/auth/login` emite:
-     - **Access Token (JWT corto, ~15 min)** para autorizar llamadas.
-     - **Refresh Token (largo, ~14–30 días) con rotación** almacenado en cookie `HttpOnly`, `Secure` (en producción), `SameSite=Lax` (y soporte opcional vía payload seguro para una futura app móvil).
-   - Validación centralizada en una única dependencia FastAPI aplicada al router `/api/v1` (excepto `/health` y `/auth/login`).
-   - **Rate limiting** en `/auth/login` contra fuerza bruta, CORS cerrado a orígenes configurados y cabeceras de seguridad en Nginx/API.
+     - **Access Token (JWT `HS256` vía `PyJWT`, ~15 min)** para autorizar llamadas vía `Authorization: Bearer`.
+     - **Refresh Token opaco CSPRNG (48 bytes, ~30 días) con rotación** almacenado solo como hash SHA-256 en `refresh_sessions` y enviado en cookie `HttpOnly` (`chanchito_refresh_token`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` configurable). Si se presenta un refresh token ya revocado/rotado, se activa **detección de reuso** y se revocan todas las sesiones activas del dueño.
+   - Validación centralizada en una única dependencia FastAPI (`require_authenticated_owner`) aplicada al router `/api/v1` (quedan públicos únicamente `/health` y `/api/v1/auth/{login,refresh,logout}`).
+   - **Rate limiting** en memoria por IP (ventana deslizante de 5 intentos fallidos / 60s → `429` con `Retry-After`) en `/api/v1/auth/login`, CORS cerrado a orígenes configurados con `allow_credentials=True`, `/docs` + `/redoc` + `/openapi.json` deshabilitados automáticamente cuando `APP_ENV=production` y cabeceras de seguridad en Nginx/API.
 2. **Base de datos con mínimo privilegio (PostgreSQL):**
    - Rol administrador/owner (`MIGRATIONS_DATABASE_URL`): usado **únicamente** para correr `alembic upgrade head`.
    - Rol de aplicación (`DATABASE_URL`, ej. `chanchito_app`): `NOSUPERUSER NOCREATEDB NOCREATEROLE`, permisos solo de `SELECT, INSERT, UPDATE, DELETE` sobre `negocio` (cero DDL).
