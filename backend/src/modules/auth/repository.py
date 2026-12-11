@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 
 from sqlalchemy import select, update
@@ -48,6 +49,58 @@ def update_owner_password(
     owner.updated_at = now
     session.flush()
     return owner
+
+
+def create_refresh_session(
+    session: Session,
+    *,
+    owner_account_id: int,
+    token_hash: str,
+    expires_at: datetime,
+    now: datetime,
+    user_agent: str | None = None,
+    ip_address: str | None = None,
+) -> RefreshSession:
+    """Insert a hashed refresh session row and flush to generate its primary key."""
+    refresh_session = RefreshSession(
+        owner_account_id=owner_account_id,
+        token_hash=token_hash,
+        expires_at=expires_at,
+        user_agent=user_agent,
+        ip_address=ip_address,
+        created_at=now,
+    )
+    session.add(refresh_session)
+    session.flush()
+    return refresh_session
+
+
+def get_refresh_session_by_hash(
+    session: Session,
+    *,
+    token_hash: str,
+    for_update: bool = False,
+) -> RefreshSession | None:
+    """Fetch a refresh session by its SHA-256 digest, optionally locking the row for rotation."""
+    stmt = select(RefreshSession).where(RefreshSession.token_hash == token_hash)
+    if for_update:
+        stmt = stmt.with_for_update()
+    return session.scalar(stmt)
+
+
+def revoke_refresh_session(
+    session: Session,
+    *,
+    refresh_session: RefreshSession,
+    revoked_at: datetime,
+    replaced_by_session_id: uuid.UUID | None = None,
+) -> RefreshSession:
+    """Mark a single refresh session as revoked and optionally link its rotation successor."""
+    refresh_session.revoked_at = revoked_at
+    if replaced_by_session_id is not None:
+        refresh_session.replaced_by_session_id = replaced_by_session_id
+    session.flush()
+    return refresh_session
 
 
 def revoke_all_active_sessions(

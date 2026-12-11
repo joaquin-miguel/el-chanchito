@@ -18,11 +18,13 @@ class DomainError(Exception):
         *,
         code: str | None = None,
         status_code: int | None = None,
+        headers: dict[str, str] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
         self.code = code or self.default_code
         self.status_code = status_code or self.default_status_code
+        self.headers = headers
 
 
 class ValidationDomainError(DomainError):
@@ -60,6 +62,13 @@ class ForbiddenError(DomainError):
     default_code = "forbidden"
 
 
+class TooManyRequestsError(DomainError):
+    """Raised when a caller exceeds rate limits on sensitive endpoints (e.g. login)."""
+
+    default_status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    default_code = "rate_limited"
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Attach a uniform JSON handler for all `DomainError` subclasses."""
 
@@ -68,4 +77,5 @@ def register_error_handlers(app: FastAPI) -> None:
         return JSONResponse(
             status_code=exc.status_code,
             content={"detail": exc.message, "code": exc.code},
+            headers=exc.headers,
         )
