@@ -57,7 +57,7 @@ el-chanchito/
 │   ├── uv.lock
 │   ├── alembic.ini
 │   ├── migrations/                  # Migraciones versionadas de Alembic
-│   ├── scripts/                     # bootstrap_pg.sql, seed_demo.py, check_db.py
+│   ├── scripts/                     # bootstrap_pg.sql, check_db.py, create_owner.py, init_local_db.sh
 │   ├── src/
 │   │   ├── main.py                  # Punto de entrada FastAPI (monta routers de cada módulo)
 │   │   ├── core/                    # Infraestructura compartida (sin lógica de negocio)
@@ -121,11 +121,11 @@ Cada módulo contiene únicamente los archivos que necesita (sin crear archivos 
 
 ## 5. Modelo de datos y reglas de negocio
 
-Todas las tablas viven en el esquema `negocio` de PostgreSQL. Montos en `NUMERIC(14, 2)` (nunca `FLOAT`), tasas/cotizaciones en `NUMERIC(12, 4)` y porcentajes en `NUMERIC(7, 4)`. Zona horaria única: `America/Argentina/Buenos_Aires`.
+Todas las tablas viven en el esquema `negocio` de PostgreSQL. Toda clave primaria lleva referencia explícita a su entidad en singular (`id_<entidad>`, p. ej. `id_owner_account`, `id_refresh_session`, `id_categoria`) y las claves foráneas usan `<entidad>_id`. Montos en `NUMERIC(14, 2)` (nunca `FLOAT`), tasas/cotizaciones en `NUMERIC(12, 4)` y porcentajes en `NUMERIC(7, 4)`. Zona horaria única: `America/Argentina/Buenos_Aires`.
 
 | Tabla | Módulo | Columnas clave y reglas de negocio |
 | --- | --- | --- |
-| `owner_account` / `refresh_sessions` | `auth` | Cuenta única del dueño (username + hash Argon2id) y registro de refresh tokens activos para soportar rotación y revocación (`logout`). |
+| `owner_account` / `refresh_sessions` | `auth` | `owner_account`: `id_owner_account` (`SMALLINT PK DEFAULT 1`, `CHECK (id_owner_account = 1)` para garantizar dueño único en DB), `username` único (3–64), `password_hash` Argon2id (`argon2-cffi`, contraseña mín. 8 caracteres), `created_at`/`updated_at`. `refresh_sessions`: `id_refresh_session` (`UUID PK`), `owner_account_id` FK, `token_hash` único (SHA-256 de 64 caracteres; nunca en claro), `expires_at`, `revoked_at`, `replaced_by_session_id` (cadena de rotación), `user_agent`, `ip_address`, `created_at` e índice parcial sobre sesiones activas. |
 | `categorias` | `categories` | `id_categoria`, `nombre` (único). Seed inicial de 10 categorías: Vivienda, Servicios, Comida, Transporte, Salud, Salidas y ocio, Suscripciones, Compras, Educación, Otros. |
 | `ingresos` | `movements` | `id_ingreso`, `fecha`, `concepto`, `tipo` (`sueldo` / `bono` / `otro`), `monto > 0`, `moneda` (`ARS` / `USD`). |
 | `gastos_variables` | `movements` | `id_gasto_variable`, `fecha` (hoy por defecto), `concepto` (opcional), `categoria_id`, `monto > 0`. Carga mínima diaria: monto + categoría. |
@@ -157,7 +157,7 @@ Todas las tablas viven en el esquema `negocio` de PostgreSQL. Montos en `NUMERIC
 
 1. **Autenticación real (sin tokens estáticos en el navegador):**
    - Al ser una SPA en React, **jamás** se embebe un token fijo en el frontend.
-   - Existe un único usuario dueño (sin endpoint de registro público), creado en el primer arranque mediante comando CLI o bootstrap seguro, con contraseña hasheada con **Argon2id**.
+   - Existe un único usuario dueño (sin endpoint de registro público), inicializado o rotado mediante el CLI `backend/scripts/create_owner.py` (pidiendo la contraseña con `getpass`, mínimo 8 caracteres), con contraseña hasheada con **Argon2id** (`argon2-cffi`) y restricción `CHECK (id_owner_account = 1)` en PostgreSQL. Al rotar la contraseña se revocan automáticamente todas las sesiones activas en `refresh_sessions`.
    - `POST /api/v1/auth/login` emite:
      - **Access Token (JWT corto, ~15 min)** para autorizar llamadas.
      - **Refresh Token (largo, ~14–30 días) con rotación** almacenado en cookie `HttpOnly`, `Secure` (en producción), `SameSite=Lax` (y soporte opcional vía payload seguro para una futura app móvil).
