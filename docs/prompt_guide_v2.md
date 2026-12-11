@@ -100,7 +100,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
   > **Criterio de aceptación:** `npm run api:gen` genera tipos sin errores, puedo iniciar y cerrar sesión contra FastAPI local y recargar la página mantiene la sesión vía refresh cookie.
 
 - **T2.4 · Primer flujo completo en UI (Carga rápida + Movimientos del mes)**
-  > **Objetivo:** crear `features/dashboard/` (formulario de carga mínima de gasto variable: monto + categoría, fecha hoy, concepto opcional) y `features/movements/` (listado del mes con filtro, edición y borrado). Al guardar un movimiento, TanStack Query invalida y actualiza las vistas al instante sin recargar la página.
+  > **Objetivo:** crear `features/dashboard/` (formulario de carga mínima de gasto variable: monto + categoría, fecha hoy editable, concepto opcional, con aviso suave no bloqueante si la fecha elegida es mayor a 1 año atrás o adelante) y `features/movements/` (listado del mes con filtro, edición y borrado). Al guardar un movimiento, TanStack Query invalida y actualiza las vistas al instante sin recargar la página.
   > **Criterio de aceptación:** cargar un gasto en el navegador persiste en PostgreSQL, actualiza la lista al instante y funciona cómodo en vista móvil de DevTools.
 
 ---
@@ -162,6 +162,13 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - **T5.3 · Operación en nube, backups y alertas**
   > **Objetivo:** documentar en `docs/operacion.md` el despliegue personal en la nube (Neon/Supabase + API + Frontend estático o VPS), script de backups automáticos con retención de los últimos 7 respaldos y prueba de restauración, más alertas mínimas por Telegram ante fallas 5xx o backup fallido.
   > **Criterio de aceptación:** tengo una guía reproducible paso a paso y probé restaurar un backup en una base vacía.
+
+### Pendientes técnicos y hardening detectados en code reviews
+
+- [ ] **(T2.4 · UI movimientos)** Agregar aviso suave (no bloqueante) al cargar o editar un movimiento con fecha de más de 1 año atrás o adelante, manteniendo la API abierta al histórico completo (`1900–2100`).
+- [ ] **(T5.1 / T5.3 · `core/config.py`)** Exigir `COOKIE_SECURE=true` cuando `APP_ENV=production` para impedir emitir cookies de refresh sin HTTPS.
+- [ ] **(T5.1 / T5.3 · `core/security.py`)** Acotar el tamaño máximo en memoria o hacer limpieza periódica de claves viejas en `SlidingWindowRateLimiter` antes de exponer la instancia a internet.
+- [ ] **(T5.1 · `modules/auth/router.py` + Nginx)** Configurar `uvicorn` con `--proxy-headers` y `--forwarded-allow-ips` acotado a la red del proxy Nginx para que `request.client.host` conserve la IP real del cliente en rate limiting y auditoría.
 
 ---
 

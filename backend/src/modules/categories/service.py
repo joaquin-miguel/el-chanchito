@@ -5,7 +5,7 @@ from __future__ import annotations
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from core.errors import ConflictError, ValidationDomainError
+from core.errors import ConflictError, NotFoundError, ValidationDomainError
 from modules.categories import repository
 from modules.categories.models import CATEGORY_NAME_MAX_LENGTH, Category
 
@@ -29,6 +29,15 @@ def normalize_and_validate_category_name(raw_name: str) -> str:
 def list_categories(session: Session) -> list[Category]:
     """Return all available categories ordered by creation/seed order."""
     return repository.list_categories(session)
+
+
+def ensure_category_exists(session: Session, *, category_id: int) -> None:
+    """Verify a category exists or raise `NotFoundError` without leaking ORM models cross-module."""
+    if repository.get_category_by_id(session, category_id=category_id) is None:
+        raise NotFoundError(
+            f"Category {category_id} was not found.",
+            code="category_not_found",
+        )
 
 
 def create_category(session: Session, *, nombre: str) -> Category:
