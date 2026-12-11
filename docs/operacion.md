@@ -175,3 +175,39 @@ Endpoints disponibles:
 4. Ejecutá `GET /api/v1/auth/me` → debe devolver `200` con tu `username`.
 5. Ejecutá `POST /api/v1/auth/refresh` → devuelve un nuevo `access_token` y rota la cookie automáticamente.
 6. Ejecutá `POST /api/v1/auth/logout` (`204`) y volvé a probar `POST /api/v1/auth/refresh` → debe devolver `401`.
+
+---
+
+## 8. Frontend (Vite + contrato OpenAPI + sesión en navegador)
+
+Requisitos locales: Node.js `>= 20.19` (o `>= 22.12`) y npm.
+
+### Arranque en desarrollo
+Con PostgreSQL y FastAPI corriendo en `http://127.0.0.1:8000`:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Abrí `http://localhost:5173` en el navegador.
+
+- **Proxy local (`/api` → `http://127.0.0.1:8000`):** Vite reenvía `/api/*` a FastAPI para que las cookies `HttpOnly` (`SameSite=Lax`, `Path=/api/v1/auth`) operen bajo el mismo origen en desarrollo, espejando el reverse proxy de Nginx en producción.
+- **Variables opcionales en `frontend/.env.local`** *(no necesarias en desarrollo local estándar)*:
+  - `VITE_DEV_API_TARGET`: destino del proxy de Vite en dev (por defecto `http://127.0.0.1:8000`).
+  - `VITE_API_BASE_URL`: URL base explícita de la API cuando el frontend se despliega en un origen distinto al backend (por defecto vacío para usar rutas relativas `/api/...`; el cliente siempre envía `credentials: "include"`).
+
+### Regenerar tipos OpenAPI (`npm run api:gen`)
+Cada vez que agregues o modifiques endpoints o schemas Pydantic en FastAPI (con la API levantada en `APP_ENV=development`):
+```bash
+cd frontend
+npm run api:gen
+```
+Esto regenera `frontend/src/shared/api/schema.d.ts` desde `http://127.0.0.1:8000/openapi.json`.
+
+### Verificación de calidad del frontend
+```bash
+cd frontend
+npm run typecheck
+npm run lint
+npm run build
+```

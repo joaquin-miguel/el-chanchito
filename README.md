@@ -6,7 +6,7 @@ Gestor de finanzas personales open-source, self-hosted y de **un solo dueño por
 
 - **Base de datos:** PostgreSQL 18.7 (Docker local o nube vía `.env`), esquema `negocio` y roles de mínimo privilegio (`owner` solo para migraciones Alembic; `chanchito_app` sin DDL para la API).
 - **Backend:** Python 3.15+ (`uv`), FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono + `psycopg` 3), Alembic, Argon2id (`argon2-cffi`), `ruff`, `mypy --strict`, `pytest`.
-- **Frontend *(Fase 2+)*:** React + TypeScript + Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts/ECharts (PWA), con cliente generado desde OpenAPI.
+- **Frontend:** React + TypeScript + Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Router, Recharts/ECharts *(próximas fases)* y cliente tipado generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`).
 
 ## Arranque rápido (local)
 
@@ -38,8 +38,19 @@ uv run uvicorn main:app --app-dir src --reload
 - Health check: `http://127.0.0.1:8000/health`
 - OpenAPI / Swagger UI: `http://127.0.0.1:8000/docs`
 
-## Verificación de calidad (backend)
+### 5. Levantar el frontend y sincronizar tipos OpenAPI
+Con la API corriendo en `http://127.0.0.1:8000`:
+```bash
+cd frontend
+npm install
+npm run api:gen   # regenera src/shared/api/schema.d.ts cuando cambien schemas en FastAPI
+npm run dev
+```
+- Aplicación web local: `http://localhost:5173` (el proxy de Vite reenvía `/api` a `http://127.0.0.1:8000`).
 
+## Verificación de calidad
+
+### Backend
 ```bash
 cd backend
 uv run ruff check .
@@ -47,6 +58,14 @@ uv run ruff format --check .
 uv run mypy src tests scripts/create_owner.py
 uv run pytest -v
 uv run alembic check
+```
+
+### Frontend
+```bash
+cd frontend
+npm run typecheck
+npm run lint
+npm run build
 ```
 
 ## Documentación del proyecto
