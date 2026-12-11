@@ -17,6 +17,9 @@ DEFAULT_TIMEZONE = "America/Argentina/Buenos_Aires"
 DEFAULT_CORS_ORIGINS = "http://localhost:5173"
 DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES = 15
 DEFAULT_REFRESH_TOKEN_EXPIRE_DAYS = 30
+DEFAULT_DOLARAPI_BASE_URL = "https://dolarapi.com/v1"
+DEFAULT_DOLARAPI_TIMEOUT_SECONDS = 5
+DEFAULT_RATES_CACHE_TTL_SECONDS = 300
 MIN_JWT_SECRET_LENGTH = 32
 PLACEHOLDER_SECRET_PREFIX = "change_me"
 
@@ -40,6 +43,9 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES
     refresh_token_expire_days: int = DEFAULT_REFRESH_TOKEN_EXPIRE_DAYS
     cookie_secure: bool = False
+    dolarapi_base_url: str = DEFAULT_DOLARAPI_BASE_URL
+    dolarapi_timeout_seconds: int = DEFAULT_DOLARAPI_TIMEOUT_SECONDS
+    rates_cache_ttl_seconds: int = DEFAULT_RATES_CACHE_TTL_SECONDS
 
     @field_validator("database_url", "migrations_database_url")
     @classmethod
@@ -67,6 +73,31 @@ class Settings(BaseSettings):
         """Ensure token expiration settings are strictly positive integers."""
         if value <= 0:
             raise ValueError("Token expiration values must be positive.")
+        return value
+
+    @field_validator("dolarapi_base_url")
+    @classmethod
+    def validate_dolarapi_base_url(cls, value: str) -> str:
+        """Normalize the DolarAPI base URL by stripping whitespace and trailing slashes."""
+        cleaned = value.strip().rstrip("/")
+        if not cleaned:
+            raise ValueError("DOLARAPI_BASE_URL must not be empty.")
+        return cleaned
+
+    @field_validator("dolarapi_timeout_seconds")
+    @classmethod
+    def validate_dolarapi_timeout(cls, value: int) -> int:
+        """Ensure outbound HTTP timeout is strictly positive."""
+        if value <= 0:
+            raise ValueError("DOLARAPI_TIMEOUT_SECONDS must be positive.")
+        return value
+
+    @field_validator("rates_cache_ttl_seconds")
+    @classmethod
+    def validate_rates_cache_ttl(cls, value: int) -> int:
+        """Allow zero (disabled) or positive TTL seconds for in-memory rate caching."""
+        if value < 0:
+            raise ValueError("RATES_CACHE_TTL_SECONDS cannot be negative.")
         return value
 
     @model_validator(mode="after")

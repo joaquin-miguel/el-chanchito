@@ -2,10 +2,12 @@ import { useState } from "react";
 import {
   ArrowLeftRight,
   CreditCard,
+  Landmark,
   LayoutDashboard,
   LogOut,
   PiggyBank,
   Repeat,
+  Settings,
   type LucideIcon,
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
@@ -17,16 +19,22 @@ import { cn } from "@/shared/lib/utils";
 interface NavItem {
   to: string;
   label: string;
+  mobileLabel?: string;
   icon: LucideIcon;
   end?: boolean;
+  showInMobileBottom?: boolean;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { to: "/", label: "Inicio", icon: LayoutDashboard, end: true },
-  { to: "/movements", label: "Movimientos", icon: ArrowLeftRight },
-  { to: "/fixed-expenses", label: "Gastos fijos", icon: Repeat },
-  { to: "/installments", label: "Cuotas", icon: CreditCard },
+  { to: "/", label: "Inicio", icon: LayoutDashboard, end: true, showInMobileBottom: true },
+  { to: "/movements", label: "Movimientos", mobileLabel: "Movs.", icon: ArrowLeftRight, showInMobileBottom: true },
+  { to: "/fixed-expenses", label: "Gastos fijos", mobileLabel: "Fijos", icon: Repeat, showInMobileBottom: true },
+  { to: "/installments", label: "Cuotas", icon: CreditCard, showInMobileBottom: true },
+  { to: "/investments", label: "Inversiones", mobileLabel: "Invers.", icon: Landmark, showInMobileBottom: true },
+  { to: "/settings", label: "Configuración", icon: Settings, showInMobileBottom: false },
 ];
+
+const MOBILE_BOTTOM_NAV_ITEMS = NAV_ITEMS.filter((item) => item.showInMobileBottom);
 
 export function AppLayout() {
   const { user, logout } = useAuth();
@@ -107,10 +115,24 @@ export function AppLayout() {
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="max-w-28 truncate text-xs text-muted-foreground">
+        <div className="flex items-center gap-1">
+          <span className="max-w-24 truncate text-xs text-muted-foreground">
             {user?.username ?? ""}
           </span>
+          <NavLink
+            to="/settings"
+            aria-label="Configuración"
+            className={({ isActive }) =>
+              cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors",
+                isActive
+                  ? "bg-accent text-primary"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )
+            }
+          >
+            <Settings className="h-4 w-4" aria-hidden="true" />
+          </NavLink>
           <Button
             type="button"
             variant="ghost"
@@ -137,21 +159,21 @@ export function AppLayout() {
         aria-label="Navegación móvil"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 backdrop-blur md:hidden"
       >
-        <div className="grid grid-cols-4 pb-[env(safe-area-inset-bottom)]">
-          {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+        <div className="grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+          {MOBILE_BOTTOM_NAV_ITEMS.map(({ to, label, mobileLabel, icon: Icon, end }) => (
             <NavLink
               key={to}
               to={to}
               end={end}
               className={({ isActive }) =>
                 cn(
-                  "flex min-h-16 flex-col items-center justify-center gap-1 text-xs transition-colors",
+                  "flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors",
                   isActive ? "font-medium text-primary" : "text-muted-foreground",
                 )
               }
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
-              <span>{label}</span>
+              <span>{mobileLabel ?? label}</span>
             </NavLink>
           ))}
         </div>

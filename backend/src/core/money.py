@@ -12,9 +12,13 @@ from core.errors import ValidationDomainError
 MONEY_PRECISION = 14
 MONEY_SCALE = 2
 MONEY_QUANT = Decimal("0.01")
+EXCHANGE_RATE_PRECISION = 12
+EXCHANGE_RATE_SCALE = 4
 RATE_QUANT = Decimal("0.0001")
 ZERO_AMOUNT = Decimal("0.00")
+ZERO_EXCHANGE_RATE = Decimal("0.0000")
 MAX_MONEY_AMOUNT = Decimal("999999999999.99")
+MAX_EXCHANGE_RATE = Decimal("99999999.9999")
 
 type MoneyInput = Decimal | int | str
 CurrencyCode = Literal["ARS", "USD"]
@@ -82,6 +86,26 @@ def validate_positive_money(raw_amount: MoneyInput, *, field_name: str = "monto"
             code="amount_exceeds_limit",
         )
     return amount
+
+
+def validate_positive_rate(raw_rate: MoneyInput, *, field_name: str = "cotizacion") -> Decimal:
+    """Validate a strictly positive `NUMERIC(12, 4)` exchange rate."""
+    try:
+        rate = round_half_up(to_decimal(raw_rate), quant=RATE_QUANT)
+    except (TypeError, ValueError) as exc:
+        raise ValidationDomainError(str(exc), code="invalid_rate") from exc
+
+    if rate <= ZERO_EXCHANGE_RATE:
+        raise ValidationDomainError(
+            f"'{field_name}' must be strictly greater than zero.",
+            code="invalid_rate",
+        )
+    if rate > MAX_EXCHANGE_RATE:
+        raise ValidationDomainError(
+            f"Rate cannot exceed {MAX_EXCHANGE_RATE}.",
+            code="rate_exceeds_limit",
+        )
+    return rate
 
 
 def validate_currency(raw_currency: str) -> CurrencyCode:

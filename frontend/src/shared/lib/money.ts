@@ -183,3 +183,62 @@ export function formatPercentageForInput(rate: string): string {
 export function formatPercentageDisplay(rate: string): string {
   return `${formatPercentageForInput(rate).replace(".", ",")}%`;
 }
+
+const EXCHANGE_RATE_DECIMAL_PATTERN = /^\d{1,8}(?:\.\d{1,4})?$/;
+const UNSIGNED_DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/;
+
+/**
+ * Validate and normalize a strictly positive `NUMERIC(12, 4)` exchange rate input
+ * (`0.0001` to `99999999.9999`) accepting `,` or `.` as decimal separator.
+ */
+export function parseRateInput(raw: string): MoneyParseResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: "Ingresá una cotización." };
+  }
+
+  if (trimmed.startsWith("-")) {
+    return { ok: false, error: "La cotización debe ser mayor a cero." };
+  }
+
+  const normalized = trimmed.replace(",", ".");
+  if (!EXCHANGE_RATE_DECIMAL_PATTERN.test(normalized)) {
+    return {
+      ok: false,
+      error: "Ingresá una cotización válida con hasta 4 decimales (sin separador de miles).",
+    };
+  }
+
+  const [integerPartRaw, fractionPart = ""] = normalized.split(".");
+  const integerPart = integerPartRaw.replace(/^0+(?=\d)/, "");
+  const paddedFraction = fractionPart.padEnd(4, "0");
+  const scaled = BigInt(integerPart) * 10_000n + BigInt(paddedFraction);
+  if (scaled <= 0n) {
+    return { ok: false, error: "La cotización debe ser mayor a cero." };
+  }
+
+  const canonical = fractionPart.length > 0 ? `${integerPart}.${fractionPart}` : integerPart;
+  return { ok: true, value: canonical };
+}
+
+/** Format an API exchange rate string (`"1195.2500"`) for Argentine display (`"$ 1.195,25"`). */
+export function formatRate(rate: string): string {
+  const trimmed = rate.trim();
+  if (!UNSIGNED_DECIMAL_PATTERN.test(trimmed)) {
+    return trimmed;
+  }
+
+  const [integerPartRaw, fractionRaw = ""] = trimmed.split(".");
+  const integerPart = integerPartRaw.replace(/^0+(?=\d)/, "") || "0";
+  const groupedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  const trimmedFraction = fractionRaw.slice(0, 4).replace(/0+$/, "");
+  const displayFraction =
+    trimmedFraction.length < 2 ? trimmedFraction.padEnd(2, "0") : trimmedFraction;
+
+  return `$ ${groupedInteger},${displayFraction}`;
+}
+
+/** Prepare an API exchange rate string for pre-filling an edit input (strips trailing zeros). */
+export function formatRateForInput(rate: string): string {
+  return formatPercentageForInput(rate);
+}
