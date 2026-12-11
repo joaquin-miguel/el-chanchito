@@ -2,42 +2,18 @@
 
 from __future__ import annotations
 
-import re
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
-from typing import Annotated
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field
 
+from core.clock import StrictCalendarDate
+from core.money import MONEY_PRECISION, MONEY_SCALE, StrictMoneyDecimal
 from modules.movements.models import (
     CONCEPT_MAX_LENGTH,
-    MONEY_PRECISION,
-    MONEY_SCALE,
     IncomeType,
     MovementCurrency,
 )
-
-ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-
-def _parse_strict_calendar_date(value: object) -> object:
-    """Accept only `YYYY-MM-DD` strings or pure `date` objects (rejecting UTC/naive datetimes)."""
-    if value is None:
-        return None
-    # `datetime` is a subclass of `date` in Python; reject it so timezones are never stripped.
-    if isinstance(value, datetime):
-        raise ValueError("Provide a calendar date (YYYY-MM-DD), not a datetime.")
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str):
-        cleaned = value.strip()
-        if not ISO_DATE_PATTERN.fullmatch(cleaned):
-            raise ValueError("Date must follow exact YYYY-MM-DD format without time or timezone.")
-        return date.fromisoformat(cleaned)
-    raise ValueError("Date must follow exact YYYY-MM-DD format.")
-
-
-StrictCalendarDate = Annotated[date, BeforeValidator(_parse_strict_calendar_date)]
 
 
 class IncomeCreateRequest(BaseModel):
@@ -49,11 +25,11 @@ class IncomeCreateRequest(BaseModel):
     )
     concepto: str = Field(min_length=1, max_length=CONCEPT_MAX_LENGTH)
     tipo: IncomeType
-    monto: Decimal = Field(
+    monto: StrictMoneyDecimal = Field(
         gt=0,
         max_digits=MONEY_PRECISION,
         decimal_places=MONEY_SCALE,
-        description="Strictly positive amount with at most 2 decimal places.",
+        description="Strictly positive amount as decimal string or integer (max 2 decimals).",
     )
     moneda: MovementCurrency = "ARS"
 
@@ -64,7 +40,7 @@ class IncomeUpdateRequest(BaseModel):
     fecha: StrictCalendarDate | None = None
     concepto: str | None = Field(default=None, min_length=1, max_length=CONCEPT_MAX_LENGTH)
     tipo: IncomeType | None = None
-    monto: Decimal | None = Field(
+    monto: StrictMoneyDecimal | None = Field(
         default=None,
         gt=0,
         max_digits=MONEY_PRECISION,
@@ -95,11 +71,11 @@ class VariableExpenseCreateRequest(BaseModel):
     )
     concepto: str | None = Field(default=None, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int = Field(ge=1)
-    monto: Decimal = Field(
+    monto: StrictMoneyDecimal = Field(
         gt=0,
         max_digits=MONEY_PRECISION,
         decimal_places=MONEY_SCALE,
-        description="Strictly positive amount with at most 2 decimal places.",
+        description="Strictly positive amount as decimal string or integer (max 2 decimals).",
     )
 
 
@@ -109,7 +85,7 @@ class VariableExpenseUpdateRequest(BaseModel):
     fecha: StrictCalendarDate | None = None
     concepto: str | None = Field(default=None, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int | None = Field(default=None, ge=1)
-    monto: Decimal | None = Field(
+    monto: StrictMoneyDecimal | None = Field(
         default=None,
         gt=0,
         max_digits=MONEY_PRECISION,

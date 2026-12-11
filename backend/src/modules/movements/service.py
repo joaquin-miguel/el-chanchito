@@ -2,82 +2,31 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime
-from decimal import Decimal
+from datetime import date
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core import clock
-from core.errors import NotFoundError, ValidationDomainError
-from core.money import MoneyInput, ensure_positive_money
-from core.months import month_bounds
+from core.errors import (
+    UNSET,
+    NotFoundError,
+    UnsetType,
+    ValidationDomainError,
+    null_patch_error,
+    require_not_none,
+)
+from core.money import MoneyInput, validate_currency, validate_positive_money
+from core.months import resolve_month_bounds
 from modules.categories import service as categories_service
 from modules.movements import repository
 from modules.movements.models import (
     CONCEPT_MAX_LENGTH,
-    MAX_MONEY_AMOUNT,
-    MAX_MOVEMENT_YEAR,
-    MIN_MOVEMENT_YEAR,
-    VALID_CURRENCIES,
     VALID_INCOME_TYPES,
     Income,
     IncomeType,
-    MovementCurrency,
     VariableExpense,
 )
-
-
-class _UnsetType:
-    """Sentinel distinguishing omitted PATCH fields from explicit `None` values."""
-
-
-UNSET = _UnsetType()
-
-
-def _null_patch_error(field_name: str) -> ValidationDomainError:
-    """Build a uniform domain error when a PATCH explicitly passes `null` on a required field."""
-    return ValidationDomainError(
-        f"Field '{field_name}' cannot be null.",
-        code="invalid_patch_field",
-    )
-
-
-def _require_not_none[T](value: T | None, *, field_name: str) -> T:
-    """Reject explicit `None` on non-nullable PATCH fields with a uniform domain error."""
-    if value is None:
-        raise _null_patch_error(field_name)
-    return value
-
-
-def _validate_movement_date(raw_date: date) -> date:
-    """Require a pure calendar `date` (not `datetime`) aligned with supported query year bounds."""
-    if isinstance(raw_date, datetime):
-        raise ValidationDomainError(
-            "Movement date must be a calendar date (YYYY-MM-DD), not a datetime.",
-            code="invalid_date",
-        )
-    if raw_date.year < MIN_MOVEMENT_YEAR or raw_date.year > MAX_MOVEMENT_YEAR:
-        raise ValidationDomainError(
-            f"Movement year must be between {MIN_MOVEMENT_YEAR} and {MAX_MOVEMENT_YEAR}.",
-            code="invalid_date_range",
-        )
-    return raw_date
-
-
-def _validate_positive_amount(raw_amount: MoneyInput) -> Decimal:
-    """Parse and validate a strictly positive `NUMERIC(14, 2)` monetary amount."""
-    try:
-        amount = ensure_positive_money(raw_amount, field_name="monto")
-    except (TypeError, ValueError) as exc:
-        raise ValidationDomainError(str(exc), code="invalid_amount") from exc
-
-    if amount > MAX_MONEY_AMOUNT:
-        raise ValidationDomainError(
-            f"Amount cannot exceed {MAX_MONEY_AMOUNT}.",
-            code="amount_exceeds_limit",
-        )
-    return amount
 
 
 def _normalize_required_concept(raw_concept: str) -> str:
@@ -122,44 +71,6 @@ def _validate_income_type(raw_type: str) -> IncomeType:
     return raw_type
 
 
-def _validate_currency(raw_currency: str) -> MovementCurrency:
-    """Ensure movement currency is ARS or USD."""
-    if raw_currency not in VALID_CURRENCIES:
-        allowed = ", ".join(VALID_CURRENCIES)
-        raise ValidationDomainError(
-            f"Currency must be one of: {allowed}.",
-            code="invalid_currency",
-        )
-    return raw_currency
-
-
-def _resolve_month_bounds(year: int | None, month: int | None) -> tuple[date, date]:
-    """Resolve optional `(year, month)` query filters into half-open month bounds."""
-    if year is None and month is None:
-        today = clock.today_art()
-        return month_bounds(today.year, today.month)
-
-    if year is None or month is None:
-        raise ValidationDomainError(
-            "Both 'year' and 'month' must be provided together.",
-            code="incomplete_month_filter",
-        )
-
-    if year < MIN_MOVEMENT_YEAR or year > MAX_MOVEMENT_YEAR:
-        raise ValidationDomainError(
-            f"Filter year must be between {MIN_MOVEMENT_YEAR} and {MAX_MOVEMENT_YEAR}.",
-            code="invalid_month_filter",
-        )
-
-    try:
-        return month_bounds(year, month)
-    except ValueError as exc:
-        raise ValidationDomainError(
-            f"Invalid year/month filter: {year}-{month}.",
-            code="invalid_month_filter",
-        ) from exc
-
-
 def list_incomes(
     session: Session,
     *,
@@ -167,7 +78,7 @@ def list_incomes(
     month: int | None = None,
 ) -> list[Income]:
     """List incomes for the given calendar month (defaults to the current ART month)."""
-    start_date, end_date = _resolve_month_bounds(year, month)
+    start_date, end_date = resolve_month_bounds(year, month)
     return repository.list_incomes_by_date_range(
         session,
         start_date=start_date,
@@ -185,11 +96,15 @@ def create_income(
     fecha: date | None = None,
 ) -> Income:
     """Create a validated income movement; defaults `fecha` to today in Argentina time."""
-    resolved_date = _validate_movement_date(fecha) if fecha is not None else clock.today_art()
+    resolved_date = (
+        clock.validate_calendar_date(fecha, field_name="fecha")
+        if fecha is not None
+        else clock.today_art()
+    )
     normalized_concept = _normalize_required_concept(concepto)
     validated_type = _validate_income_type(tipo)
-    validated_amount = _validate_positive_amount(monto)
-    validated_currency = _validate_currency(moneda)
+    validated_amount = validate_positive_money(monto)
+    validated_currency = validate_currency(moneda)
 
     income = repository.create_income(
         session,
@@ -207,11 +122,11 @@ def update_income(
     session: Session,
     *,
     income_id: int,
-    fecha: date | None | _UnsetType = UNSET,
-    concepto: str | None | _UnsetType = UNSET,
-    tipo: str | None | _UnsetType = UNSET,
-    monto: MoneyInput | None | _UnsetType = UNSET,
-    moneda: str | None | _UnsetType = UNSET,
+    fecha: date | None | UnsetType = UNSET,
+    concepto: str | None | UnsetType = UNSET,
+    tipo: str | None | UnsetType = UNSET,
+    monto: MoneyInput | None | UnsetType = UNSET,
+    moneda: str | None | UnsetType = UNSET,
 ) -> Income:
     """Partially update an existing income row, rejecting explicit nulls on required fields."""
     income = repository.get_income_by_id(session, income_id=income_id)
@@ -219,28 +134,31 @@ def update_income(
         raise NotFoundError(f"Income {income_id} was not found.", code="income_not_found")
 
     has_changes = False
-    if not isinstance(fecha, _UnsetType):
-        income.fecha = _validate_movement_date(_require_not_none(fecha, field_name="fecha"))
-        has_changes = True
-
-    if not isinstance(concepto, _UnsetType):
-        income.concepto = _normalize_required_concept(
-            _require_not_none(concepto, field_name="concepto")
+    if not isinstance(fecha, UnsetType):
+        income.fecha = clock.validate_calendar_date(
+            require_not_none(fecha, field_name="fecha"),
+            field_name="fecha",
         )
         has_changes = True
 
-    if not isinstance(tipo, _UnsetType):
-        income.tipo = _validate_income_type(_require_not_none(tipo, field_name="tipo"))
+    if not isinstance(concepto, UnsetType):
+        income.concepto = _normalize_required_concept(
+            require_not_none(concepto, field_name="concepto")
+        )
         has_changes = True
 
-    if not isinstance(monto, _UnsetType):
+    if not isinstance(tipo, UnsetType):
+        income.tipo = _validate_income_type(require_not_none(tipo, field_name="tipo"))
+        has_changes = True
+
+    if not isinstance(monto, UnsetType):
         if monto is None:
-            raise _null_patch_error("monto")
-        income.monto = _validate_positive_amount(monto)
+            raise null_patch_error("monto")
+        income.monto = validate_positive_money(monto)
         has_changes = True
 
-    if not isinstance(moneda, _UnsetType):
-        income.moneda = _validate_currency(_require_not_none(moneda, field_name="moneda"))
+    if not isinstance(moneda, UnsetType):
+        income.moneda = validate_currency(require_not_none(moneda, field_name="moneda"))
         has_changes = True
 
     if has_changes:
@@ -268,7 +186,7 @@ def list_variable_expenses(
     categoria_id: int | None = None,
 ) -> list[VariableExpense]:
     """List variable expenses for a month (default current ART month), optionally by category."""
-    start_date, end_date = _resolve_month_bounds(year, month)
+    start_date, end_date = resolve_month_bounds(year, month)
     return repository.list_variable_expenses_by_date_range(
         session,
         start_date=start_date,
@@ -286,9 +204,13 @@ def create_variable_expense(
     concepto: str | None = None,
 ) -> VariableExpense:
     """Create a validated variable expense; defaults `fecha` to today in Argentina time."""
-    validated_amount = _validate_positive_amount(monto)
+    validated_amount = validate_positive_money(monto)
     normalized_concept = _normalize_optional_concept(concepto)
-    resolved_date = _validate_movement_date(fecha) if fecha is not None else clock.today_art()
+    resolved_date = (
+        clock.validate_calendar_date(fecha, field_name="fecha")
+        if fecha is not None
+        else clock.today_art()
+    )
 
     # Cross-module existence check strictly through `categories.service`.
     categories_service.ensure_category_exists(session, category_id=categoria_id)
@@ -317,10 +239,10 @@ def update_variable_expense(
     session: Session,
     *,
     expense_id: int,
-    fecha: date | None | _UnsetType = UNSET,
-    concepto: str | None | _UnsetType = UNSET,
-    categoria_id: int | None | _UnsetType = UNSET,
-    monto: MoneyInput | None | _UnsetType = UNSET,
+    fecha: date | None | UnsetType = UNSET,
+    concepto: str | None | UnsetType = UNSET,
+    categoria_id: int | None | UnsetType = UNSET,
+    monto: MoneyInput | None | UnsetType = UNSET,
 ) -> VariableExpense:
     """Partially update a variable expense; explicit `concepto=None` clears the optional concept."""
     expense = repository.get_variable_expense_by_id(session, expense_id=expense_id)
@@ -331,24 +253,27 @@ def update_variable_expense(
         )
 
     has_changes = False
-    if not isinstance(fecha, _UnsetType):
-        expense.fecha = _validate_movement_date(_require_not_none(fecha, field_name="fecha"))
+    if not isinstance(fecha, UnsetType):
+        expense.fecha = clock.validate_calendar_date(
+            require_not_none(fecha, field_name="fecha"),
+            field_name="fecha",
+        )
         has_changes = True
 
-    if not isinstance(concepto, _UnsetType):
+    if not isinstance(concepto, UnsetType):
         expense.concepto = _normalize_optional_concept(concepto)
         has_changes = True
 
-    if not isinstance(categoria_id, _UnsetType):
-        resolved_category_id = _require_not_none(categoria_id, field_name="categoria_id")
+    if not isinstance(categoria_id, UnsetType):
+        resolved_category_id = require_not_none(categoria_id, field_name="categoria_id")
         categories_service.ensure_category_exists(session, category_id=resolved_category_id)
         expense.categoria_id = resolved_category_id
         has_changes = True
 
-    if not isinstance(monto, _UnsetType):
+    if not isinstance(monto, UnsetType):
         if monto is None:
-            raise _null_patch_error("monto")
-        expense.monto = _validate_positive_amount(monto)
+            raise null_patch_error("monto")
+        expense.monto = validate_positive_money(monto)
         has_changes = True
 
     if has_changes:

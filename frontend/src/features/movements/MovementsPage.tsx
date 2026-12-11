@@ -7,7 +7,6 @@ import {
   type Income,
   type VariableExpense,
 } from "@/features/movements/api";
-import { ConfirmDeleteDialog } from "@/features/movements/ConfirmDeleteDialog";
 import { ExpenseFormDialog } from "@/features/movements/ExpenseFormDialog";
 import { ExpensesList } from "@/features/movements/ExpensesList";
 import { IncomeFormDialog } from "@/features/movements/IncomeFormDialog";
@@ -18,6 +17,7 @@ import {
   useExpensesQuery,
   useIncomesQuery,
 } from "@/features/movements/queries";
+import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
@@ -26,6 +26,7 @@ import { useArtToday } from "@/shared/hooks/useArtToday";
 import {
   formatDisplayDate,
   formatMonthLabel,
+  formatYearMonthStartIso,
   isAtMaxMovementMonth,
   isAtMinMovementMonth,
   shiftYearMonth,
@@ -41,7 +42,7 @@ type DeleteTarget =
   | { kind: "income"; item: Income };
 
 export function MovementsPage() {
-  const { currentMonth: todayMonth } = useArtToday();
+  const { todayIsoDate, currentMonth: todayMonth } = useArtToday();
   const [selectedMonth, setSelectedMonth] = useState<YearMonth>(todayMonth);
   const [activeTab, setActiveTab] = useState<ActiveTab>("expenses");
 
@@ -135,6 +136,9 @@ export function MovementsPage() {
   const monthLabel = formatMonthLabel(selectedMonth);
   const atMinMonth = isAtMinMovementMonth(selectedMonth);
   const atMaxMonth = isAtMaxMovementMonth(selectedMonth);
+  const defaultNewMovementDate = isCurrentMonth
+    ? todayIsoDate
+    : formatYearMonthStartIso(selectedMonth);
 
   function openNewExpense(): void {
     setEditingExpense(null);
@@ -302,6 +306,7 @@ export function MovementsPage() {
 
         <Button
           type="button"
+          variant={activeTab === "expenses" ? "expense" : "default"}
           onClick={activeTab === "expenses" ? openNewExpense : openNewIncome}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -426,6 +431,7 @@ export function MovementsPage() {
         open={expenseDialogOpen}
         onOpenChange={setExpenseDialogOpen}
         expense={editingExpense}
+        defaultDate={defaultNewMovementDate}
         categories={categories}
         isLoadingCategories={categoriesQuery.isLoading}
       />
@@ -434,6 +440,7 @@ export function MovementsPage() {
         open={incomeDialogOpen}
         onOpenChange={setIncomeDialogOpen}
         income={editingIncome}
+        defaultDate={defaultNewMovementDate}
       />
 
       <ConfirmDeleteDialog

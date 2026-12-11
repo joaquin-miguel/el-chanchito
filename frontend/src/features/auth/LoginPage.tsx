@@ -30,7 +30,7 @@ interface RedirectState {
 function resolveRedirectPath(state: unknown): string {
   const from = (state as RedirectState | null)?.from;
   const pathname = from?.pathname;
-  if (!pathname || !pathname.startsWith("/") || pathname === "/login") {
+  if (!pathname || !pathname.startsWith("/") || pathname.startsWith("//") || pathname === "/login") {
     return DEFAULT_REDIRECT_PATH;
   }
   return `${pathname}${from?.search ?? ""}`;

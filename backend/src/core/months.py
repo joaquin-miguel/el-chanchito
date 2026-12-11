@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from datetime import date
 
+from core import clock
+from core.errors import ValidationDomainError
+
 MONTHS_PER_YEAR = 12
 FIRST_DAY_OF_MONTH = 1
 
@@ -35,6 +38,33 @@ def month_bounds(year: int, month: int) -> tuple[date, date]:
     """
     start = date(year, month, FIRST_DAY_OF_MONTH)
     return start, add_months(start, 1)
+
+
+def resolve_month_bounds(year: int | None, month: int | None) -> tuple[date, date]:
+    """Resolve optional `(year, month)` query filters into half-open month bounds."""
+    if year is None and month is None:
+        today = clock.today_art()
+        return month_bounds(today.year, today.month)
+
+    if year is None or month is None:
+        raise ValidationDomainError(
+            "Both 'year' and 'month' must be provided together.",
+            code="incomplete_month_filter",
+        )
+
+    if year < clock.MIN_CALENDAR_YEAR or year > clock.MAX_CALENDAR_YEAR:
+        raise ValidationDomainError(
+            f"Filter year must be between {clock.MIN_CALENDAR_YEAR} and {clock.MAX_CALENDAR_YEAR}.",
+            code="invalid_month_filter",
+        )
+
+    try:
+        return month_bounds(year, month)
+    except ValueError as exc:
+        raise ValidationDomainError(
+            f"Invalid year/month filter: {year}-{month}.",
+            code="invalid_month_filter",
+        ) from exc
 
 
 def months_between(start_month: date, end_month: date) -> int:

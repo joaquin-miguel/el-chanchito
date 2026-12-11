@@ -107,6 +107,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/fixed-expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List fixed expenses for a month (default ART month) or full SCD2 history */
+        get: operations["list_fixed_expenses_api_v1_fixed_expenses_get"];
+        put?: never;
+        /** Create a new fixed expense version */
+        post: operations["create_fixed_expense_api_v1_fixed_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fixed-expenses/{id_gasto_fijo}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Atomically close an active fixed expense and open a new SCD2 version */
+        post: operations["create_fixed_expense_version_api_v1_fixed_expenses__id_gasto_fijo__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/fixed-expenses/{id_gasto_fijo}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a fixed expense version */
+        delete: operations["delete_fixed_expense_api_v1_fixed_expenses__id_gasto_fijo__delete"];
+        options?: never;
+        head?: never;
+        /** Partially update or close a specific fixed expense version */
+        patch: operations["update_fixed_expense_api_v1_fixed_expenses__id_gasto_fijo__patch"];
+        trace?: never;
+    };
     "/api/v1/movements/incomes": {
         parameters: {
             query?: never;
@@ -223,6 +276,115 @@ export interface components {
             /** Nombre */
             nombre: string;
         };
+        /**
+         * FixedExpenseCreateRequest
+         * @description Payload submitted to `POST /api/v1/fixed-expenses`.
+         */
+        FixedExpenseCreateRequest: {
+            /** Concepto */
+            concepto: string;
+            /** Categoria Id */
+            categoria_id: number;
+            /**
+             * Monto
+             * @description Strictly positive amount as decimal string or integer (max 2 decimals).
+             */
+            monto: number | string;
+            /**
+             * Moneda
+             * @default ARS
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /**
+             * Vigente Desde
+             * @description Effective start date YYYY-MM-DD (defaults to today ART when omitted).
+             */
+            vigente_desde?: string | null;
+            /**
+             * Vigente Hasta
+             * @description Optional inclusive end date YYYY-MM-DD (null means currently active).
+             */
+            vigente_hasta?: string | null;
+        };
+        /**
+         * FixedExpenseResponse
+         * @description Serialized fixed expense version returned by `/api/v1/fixed-expenses`.
+         */
+        FixedExpenseResponse: {
+            /** Id Gasto Fijo */
+            id_gasto_fijo: number;
+            /** Concepto */
+            concepto: string;
+            /** Categoria Id */
+            categoria_id: number;
+            /** Monto */
+            monto: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /**
+             * Vigente Desde
+             * Format: date
+             */
+            vigente_desde: string;
+            /** Vigente Hasta */
+            vigente_hasta: string | null;
+        };
+        /**
+         * FixedExpenseUpdateRequest
+         * @description Partial update payload for `PATCH /api/v1/fixed-expenses/{id_gasto_fijo}`.
+         */
+        FixedExpenseUpdateRequest: {
+            /** Concepto */
+            concepto?: string | null;
+            /** Categoria Id */
+            categoria_id?: number | null;
+            /** Monto */
+            monto?: (number | string) | null;
+            /** Moneda */
+            moneda?: ("ARS" | "USD") | null;
+            /** Vigente Desde */
+            vigente_desde?: string | null;
+            /** Vigente Hasta */
+            vigente_hasta?: string | null;
+        };
+        /**
+         * FixedExpenseVersionCreateRequest
+         * @description Payload for `POST /api/v1/fixed-expenses/{id_gasto_fijo}/versions` (atomic SCD2 change).
+         */
+        FixedExpenseVersionCreateRequest: {
+            /**
+             * Monto
+             * @description New strictly positive amount as decimal string or integer (max 2 decimals).
+             */
+            monto: number | string;
+            /**
+             * Vigente Desde
+             * @description Start date YYYY-MM-DD for the new version (defaults to today ART; must be strictly after the active version's vigente_desde).
+             */
+            vigente_desde?: string | null;
+            /**
+             * Moneda
+             * @description Optional currency override (inherits active version's currency if omitted).
+             */
+            moneda?: ("ARS" | "USD") | null;
+            /**
+             * Categoria Id
+             * @description Optional category override (inherits active version's category if omitted).
+             */
+            categoria_id?: number | null;
+        };
+        /**
+         * FixedExpenseVersionResultResponse
+         * @description Response returned after atomically closing an active version and opening its successor.
+         */
+        FixedExpenseVersionResultResponse: {
+            previous_version: components["schemas"]["FixedExpenseResponse"];
+            current_version: components["schemas"]["FixedExpenseResponse"];
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -263,7 +425,7 @@ export interface components {
             tipo: "sueldo" | "bono" | "otro";
             /**
              * Monto
-             * @description Strictly positive amount with at most 2 decimal places.
+             * @description Strictly positive amount as decimal string or integer (max 2 decimals).
              */
             monto: number | string;
             /**
@@ -312,7 +474,7 @@ export interface components {
             /** Tipo */
             tipo?: ("sueldo" | "bono" | "otro") | null;
             /** Monto */
-            monto?: number | string | null;
+            monto?: (number | string) | null;
             /** Moneda */
             moneda?: ("ARS" | "USD") | null;
         };
@@ -375,7 +537,7 @@ export interface components {
             categoria_id: number;
             /**
              * Monto
-             * @description Strictly positive amount with at most 2 decimal places.
+             * @description Strictly positive amount as decimal string or integer (max 2 decimals).
              */
             monto: number | string;
         };
@@ -410,7 +572,7 @@ export interface components {
             /** Categoria Id */
             categoria_id?: number | null;
             /** Monto */
-            monto?: number | string | null;
+            monto?: (number | string) | null;
         };
     };
     responses: never;
@@ -581,6 +743,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_fixed_expenses_api_v1_fixed_expenses_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                categoria_id?: number | null;
+                include_history?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedExpenseResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_fixed_expense_api_v1_fixed_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixedExpenseCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_fixed_expense_version_api_v1_fixed_expenses__id_gasto_fijo__versions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_gasto_fijo: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixedExpenseVersionCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedExpenseVersionResultResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_fixed_expense_api_v1_fixed_expenses__id_gasto_fijo__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_gasto_fijo: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_fixed_expense_api_v1_fixed_expenses__id_gasto_fijo__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_gasto_fijo: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixedExpenseUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedExpenseResponse"];
                 };
             };
             /** @description Validation Error */

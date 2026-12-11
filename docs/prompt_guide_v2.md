@@ -166,7 +166,8 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 ### Pendientes técnicos y hardening detectados en code reviews
 
 - [x] **(T2.4 · UI movimientos)** Agregar aviso suave (no bloqueante) al cargar o editar un movimiento con fecha de más de 1 año atrás o adelante, manteniendo la API abierta al histórico completo (`1900–2100`).
-- [ ] **(T3.1 / T3.2 · `frontend/src/shared/components/`)** Promover `ConfirmDeleteDialog` desde `features/movements/` a `shared/components/` cuando un segundo módulo (`fixed-expenses` o `installments`) necesite confirmación de borrado.
+- [x] **(T3.1 / T3.2 · `frontend/src/shared/components/`)** Promover `ConfirmDeleteDialog` desde `features/movements/` a `shared/components/` cuando un segundo módulo (`fixed-expenses` o `installments`) necesite confirmación de borrado.
+- [ ] **(T3.2 / T3.4 · `frontend/src/shared/components/`)** Promover el selector de mes (`MonthSelector`) a `shared/components/` cuando un tercer módulo (`installments` o `analytics`) necesite navegación mensual.
 - [ ] **(T3.4 · `frontend/src/app/`)** Sumar un `ErrorBoundary` liviano en la raíz de la aplicación al integrar gráficos externos (Recharts/ECharts) para mostrar un fallback amable ante errores inesperados en runtime.
 - [ ] **(T5.1 / T5.3 · `core/config.py`)** Exigir `COOKIE_SECURE=true` cuando `APP_ENV=production` para impedir emitir cookies de refresh sin HTTPS.
 - [ ] **(T5.1 / T5.3 · `core/security.py`)** Acotar el tamaño máximo en memoria o hacer limpieza periódica de claves viejas en `SlidingWindowRateLimiter` antes de exponer la instancia a internet.
