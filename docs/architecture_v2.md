@@ -59,7 +59,9 @@ el-chanchito/
 │   ├── migrations/                  # Migraciones versionadas de Alembic
 │   ├── scripts/                     # bootstrap_pg.sql, check_db.py, create_owner.py, init_local_db.sh
 │   ├── src/
-│   │   ├── main.py                  # Punto de entrada FastAPI (monta routers de cada módulo)
+│   │   ├── main.py                  # Bootstrap FastAPI (CORS, error handlers, /health, monta api/v1)
+│   │   ├── api/                     # Ensambladores de rutas versionadas (sin lógica de negocio)
+│   │   │   └── v1.py                # Registra routers públicos y protegidos bajo /api/v1
 │   │   ├── core/                    # Infraestructura compartida (sin lógica de negocio)
 │   │   │   ├── config.py            # Settings desde .env (pydantic-settings)
 │   │   │   ├── db.py                # Engine, SessionLocal, Base ORM
@@ -126,7 +128,7 @@ Todas las tablas viven en el esquema `negocio` de PostgreSQL. Toda clave primari
 | Tabla | Módulo | Columnas clave y reglas de negocio |
 | --- | --- | --- |
 | `owner_account` / `refresh_sessions` | `auth` | `owner_account`: `id_owner_account` (`SMALLINT PK DEFAULT 1`, `CHECK (id_owner_account = 1)` para garantizar dueño único en DB), `username` único (3–64), `password_hash` Argon2id (`argon2-cffi`, contraseña mín. 8 caracteres), `created_at`/`updated_at`. `refresh_sessions`: `id_refresh_session` (`UUID PK`), `owner_account_id` FK, `token_hash` único (SHA-256 de 64 caracteres; nunca en claro), `expires_at`, `revoked_at`, `replaced_by_session_id` (cadena de rotación), `user_agent`, `ip_address`, `created_at` e índice parcial sobre sesiones activas. |
-| `categorias` | `categories` | `id_categoria`, `nombre` (único). Seed inicial de 10 categorías: Vivienda, Servicios, Comida, Transporte, Salud, Salidas y ocio, Suscripciones, Compras, Educación, Otros. |
+| `categorias` | `categories` | `id_categoria` (`INTEGER PK` autoincremental), `nombre` (`VARCHAR(60) NOT NULL`, `CHECK (btrim(nombre) <> '')`, índice único `uq_categorias_nombre_lower` sobre `lower(nombre)` para unicidad case-insensitive preservando mayúsculas en UI). Seed inicial de 10 categorías en migración: Vivienda, Servicios, Comida, Transporte, Salud, Salidas y ocio, Suscripciones, Compras, Educación, Otros. |
 | `ingresos` | `movements` | `id_ingreso`, `fecha`, `concepto`, `tipo` (`sueldo` / `bono` / `otro`), `monto > 0`, `moneda` (`ARS` / `USD`). |
 | `gastos_variables` | `movements` | `id_gasto_variable`, `fecha` (hoy por defecto), `concepto` (opcional), `categoria_id`, `monto > 0`. Carga mínima diaria: monto + categoría. |
 | `gastos_fijos` | `fixed_expenses` | `id_gasto_fijo`, `concepto`, `categoria_id`, `monto > 0`, `moneda` (`ARS` / `USD`), `vigente_desde`, `vigente_hasta` (`NULL` = vigente). **Patrón SCD2:** cada cambio de monto cierra la vigencia anterior y crea una nueva fila; `EXCLUDE USING gist` garantiza cero solapamiento para un mismo concepto. |
@@ -161,7 +163,7 @@ Todas las tablas viven en el esquema `negocio` de PostgreSQL. Toda clave primari
    - `POST /api/v1/auth/login` emite:
      - **Access Token (JWT `HS256` vía `PyJWT`, ~15 min)** para autorizar llamadas vía `Authorization: Bearer`.
      - **Refresh Token opaco CSPRNG (48 bytes, ~30 días) con rotación** almacenado solo como hash SHA-256 en `refresh_sessions` y enviado en cookie `HttpOnly` (`chanchito_refresh_token`, `Path=/api/v1/auth`, `SameSite=Lax`, `Secure` configurable). Si se presenta un refresh token ya revocado/rotado, se activa **detección de reuso** y se revocan todas las sesiones activas del dueño.
-   - Validación centralizada en una única dependencia FastAPI (`require_authenticated_owner`) aplicada al router `/api/v1` (quedan públicos únicamente `/health` y `/api/v1/auth/{login,refresh,logout}`).
+   - Validación centralizada en una única dependencia FastAPI (`require_authenticated_owner`) aplicada al router `/api/v1` en `backend/src/api/v1.py` (quedan públicos únicamente `/health` y `/api/v1/auth/{login,refresh,logout}`).
    - **Rate limiting** en memoria por IP (ventana deslizante de 5 intentos fallidos / 60s → `429` con `Retry-After`) en `/api/v1/auth/login`, CORS cerrado a orígenes configurados con `allow_credentials=True`, `/docs` + `/redoc` + `/openapi.json` deshabilitados automáticamente cuando `APP_ENV=production` y cabeceras de seguridad en Nginx/API.
 2. **Base de datos con mínimo privilegio (PostgreSQL):**
    - Rol administrador/owner (`MIGRATIONS_DATABASE_URL`): usado **únicamente** para correr `alembic upgrade head`.

@@ -1,0 +1,27 @@
+"""Central `/api/v1` router aggregator assembling public and protected module routers."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+
+from modules.auth.dependencies import require_authenticated_owner
+from modules.auth.router import protected_auth_router, public_auth_router
+from modules.categories.router import categories_router
+
+API_V1_PREFIX = "/api/v1"
+
+
+def build_api_v1_router() -> APIRouter:
+    """Assemble all v1 routes, keeping the centralized Bearer guard on protected modules."""
+    v1_router = APIRouter(prefix=API_V1_PREFIX)
+
+    # Public auth endpoints (`/login`, `/refresh`, `/logout`) stay outside the Bearer guard.
+    v1_router.include_router(public_auth_router)
+
+    # Single centralized authentication guard applied once to every protected `/api/v1` module.
+    protected_router = APIRouter(dependencies=[Depends(require_authenticated_owner)])
+    protected_router.include_router(protected_auth_router)
+    protected_router.include_router(categories_router)
+    v1_router.include_router(protected_router)
+
+    return v1_router

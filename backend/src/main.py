@@ -4,18 +4,15 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, FastAPI, status
+from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from api.v1 import build_api_v1_router
 from core.config import get_settings
 from core.db import check_db_connection
 from core.errors import register_error_handlers
-from modules.auth.dependencies import require_authenticated_owner
-from modules.auth.router import protected_auth_router, public_auth_router
-
-API_V1_PREFIX = "/api/v1"
 
 
 class HealthResponse(BaseModel):
@@ -67,16 +64,7 @@ def create_app() -> FastAPI:
             content=payload.model_dump(),
         )
 
-    # Public auth endpoints (`/login`, `/refresh`, `/logout`) live outside the Bearer guard.
-    application.include_router(public_auth_router, prefix=API_V1_PREFIX)
-
-    # Single centralized authentication guard applied once to every protected `/api/v1` route.
-    api_v1_router = APIRouter(
-        prefix=API_V1_PREFIX,
-        dependencies=[Depends(require_authenticated_owner)],
-    )
-    api_v1_router.include_router(protected_auth_router)
-    application.include_router(api_v1_router)
+    application.include_router(build_api_v1_router())
 
     return application
 
