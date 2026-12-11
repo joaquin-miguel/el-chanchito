@@ -12,8 +12,9 @@ from sqlalchemy import create_engine, pool
 from core.config import get_settings
 from core.db import BUSINESS_SCHEMA, Base
 
-# Register module ORM models here as modules are added (starting in T1.1) so Alembic
+# Register module ORM models here as modules are added so Alembic
 # autogenerate discovers all tables attached to `Base.metadata`.
+from modules.auth import models as _auth_models  # noqa: F401
 
 config = context.config
 

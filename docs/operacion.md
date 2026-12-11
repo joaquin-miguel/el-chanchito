@@ -1,6 +1,6 @@
-# Operación de Base de Datos — el-chanchito (v2)
+# Operación y Arranque — el-chanchito (v2)
 
-Guía para levantar y verificar PostgreSQL **18.7** con mínimo privilegio, tanto en **local (Docker Compose)** como en **la nube (Neon / Supabase)**, alternando entre entornos cambiando únicamente `.env`.
+Guía operativa para levantar, migrar, inicializar y verificar **el-chanchito** con PostgreSQL **18.7** y mínimo privilegio, tanto en **local (Docker Compose)** como en **la nube (Neon / Supabase)**, alternando entre entornos cambiando únicamente `.env`.
 
 ---
 
@@ -97,3 +97,51 @@ Gracias a la regla `.env.*` en `.gitignore`, podés mantener perfiles locales **
 - `.env.personal` → apunta a tu base personal en Neon
 
 Para cambiar de entorno, simplemente copiá el perfil deseado a `.env` (por ejemplo, `cp .env.local .env` o `cp .env.demo .env`) y corré `uv run python scripts/check_db.py` para confirmar contra qué base estás conectado antes de migrar.
+
+---
+
+## 5. Migraciones con Alembic y arranque de la API
+
+Todos los comandos siguientes se ejecutan desde `backend/` con `uv`:
+
+### Migraciones de esquema (usa `MIGRATIONS_DATABASE_URL`)
+```bash
+uv run alembic current          # ver revisión aplicada actualmente
+uv run alembic upgrade head     # aplicar todas las migraciones pendientes
+uv run alembic check            # confirmar cero drift entre ORM y PostgreSQL
+uv run alembic downgrade -1     # revertir la última migración (o `base` para volver a cero)
+```
+
+Alembic inspecciona exclusivamente el esquema `negocio` (y guarda su tabla de control `alembic_version` dentro de `negocio`). Gracias a `ALTER DEFAULT PRIVILEGES` de `bootstrap_pg.sql`, cada tabla nueva queda accesible para `chanchito_app` con permisos solo DML.
+
+### Levantar la API local y verificar `/health` (usa `DATABASE_URL`)
+```bash
+uv run uvicorn main:app --app-dir src --reload
+```
+Verificar en navegador o terminal:
+- `GET http://127.0.0.1:8000/health` → debe responder `200 {"status": "ok", "database": "ok"}` (o `503` con `"database": "unavailable"` si Postgres no responde).
+- Swagger UI en `http://127.0.0.1:8000/docs`.
+
+---
+
+## 6. Inicialización y rotación de la cuenta única del dueño
+
+El sistema no tiene registro público. La cuenta del dueño único (`negocio.owner_account`) se inicializa y administra exclusivamente por CLI, usando el rol de mínimo privilegio (`DATABASE_URL`) y leyendo la contraseña con `getpass` (nunca se pasa como argumento para evitar dejarla en el historial del shell).
+
+- **Política actual:** `username` normalizado a minúsculas (3–64 caracteres: `a-z`, `0-9`, `.`, `_`, `-`) y contraseña de mínimo **8 caracteres** hasheada con **Argon2id** (`argon2-cffi`).
+- **Garantía de dueño único:** además de la validación en servicio, PostgreSQL aplica `CHECK (id_owner_account = 1)`, por lo que es imposible insertar una segunda cuenta.
+
+### Crear la cuenta inicial (una sola vez por instancia)
+```bash
+cd backend
+uv run python scripts/create_owner.py --username tu_usuario
+```
+Si ya existe un dueño, el comando falla con error de conflicto (`exit 1`) y rechaza crear una segunda cuenta.
+
+### Rotar la contraseña del dueño
+```bash
+cd backend
+uv run python scripts/create_owner.py --rotate-password
+```
+*(Opcional: agregar `--username tu_usuario` como verificación extra.)*
+Al rotar la contraseña, el servicio actualiza el hash Argon2id y **revoca todas las sesiones activas** en `negocio.refresh_sessions` dentro de la misma transacción.
