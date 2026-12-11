@@ -105,6 +105,29 @@ export function formatMonthLabel({ year, month }: YearMonth): string {
   return `${name} ${year}`;
 }
 
+/** Return the ISO first day of `{ year, month }` (e.g. `"2026-11-01"`). */
+export function formatYearMonthStartIso({ year, month }: YearMonth): string {
+  const paddedYear = String(year).padStart(4, "0");
+  const paddedMonth = String(month).padStart(2, "0");
+  return `${paddedYear}-${paddedMonth}-01`;
+}
+
+/** Shift a valid ISO calendar date (`YYYY-MM-DD`) by `deltaDays` without local timezone drift. */
+export function shiftIsoDateByDays(isoDate: string, deltaDays: number): string | null {
+  if (!Number.isInteger(deltaDays) || isoDateToUtcDayNumber(isoDate) === null) {
+    return null;
+  }
+  const parts = parseIsoDateParts(isoDate);
+  if (!parts) {
+    return null;
+  }
+  const utc = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + deltaDays));
+  const nextYear = String(utc.getUTCFullYear()).padStart(4, "0");
+  const nextMonth = String(utc.getUTCMonth() + 1).padStart(2, "0");
+  const nextDay = String(utc.getUTCDate()).padStart(2, "0");
+  return `${nextYear}-${nextMonth}-${nextDay}`;
+}
+
 /** Format an ISO calendar date (`YYYY-MM-DD`) as `DD/MM/YYYY` without timezone conversion. */
 export function formatDisplayDate(isoDate: string): string {
   const parts = parseIsoDateParts(isoDate);

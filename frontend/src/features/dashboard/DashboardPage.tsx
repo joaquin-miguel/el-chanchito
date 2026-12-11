@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import {
+  AlertCircle,
   ArrowRight,
   CalendarClock,
   CreditCard,
@@ -15,6 +16,7 @@ import { Link } from "react-router-dom";
 import { useCategoriesQuery } from "@/features/categories";
 import { CategoryBreakdownCard } from "@/features/dashboard/CategoryBreakdownCard";
 import { QuickExpenseDialog } from "@/features/dashboard/QuickExpenseDialog";
+import { useMonthlyFixedExpensesQuery } from "@/features/fixed-expenses";
 import { useExpensesQuery, useIncomesQuery } from "@/features/movements";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -80,10 +82,12 @@ export function DashboardPage() {
   const categoriesQuery = useCategoriesQuery();
   const expensesQuery = useExpensesQuery(currentMonth);
   const incomesQuery = useIncomesQuery(currentMonth);
+  const fixedExpensesQuery = useMonthlyFixedExpensesQuery(currentMonth);
 
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const expenses = useMemo(() => expensesQuery.data ?? [], [expensesQuery.data]);
   const incomes = useMemo(() => incomesQuery.data ?? [], [incomesQuery.data]);
+  const fixedExpenses = useMemo(() => fixedExpensesQuery.data ?? [], [fixedExpensesQuery.data]);
 
   const categoryNameById = useMemo(
     () => new Map(categories.map((category) => [category.id_categoria, category.nombre])),
@@ -112,8 +116,29 @@ export function DashboardPage() {
     };
   }, [incomes]);
 
-  const partialBalanceCents = incomeTotals.arsCents - totalExpensesCents;
-  const isLoadingKpis = expensesQuery.isLoading || incomesQuery.isLoading;
+  const fixedTotals = useMemo(() => {
+    const arsAmounts: string[] = [];
+    const usdAmounts: string[] = [];
+    for (const fixedExpense of fixedExpenses) {
+      if (fixedExpense.moneda === "USD") {
+        usdAmounts.push(fixedExpense.monto);
+      } else {
+        arsAmounts.push(fixedExpense.monto);
+      }
+    }
+    return {
+      arsCents: sumAmountsInCents(arsAmounts),
+      usdCents: sumAmountsInCents(usdAmounts),
+      hasArs: arsAmounts.length > 0,
+      hasUsd: usdAmounts.length > 0,
+    };
+  }, [fixedExpenses]);
+
+  const partialBalanceCents = incomeTotals.arsCents - totalExpensesCents - fixedTotals.arsCents;
+  const isLoadingKpis =
+    expensesQuery.isLoading || incomesQuery.isLoading || fixedExpensesQuery.isLoading;
+  const hasKpiError =
+    expensesQuery.isError || incomesQuery.isError || fixedExpensesQuery.isError;
   const recentExpenses = expenses.slice(0, RECENT_EXPENSES_LIMIT);
 
   return (
@@ -125,45 +150,85 @@ export function DashboardPage() {
           <p className="text-sm text-muted-foreground">Resumen visual de {monthLabel}.</p>
         </div>
 
-        <Button type="button" onClick={() => setQuickDialogOpen(true)}>
+        <Button type="button" variant="expense" onClick={() => setQuickDialogOpen(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Carga rápida
         </Button>
       </div>
 
+      {hasKpiError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            No se pudieron cargar todos los totales de {monthLabel}. Verificá que la API esté
+            disponible e intentá nuevamente.
+          </span>
+        </div>
+      )}
+
       {/* Monthly KPI Strip */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <KpiCard
           label="Ingresos"
-          value={incomesQuery.isLoading ? "—" : formatCents(incomeTotals.arsCents, "ARS")}
+          value={
+            incomesQuery.isLoading || incomesQuery.isError
+              ? "—"
+              : formatCents(incomeTotals.arsCents, "ARS")
+          }
           hint={
-            incomeTotals.hasUsd
-              ? `+ ${formatCents(incomeTotals.usdCents, "USD")}`
-              : incomes.length === 1
-                ? "1 ingreso en el mes"
-                : `${incomes.length} ingresos en el mes`
+            incomesQuery.isError
+              ? "Error al cargar"
+              : incomeTotals.hasUsd
+                ? `+ ${formatCents(incomeTotals.usdCents, "USD")}`
+                : incomes.length === 1
+                  ? "1 ingreso en el mes"
+                  : `${incomes.length} ingresos en el mes`
           }
           icon={TrendingUp}
-          valueClassName="text-primary"
+          valueClassName={incomesQuery.isError ? "text-muted-foreground" : "text-primary"}
         />
 
         <KpiCard
           label="Gastos variables"
-          value={expensesQuery.isLoading ? "—" : formatCents(totalExpensesCents, "ARS")}
+          value={
+            expensesQuery.isLoading || expensesQuery.isError
+              ? "—"
+              : formatCents(totalExpensesCents, "ARS")
+          }
           hint={
-            expenses.length === 1
-              ? "1 movimiento en el mes"
-              : `${expenses.length} movimientos en el mes`
+            expensesQuery.isError
+              ? "Error al cargar"
+              : expenses.length === 1
+                ? "1 movimiento en el mes"
+                : `${expenses.length} movimientos en el mes`
           }
           icon={Receipt}
+          valueClassName={expensesQuery.isError ? "text-muted-foreground" : undefined}
         />
 
         <KpiCard
           label="Gastos fijos"
-          value="—"
-          hint="Se conecta en T3.1"
+          value={
+            fixedExpensesQuery.isLoading || fixedExpensesQuery.isError
+              ? "—"
+              : !fixedTotals.hasArs && fixedTotals.hasUsd
+                ? formatCents(fixedTotals.usdCents, "USD")
+                : formatCents(fixedTotals.arsCents, "ARS")
+          }
+          hint={
+            fixedExpensesQuery.isError
+              ? "Error al cargar"
+              : fixedTotals.hasArs && fixedTotals.hasUsd
+                ? `+ ${formatCents(fixedTotals.usdCents, "USD")}`
+                : fixedExpenses.length === 1
+                  ? "1 gasto fijo en el mes"
+                  : `${fixedExpenses.length} gastos fijos en el mes`
+          }
           icon={CalendarClock}
-          muted
+          valueClassName={fixedExpensesQuery.isError ? "text-muted-foreground" : undefined}
         />
 
         <KpiCard
@@ -176,12 +241,12 @@ export function DashboardPage() {
 
         <KpiCard
           label="Sobrante parcial"
-          value={isLoadingKpis ? "—" : formatCents(partialBalanceCents, "ARS")}
-          hint="Ingresos ARS − variables"
+          value={isLoadingKpis || hasKpiError ? "—" : formatCents(partialBalanceCents, "ARS")}
+          hint={hasKpiError ? "Datos incompletos" : "Ingresos ARS − variables − fijos"}
           icon={PiggyBank}
           valueClassName={
-            isLoadingKpis
-              ? undefined
+            isLoadingKpis || hasKpiError
+              ? "text-muted-foreground"
               : partialBalanceCents >= 0n
                 ? "text-primary"
                 : "text-destructive"

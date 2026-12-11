@@ -69,6 +69,28 @@ class TooManyRequestsError(DomainError):
     default_code = "rate_limited"
 
 
+class UnsetType:
+    """Sentinel type distinguishing omitted PATCH fields from explicit `None` values."""
+
+
+UNSET = UnsetType()
+
+
+def null_patch_error(field_name: str) -> ValidationDomainError:
+    """Build a uniform domain error when a PATCH explicitly passes `null` on a required field."""
+    return ValidationDomainError(
+        f"Field '{field_name}' cannot be null.",
+        code="invalid_patch_field",
+    )
+
+
+def require_not_none[T](value: T | None, *, field_name: str) -> T:
+    """Reject explicit `None` on non-nullable PATCH fields with a uniform domain error."""
+    if value is None:
+        raise null_patch_error(field_name)
+    return value
+
+
 def register_error_handlers(app: FastAPI) -> None:
     """Attach a uniform JSON handler for all `DomainError` subclasses."""
 

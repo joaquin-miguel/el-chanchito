@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response, status
 from sqlalchemy.orm import Session
 
 from core.db import get_db
+from core.errors import UNSET
 from modules.movements import service
 from modules.movements.models import MAX_MOVEMENT_YEAR, MIN_MOVEMENT_YEAR
 from modules.movements.schemas import (
@@ -74,11 +75,11 @@ def update_income(
     income = service.update_income(
         db,
         income_id=id_ingreso,
-        fecha=payload.fecha if "fecha" in provided else service.UNSET,
-        concepto=payload.concepto if "concepto" in provided else service.UNSET,
-        tipo=payload.tipo if "tipo" in provided else service.UNSET,
-        monto=payload.monto if "monto" in provided else service.UNSET,
-        moneda=payload.moneda if "moneda" in provided else service.UNSET,
+        fecha=payload.fecha if "fecha" in provided else UNSET,
+        concepto=payload.concepto if "concepto" in provided else UNSET,
+        tipo=payload.tipo if "tipo" in provided else UNSET,
+        monto=payload.monto if "monto" in provided else UNSET,
+        moneda=payload.moneda if "moneda" in provided else UNSET,
     )
     return IncomeResponse.model_validate(income)
 
@@ -150,10 +151,10 @@ def update_variable_expense(
     expense = service.update_variable_expense(
         db,
         expense_id=id_gasto_variable,
-        fecha=payload.fecha if "fecha" in provided else service.UNSET,
-        concepto=payload.concepto if "concepto" in provided else service.UNSET,
-        categoria_id=payload.categoria_id if "categoria_id" in provided else service.UNSET,
-        monto=payload.monto if "monto" in provided else service.UNSET,
+        fecha=payload.fecha if "fecha" in provided else UNSET,
+        concepto=payload.concepto if "concepto" in provided else UNSET,
+        categoria_id=payload.categoria_id if "categoria_id" in provided else UNSET,
+        monto=payload.monto if "monto" in provided else UNSET,
     )
     return VariableExpenseResponse.model_validate(expense)
 

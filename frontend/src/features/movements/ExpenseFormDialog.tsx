@@ -8,7 +8,7 @@ import {
   useCreateExpenseMutation,
   useUpdateExpenseMutation,
 } from "@/features/movements/queries";
-import { ApiError } from "@/shared/api/errors";
+import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -38,12 +38,14 @@ interface ExpenseFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   expense: VariableExpense | null;
+  defaultDate?: string;
   categories: readonly Category[];
   isLoadingCategories?: boolean;
 }
 
 interface ExpenseFormFieldsProps {
   expense: VariableExpense | null;
+  defaultDate: string;
   categories: readonly Category[];
   isLoadingCategories: boolean;
   onClose: () => void;
@@ -51,6 +53,7 @@ interface ExpenseFormFieldsProps {
 
 function ExpenseFormFields({
   expense,
+  defaultDate,
   categories,
   isLoadingCategories,
   onClose,
@@ -66,9 +69,7 @@ function ExpenseFormFields({
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() =>
     expense ? String(expense.categoria_id) : "",
   );
-  const [dateInput, setDateInput] = useState(() =>
-    expense ? expense.fecha : getTodayArtIsoDate(),
-  );
+  const [dateInput, setDateInput] = useState(() => (expense ? expense.fecha : defaultDate));
   const [conceptInput, setConceptInput] = useState(() => expense?.concepto ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -123,11 +124,9 @@ function ExpenseFormFields({
       }
       onClose();
     } catch (error) {
-      if (error instanceof ApiError) {
-        setErrorMessage(error.detail);
-      } else {
-        setErrorMessage("No se pudo guardar el gasto. Intentá nuevamente.");
-      }
+      setErrorMessage(
+        getApiErrorMessage(error, "No se pudo guardar el gasto. Intentá nuevamente."),
+      );
     }
   }
 
@@ -213,7 +212,11 @@ function ExpenseFormFields({
         <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
           Cancelar
         </Button>
-        <Button type="submit" disabled={isSubmitting || isLoadingCategories}>
+        <Button
+          type="submit"
+          variant={isEditing ? "default" : "expense"}
+          disabled={isSubmitting || isLoadingCategories}
+        >
           {isSubmitting ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -234,10 +237,13 @@ export function ExpenseFormDialog({
   open,
   onOpenChange,
   expense,
+  defaultDate = getTodayArtIsoDate(),
   categories,
   isLoadingCategories = false,
 }: ExpenseFormDialogProps) {
-  const formKey = expense ? `edit-expense-${expense.id_gasto_variable}` : "new-expense";
+  const formKey = expense
+    ? `edit-expense-${expense.id_gasto_variable}`
+    : `new-expense-${defaultDate}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -255,6 +261,7 @@ export function ExpenseFormDialog({
           <ExpenseFormFields
             key={formKey}
             expense={expense}
+            defaultDate={defaultDate}
             categories={categories}
             isLoadingCategories={isLoadingCategories}
             onClose={() => onOpenChange(false)}

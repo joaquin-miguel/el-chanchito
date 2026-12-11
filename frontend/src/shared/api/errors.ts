@@ -78,3 +78,40 @@ export function buildApiError(errorPayload: unknown, response: Response): ApiErr
     retryAfterSeconds: parseRetryAfterSeconds(response),
   });
 }
+
+const DOMAIN_ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
+  invalid_amount: "El monto ingresado no es válido. Debe ser mayor a cero.",
+  amount_exceeds_limit: "El monto supera el máximo permitido.",
+  invalid_date: "La fecha ingresada no es válida (usá formato AAAA-MM-DD).",
+  invalid_date_range: "La fecha está fuera del rango permitido (1900–2100).",
+  invalid_concept: "El concepto no puede quedar vacío.",
+  invalid_concept_length: "El concepto supera la longitud máxima permitida.",
+  invalid_currency: "La moneda elegida no es válida (usá ARS o USD).",
+  invalid_income_type: "El tipo de ingreso no es válido.",
+  invalid_patch_field: "Uno de los campos obligatorios no puede quedar vacío.",
+  category_not_found: "La categoría seleccionada no existe.",
+  variable_expense_not_found: "El gasto variable ya no existe o fue eliminado.",
+  income_not_found: "El ingreso ya no existe o fue eliminado.",
+  fixed_expense_not_found: "El gasto fijo ya no existe o fue eliminado.",
+  fixed_expense_overlap:
+    "Ya existe una vigencia de este concepto que se solapa con las fechas elegidas.",
+  invalid_version_start_date:
+    "La nueva fecha de vigencia debe ser posterior a la fecha de inicio actual. Para corregir el mismo día, usá Editar.",
+  fixed_expense_already_closed:
+    "Solo podés actualizar el monto de un gasto fijo vigente (sin fecha de fin).",
+  unchanged_fixed_expense_version:
+    "Cambiá el monto, la moneda o la categoría para abrir una nueva vigencia.",
+  invalid_vigencia_range:
+    "La fecha «Vigente hasta» no puede ser anterior a «Vigente desde».",
+};
+
+/** Translate known backend domain error codes into clear Spanish UI copy. */
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    if (error.code && error.code in DOMAIN_ERROR_MESSAGES_ES) {
+      return DOMAIN_ERROR_MESSAGES_ES[error.code];
+    }
+    return error.detail;
+  }
+  return fallback;
+}

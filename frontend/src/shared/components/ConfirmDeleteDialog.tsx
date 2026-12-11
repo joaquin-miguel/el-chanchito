@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 
-import { ApiError } from "@/shared/api/errors";
+import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -44,11 +44,9 @@ export function ConfirmDeleteDialog({
       await onConfirm();
       onOpenChange(false);
     } catch (error) {
-      if (error instanceof ApiError) {
-        setErrorMessage(error.detail);
-      } else {
-        setErrorMessage("No se pudo eliminar el movimiento. Intentá nuevamente.");
-      }
+      setErrorMessage(
+        getApiErrorMessage(error, "No se pudo completar la eliminación. Intentá nuevamente."),
+      );
     } finally {
       setIsDeleting(false);
     }

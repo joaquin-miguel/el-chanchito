@@ -3,7 +3,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 
 import { useCategoriesQuery } from "@/features/categories";
 import { DateRangeWarning, useCreateExpenseMutation } from "@/features/movements";
-import { ApiError } from "@/shared/api/errors";
+import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -88,11 +88,12 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
       });
       onClose();
     } catch (error) {
-      if (error instanceof ApiError) {
-        setErrorMessage(error.detail);
-      } else {
-        setErrorMessage("No se pudo guardar el gasto. Verificá tu conexión e intentá nuevamente.");
-      }
+      setErrorMessage(
+        getApiErrorMessage(
+          error,
+          "No se pudo guardar el gasto. Verificá tu conexión e intentá nuevamente.",
+        ),
+      );
     }
   }
 
@@ -214,6 +215,7 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
         </Button>
         <Button
           type="submit"
+          variant="expense"
           disabled={createExpenseMutation.isPending || isLoadingCategories}
         >
           {createExpenseMutation.isPending ? (

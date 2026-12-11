@@ -7,7 +7,7 @@ import {
   useCreateIncomeMutation,
   useUpdateIncomeMutation,
 } from "@/features/movements/queries";
-import { ApiError } from "@/shared/api/errors";
+import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -48,14 +48,16 @@ interface IncomeFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   income: Income | null;
+  defaultDate?: string;
 }
 
 interface IncomeFormFieldsProps {
   income: Income | null;
+  defaultDate: string;
   onClose: () => void;
 }
 
-function IncomeFormFields({ income, onClose }: IncomeFormFieldsProps) {
+function IncomeFormFields({ income, defaultDate, onClose }: IncomeFormFieldsProps) {
   const createMutation = useCreateIncomeMutation();
   const updateMutation = useUpdateIncomeMutation();
   const isEditing = income !== null;
@@ -67,9 +69,7 @@ function IncomeFormFields({ income, onClose }: IncomeFormFieldsProps) {
   const [amountInput, setAmountInput] = useState(() =>
     income ? formatMoneyForInput(income.monto) : "",
   );
-  const [dateInput, setDateInput] = useState(() =>
-    income ? income.fecha : getTodayArtIsoDate(),
-  );
+  const [dateInput, setDateInput] = useState(() => (income ? income.fecha : defaultDate));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const showDateWarning = isDateFarFromToday(dateInput);
@@ -118,11 +118,9 @@ function IncomeFormFields({ income, onClose }: IncomeFormFieldsProps) {
       }
       onClose();
     } catch (error) {
-      if (error instanceof ApiError) {
-        setErrorMessage(error.detail);
-      } else {
-        setErrorMessage("No se pudo guardar el ingreso. Intentá nuevamente.");
-      }
+      setErrorMessage(
+        getApiErrorMessage(error, "No se pudo guardar el ingreso. Intentá nuevamente."),
+      );
     }
   }
 
@@ -238,8 +236,13 @@ function IncomeFormFields({ income, onClose }: IncomeFormFieldsProps) {
   );
 }
 
-export function IncomeFormDialog({ open, onOpenChange, income }: IncomeFormDialogProps) {
-  const formKey = income ? `edit-income-${income.id_ingreso}` : "new-income";
+export function IncomeFormDialog({
+  open,
+  onOpenChange,
+  income,
+  defaultDate = getTodayArtIsoDate(),
+}: IncomeFormDialogProps) {
+  const formKey = income ? `edit-income-${income.id_ingreso}` : `new-income-${defaultDate}`;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -257,6 +260,7 @@ export function IncomeFormDialog({ open, onOpenChange, income }: IncomeFormDialo
           <IncomeFormFields
             key={formKey}
             income={income}
+            defaultDate={defaultDate}
             onClose={() => onOpenChange(false)}
           />
         )}
