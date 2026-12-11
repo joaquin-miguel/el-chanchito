@@ -26,7 +26,7 @@ Arquitectura y stack (decisiones fijas):
 - Arquitectura: Monolito Modular (Vertical Slices). Backend en `backend/src/modules/<modulo>/` (models, schemas, domain opcional, repository, service, router) y core compartido en `backend/src/core/`. Frontend espejo en `frontend/src/features/<feature>/` y `frontend/src/shared/`.
 - Regla de modularidad: un módulo nunca importa el `repository` ni modifica directo los `models` de otro módulo; solo consume su `service`.
 - Backend: Python 3.15+ con `uv`, FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono + psycopg 3), Alembic, ruff, mypy (strict) y pytest.
-- Base de datos: PostgreSQL 16/17 (local con Docker o nube tipo Neon/Supabase vía `.env`), esquema `negocio`, roles de mínimo privilegio (`owner` para migraciones, `app_user` sin DDL para la API). Sin dbt: la analítica se resuelve con consultas/vistas SQL en PostgreSQL.
+- Base de datos: PostgreSQL 18 (18.7, local con Docker o nube tipo Neon/Supabase vía `.env`), esquema `negocio`, roles de mínimo privilegio (`owner` para migraciones, `app_user` sin DDL para la API). Sin dbt: la analítica se resuelve con consultas/vistas SQL en PostgreSQL.
 - Frontend: React + TypeScript + Vite + Tailwind + shadcn/ui + TanStack Query + Recharts/ECharts (PWA instalable), con tipos/cliente generados desde OpenAPI de FastAPI.
 - Seguridad: usuario dueño único con hash Argon2id (sin registro público), JWT Access corto + Refresh Token con rotación en cookie HttpOnly (listo también para app móvil futura). Nunca hay tokens estáticos en el frontend.
 - Reglas de dominio: dinero siempre en `Decimal` y `NUMERIC(14, 2)` (nunca `float`), zona horaria única `America/Argentina/Buenos_Aires`, identificadores/docstrings/commits en inglés, interfaz/documentación/tablas en español.
@@ -142,6 +142,10 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - **T4.4 · Módulo `telegram` (carga rápida y `/saldo`)**
   > **Objetivo:** crear `backend/src/modules/telegram/` con `parser.py` puro (`2500 comida café`, `+500000 sueldo`, `85000 compras 6c zapatillas`, `/saldo`), botones cuando falta categoría, soporte de webhook (nube 24/7 con `X-Telegram-Bot-Api-Secret-Token`) y long-polling (local), restringido a `TELEGRAM_ALLOWED_CHAT_ID`, llamando directamente a los `service` internos. Incluir **3 tests semilla AAA** sobre el parser puro.
   > **Criterio de aceptación:** un mensaje desde mi Telegram guarda el gasto en Postgres, responde con el saldo restante y rechaza cualquier otro `chat_id`.
+
+- **T4.5 · Migración de datos personales `v1 → v2` (pendiente antes de pasar a producción)**
+  > **Objetivo:** a partir del esquema vacío de v1 (`pg_dump --schema-only`, sin compartir datos reales), construir un script local de migración que importe los registros históricos de la base personal de Neon al nuevo esquema `negocio` de v2.
+  > **Criterio de aceptación:** probado primero con backup local + una rama (*branch*) de Neon, verificando que todos los totales y saldos coinciden al centavo antes de tocar la base personal principal.
 
 ---
 

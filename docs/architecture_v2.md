@@ -21,7 +21,7 @@ flowchart LR
     Web["Web / PWA (React + TS)"] -->|"HTTPS + Cookie HttpOnly / JWT"| API["API FastAPI (Monolito Modular)"]
     Mobile["App Móvil futura (Expo)"] -.->|"HTTPS + Bearer JWT"| API
     TG["Bot de Telegram (Webhook / Polling)"] -->|"Secret Header + chat_id"| API
-    API -->|"DML mínimo privilegio"| PG[("PostgreSQL 16/17 (Docker local o Nube)")]
+    API -->|"DML mínimo privilegio"| PG[("PostgreSQL 18.7 (Docker local o Nube)")]
     API -->|"Caché TTL + fallback DB"| DolarAPI["DolarAPI"]
 ```
 
@@ -35,7 +35,7 @@ flowchart LR
 
 | Capa | Tecnología | Justificación |
 | --- | --- | --- |
-| **Base de datos** | **PostgreSQL 16/17** | Precisión exacta (`NUMERIC(14, 2)`), `EXCLUDE USING gist` para vigencias sin solapamiento, vistas SQL nativas y roles de mínimo privilegio. |
+| **Base de datos** | **PostgreSQL 18 (18.7)** | Precisión exacta (`NUMERIC(14, 2)`), `EXCLUDE USING gist` para vigencias sin solapamiento, vistas SQL nativas y roles de mínimo privilegio. |
 | **Backend / API** | **Python 3.15+ (`uv`) · FastAPI · Pydantic v2 · SQLAlchemy 2.0 (síncrono + `psycopg` 3) · Alembic** | Tipo `Decimal` nativo, contrato OpenAPI automático, migraciones versionadas y excelente rendimiento. |
 | **Analítica** | **Vistas y consultas SQL en PostgreSQL** (dentro del módulo `analytics`, sin `dbt`) | Resultados en tiempo real tras cada carga, cero procesos batch externos y arquitectura más simple de operar. |
 | **Frontend (Web + PWA)** | **React + TypeScript + Vite · Tailwind CSS · shadcn/ui · TanStack Query · Recharts/ECharts** | Interfaz moderna, rápida y responsive, instalable como PWA en celular y escritorio. |
