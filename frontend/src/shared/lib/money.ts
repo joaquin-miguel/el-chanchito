@@ -82,6 +82,41 @@ export function sumAmountsInCents(amounts: readonly string[]): bigint {
   return total;
 }
 
+export interface CurrencyTotals {
+  arsCents: bigint;
+  usdCents: bigint;
+  hasArs: boolean;
+  hasUsd: boolean;
+}
+
+/** Group and sum monetary entries into exact integer cents separated by `ARS` and `USD`. */
+export function sumByCurrency<T>(
+  items: readonly T[],
+  getEntry: (item: T) => { amount: string; currency: CurrencyCode } | null,
+): CurrencyTotals {
+  let arsCents = 0n;
+  let usdCents = 0n;
+  let hasArs = false;
+  let hasUsd = false;
+
+  for (const item of items) {
+    const entry = getEntry(item);
+    if (!entry) {
+      continue;
+    }
+    const cents = parseAmountToCents(entry.amount);
+    if (entry.currency === "USD") {
+      usdCents += cents;
+      hasUsd = true;
+    } else {
+      arsCents += cents;
+      hasArs = true;
+    }
+  }
+
+  return { arsCents, usdCents, hasArs, hasUsd };
+}
+
 /** Format integer cents into Argentine display notation (e.g. `"$ 12.500,50"` or `"US$ 100,00"`). */
 export function formatCents(cents: bigint, currency: CurrencyCode = "ARS"): string {
   const isNegative = cents < 0n;
@@ -103,4 +138,48 @@ export function formatMoney(amount: string, currency: CurrencyCode = "ARS"): str
 export function formatMoneyForInput(amount: string): string {
   const trimmed = amount.trim();
   return trimmed.endsWith(".00") ? trimmed.slice(0, -3) : trimmed;
+}
+
+const RATE_DECIMAL_PATTERN = /^\d{1,3}(?:\.\d{1,4})?$/;
+
+/**
+ * Validate and normalize a non-negative percentage input (`0` to `999.9999`, max 4 decimals)
+ * into a canonical decimal string accepted by FastAPI (`"15.5"`).
+ */
+export function parsePercentageInput(raw: string): MoneyParseResult {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: false, error: "Ingresá una tasa de interés (o 0 si es sin interés)." };
+  }
+
+  if (trimmed.startsWith("-")) {
+    return { ok: false, error: "La tasa de interés no puede ser negativa." };
+  }
+
+  const normalized = trimmed.replace(",", ".");
+  if (!RATE_DECIMAL_PATTERN.test(normalized)) {
+    return {
+      ok: false,
+      error: "Ingresá una tasa válida entre 0 y 999,9999 (hasta 4 decimales).",
+    };
+  }
+
+  const [integerPartRaw, fractionPart = ""] = normalized.split(".");
+  const integerPart = integerPartRaw.replace(/^0+(?=\d)/, "");
+  const canonical = fractionPart.length > 0 ? `${integerPart}.${fractionPart}` : integerPart;
+  return { ok: true, value: canonical };
+}
+
+/** Format an API percentage string (e.g. `"15.5000"`) for display/input (`"15,5%"` or `"15.5"`). */
+export function formatPercentageForInput(rate: string): string {
+  const trimmed = rate.trim();
+  if (!trimmed.includes(".")) {
+    return trimmed;
+  }
+  const stripped = trimmed.replace(/\.?0+$/, "");
+  return stripped || "0";
+}
+
+export function formatPercentageDisplay(rate: string): string {
+  return `${formatPercentageForInput(rate).replace(".", ",")}%`;
 }

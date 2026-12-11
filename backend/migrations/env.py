@@ -17,6 +17,7 @@ from core.db import BUSINESS_SCHEMA, Base
 from modules.auth import models as _auth_models  # noqa: F401
 from modules.categories import models as _categories_models  # noqa: F401
 from modules.fixed_expenses import models as _fixed_expenses_models  # noqa: F401
+from modules.installments import models as _installments_models  # noqa: F401
 from modules.movements import models as _movements_models  # noqa: F401
 
 config = context.config

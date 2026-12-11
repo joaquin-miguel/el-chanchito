@@ -4,6 +4,7 @@ import { AppLayout } from "@/app/AppLayout";
 import { LoginPage, ProtectedRoute } from "@/features/auth";
 import { DashboardPage } from "@/features/dashboard";
 import { FixedExpensesPage } from "@/features/fixed-expenses";
+import { InstallmentsPage } from "@/features/installments";
 import { MovementsPage } from "@/features/movements";
 
 export function AppRouter() {
@@ -17,6 +18,7 @@ export function AppRouter() {
             <Route index element={<DashboardPage />} />
             <Route path="movements" element={<MovementsPage />} />
             <Route path="fixed-expenses" element={<FixedExpensesPage />} />
+            <Route path="installments" element={<InstallmentsPage />} />
           </Route>
         </Route>
 

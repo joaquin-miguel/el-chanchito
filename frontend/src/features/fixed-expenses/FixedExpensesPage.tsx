@@ -1,12 +1,5 @@
 import { useMemo, useState } from "react";
-import {
-  AlertCircle,
-  CalendarClock,
-  ChevronLeft,
-  ChevronRight,
-  Plus,
-  Search,
-} from "lucide-react";
+import { AlertCircle, CalendarClock, Plus, Search } from "lucide-react";
 
 import { useCategoriesQuery } from "@/features/categories";
 import { getVigenciaStatus, type FixedExpense } from "@/features/fixed-expenses/api";
@@ -20,6 +13,7 @@ import {
 } from "@/features/fixed-expenses/queries";
 import { UpdateAmountDialog } from "@/features/fixed-expenses/UpdateAmountDialog";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
+import { MonthSelector } from "@/shared/components/MonthSelector";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
@@ -29,12 +23,9 @@ import {
   formatDisplayDate,
   formatMonthLabel,
   formatYearMonthStartIso,
-  isAtMaxMovementMonth,
-  isAtMinMovementMonth,
-  shiftYearMonth,
   type YearMonth,
 } from "@/shared/lib/dates";
-import { formatCents, formatMoney, sumAmountsInCents } from "@/shared/lib/money";
+import { formatCents, formatMoney, sumByCurrency } from "@/shared/lib/money";
 
 export function FixedExpensesPage() {
   const { todayIsoDate: todayIso, currentMonth: todayMonth } = useArtToday();
@@ -110,23 +101,14 @@ export function FixedExpensesPage() {
     return (allVersionsQuery.data ?? []).filter((item) => item.concepto.toLowerCase() === target);
   }, [allVersionsQuery.data, historyConcept]);
 
-  const monthlyTotals = useMemo(() => {
-    const arsAmounts: string[] = [];
-    const usdAmounts: string[] = [];
-    for (const item of filteredMonthly) {
-      if (item.moneda === "USD") {
-        usdAmounts.push(item.monto);
-      } else {
-        arsAmounts.push(item.monto);
-      }
-    }
-    return {
-      arsCents: sumAmountsInCents(arsAmounts),
-      usdCents: sumAmountsInCents(usdAmounts),
-      hasArs: arsAmounts.length > 0,
-      hasUsd: usdAmounts.length > 0,
-    };
-  }, [filteredMonthly]);
+  const monthlyTotals = useMemo(
+    () =>
+      sumByCurrency(filteredMonthly, (item) => ({
+        amount: item.monto,
+        currency: item.moneda,
+      })),
+    [filteredMonthly],
+  );
 
   const activeVersionsCount = useMemo(
     () =>
@@ -137,8 +119,6 @@ export function FixedExpensesPage() {
   const isCurrentMonth =
     selectedMonth.year === todayMonth.year && selectedMonth.month === todayMonth.month;
   const monthLabel = formatMonthLabel(selectedMonth);
-  const atMinMonth = isAtMinMovementMonth(selectedMonth);
-  const atMaxMonth = isAtMaxMovementMonth(selectedMonth);
   const hasActiveFilters = Boolean(categoryFilter || normalizedSearch);
   const defaultNewStartDate =
     !showAllVersions && !isCurrentMonth ? formatYearMonthStartIso(selectedMonth) : todayIso;
@@ -206,46 +186,12 @@ export function FixedExpensesPage() {
       {/* Period Navigation + Optional All-Versions Toggle */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         {!showAllVersions ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex shrink-0 items-center rounded-lg border border-border bg-card p-1 shadow-xs">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label="Mes anterior"
-                disabled={atMinMonth}
-                onClick={() => setSelectedMonth((prev) => shiftYearMonth(prev, -1))}
-              >
-                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <span className="min-w-36 px-2 text-center text-sm font-medium text-foreground">
-                {monthLabel}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8"
-                aria-label="Mes siguiente"
-                disabled={atMaxMonth}
-                onClick={() => setSelectedMonth((prev) => shiftYearMonth(prev, 1))}
-              >
-                <ChevronRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
-            </div>
-
-            {!isCurrentMonth && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setSelectedMonth(todayMonth)}
-              >
-                Mes actual
-              </Button>
-            )}
-          </div>
+          <MonthSelector
+            selectedMonth={selectedMonth}
+            todayMonth={todayMonth}
+            onChange={setSelectedMonth}
+            todayButtonPosition="right"
+          />
         ) : (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             <CalendarClock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
