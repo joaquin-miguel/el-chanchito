@@ -17,7 +17,7 @@ Especificación completa: `docs/architecture_v2.md`. Hoja de ruta de tickets: `d
 
 ## 2. Stack fijo
 
-- **Base de datos:** PostgreSQL 16/17 (Docker local o nube vía `.env`), esquema `negocio`, roles de mínimo privilegio (`owner` solo para migraciones Alembic; `app_user` sin DDL para la API). **Sin `dbt`:** la analítica se resuelve en tiempo real con vistas y consultas SQL en `modules/analytics/`.
+- **Base de datos:** PostgreSQL 18 (18.7, Docker local o nube vía `.env`), esquema `negocio`, roles de mínimo privilegio (`owner` solo para migraciones Alembic; `app_user` sin DDL para la API). **Sin `dbt`:** la analítica se resuelve en tiempo real con vistas y consultas SQL en `modules/analytics/`.
 - **Backend:** Python 3.15+ (`uv`), FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono + `psycopg` 3), Alembic, `ruff`, `mypy --strict`, `pytest`.
 - **Frontend:** React + TypeScript + Vite, Tailwind CSS, shadcn/ui, TanStack Query, Recharts/ECharts (PWA), con tipos y cliente generados desde OpenAPI de FastAPI.
 - **Seguridad:** usuario dueño único (Argon2id, sin registro público), JWT Access corto + Refresh Token con rotación en cookie `HttpOnly` (preparado también para app móvil futura). **Nunca** tokens estáticos en el frontend ni secretos en el repositorio.
