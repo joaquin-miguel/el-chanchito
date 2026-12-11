@@ -27,7 +27,7 @@ Especificación completa: `docs/architecture_v2.md`. Hoja de ruta de tickets: `d
 - **Dinero:** siempre `Decimal` en Python y `NUMERIC(14, 2)` en PostgreSQL. **`float` está prohibido.**
 - **Fechas y hora:** zona horaria explícita `America/Argentina/Buenos_Aires` en todo el sistema; prohibidos los `datetime` naive.
 - **Idioma:** código, identificadores, docstrings y commits (Conventional Commits) en **inglés**; interfaz, documentación y nombres de tablas/columnas en **español**.
-- **Calidad:** funciones chicas con responsabilidad única, tipado estático estricto, excepciones de dominio explícitas (nunca silenciar errores) y cero números mágicos.
+- **Calidad:** funciones chicas con responsabilidad única, tipado estático estricto, excepciones de dominio explícitas (nunca silenciar errores) y cero números mágicos. Codigo limpio con buenas practicas y comentarios claros.
 
 ## 4. Modo de trabajo obligatorio (aprendizaje + criterio de empresa)
 
