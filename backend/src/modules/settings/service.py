@@ -20,30 +20,25 @@ from modules.settings.models import (
 
 @dataclass(frozen=True, slots=True)
 class UserPreferences:
-    """Typed snapshot of persisted application preferences."""
-
     dolar_referencia: ReferenceDollarType
     updated_at: datetime | None
 
 
 def validate_reference_dollar(raw_value: str) -> ReferenceDollarType:
-    """Ensure the reference dollar preference belongs to the allowed domain values."""
     normalized = raw_value.strip().lower()
     if normalized not in VALID_REFERENCE_DOLLARS:
-        allowed = ", ".join(VALID_REFERENCE_DOLLARS)
         raise ValidationDomainError(
-            f"Reference dollar must be one of: {allowed}.",
+            f"Reference dollar must be one of: {', '.join(VALID_REFERENCE_DOLLARS)}.",
             code="invalid_reference_dollar",
         )
     return normalized
 
 
 def get_preferences(session: Session) -> UserPreferences:
-    """Read current preferences, falling back to `mep` if the seed row is absent."""
+    """Read persisted preferences, defaulting to `mep` if absent."""
     row = repository.get_setting_by_key(session, clave=REFERENCE_DOLLAR_KEY)
     if row is None or row.valor not in VALID_REFERENCE_DOLLARS:
         return UserPreferences(dolar_referencia=DEFAULT_REFERENCE_DOLLAR, updated_at=None)
-
     return UserPreferences(
         dolar_referencia=row.valor,
         updated_at=clock.ensure_aware_art(row.updated_at),
@@ -51,26 +46,20 @@ def get_preferences(session: Session) -> UserPreferences:
 
 
 def get_reference_dollar(session: Session) -> ReferenceDollarType:
-    """Public cross-module helper returning the active reference dollar (`mep` or `oficial`)."""
+    """Cross-module helper returning the active reference dollar (`mep` or `oficial`)."""
     return get_preferences(session).dolar_referencia
 
 
-def update_preferences(
-    session: Session,
-    *,
-    dolar_referencia: str,
-) -> UserPreferences:
-    """Validate and persist updated user preferences."""
-    validated_dollar = validate_reference_dollar(dolar_referencia)
-    now = clock.now_art()
+def update_preferences(session: Session, *, dolar_referencia: str) -> UserPreferences:
+    validated = validate_reference_dollar(dolar_referencia)
     row = repository.upsert_setting(
         session,
         clave=REFERENCE_DOLLAR_KEY,
-        valor=validated_dollar,
-        updated_at=now,
+        valor=validated,
+        updated_at=clock.now_art(),
     )
     session.commit()
     return UserPreferences(
-        dolar_referencia=validated_dollar,
+        dolar_referencia=validated,
         updated_at=clock.ensure_aware_art(row.updated_at),
     )

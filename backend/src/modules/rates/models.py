@@ -24,10 +24,6 @@ from core.clock import now_art
 from core.db import Base
 from core.money import EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE
 
-CURRENCY_MAX_LENGTH = 3
-RATE_TYPE_MAX_LENGTH = 20
-SOURCE_MAX_LENGTH = 30
-
 RateCurrency = Literal["USD"]
 DollarRateType = Literal["mep", "oficial"]
 RateSource = Literal["dolarapi", "cache", "db_fallback"]
@@ -53,26 +49,20 @@ class ExchangeRate(Base):
 
     id_cotizacion: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     fecha: Mapped[date] = mapped_column(Date, nullable=False)
-    moneda: Mapped[str] = mapped_column(String(CURRENCY_MAX_LENGTH), nullable=False)
-    tipo: Mapped[str] = mapped_column(String(RATE_TYPE_MAX_LENGTH), nullable=False)
+    moneda: Mapped[str] = mapped_column(String(3), nullable=False)
+    tipo: Mapped[str] = mapped_column(String(20), nullable=False)
     compra: Mapped[Decimal | None] = mapped_column(
-        Numeric(EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE),
-        nullable=True,
-        default=None,
+        Numeric(EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE), nullable=True, default=None
     )
     venta: Mapped[Decimal] = mapped_column(
-        Numeric(EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE),
-        nullable=False,
+        Numeric(EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE), nullable=False
     )
     fuente: Mapped[str] = mapped_column(
-        String(SOURCE_MAX_LENGTH),
+        String(30),
         nullable=False,
         default=DOLARAPI_PROVIDER_NAME,
         server_default=text(f"'{DOLARAPI_PROVIDER_NAME}'"),
     )
     actualizado_en: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        default=now_art,
-        server_default=func.now(),
+        DateTime(timezone=True), nullable=False, default=now_art, server_default=func.now()
     )

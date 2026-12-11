@@ -221,10 +221,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List investments for a calendar month or full history (`include_all=true`) */
+        /** List investments */
         get: operations["list_investments_api_v1_investments_get"];
         put?: never;
-        /** Create a new investment operation */
+        /** Create investment */
         post: operations["create_investment_api_v1_investments_post"];
         delete?: never;
         options?: never;
@@ -242,11 +242,11 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete an investment operation */
+        /** Delete investment */
         delete: operations["delete_investment_api_v1_investments__id_inversion__delete"];
         options?: never;
         head?: never;
-        /** Partially update an existing investment operation */
+        /** Update investment */
         patch: operations["update_investment_api_v1_investments__id_inversion__patch"];
         trace?: never;
     };
@@ -329,7 +329,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List current USD quotes (MEP and Oficial) with TTL cache and DB fallback */
+        /** List current USD quotes */
         get: operations["list_rates_api_v1_rates_get"];
         put?: never;
         post?: never;
@@ -346,7 +346,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the current USD quote (defaults to configured dolar_referencia) */
+        /** Get current USD quote */
         get: operations["get_current_rate_api_v1_rates_current_get"];
         put?: never;
         post?: never;
@@ -363,7 +363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read user preferences (defaults to dolar_referencia='mep') */
+        /** Read user preferences */
         get: operations["get_settings_preferences_api_v1_settings_get"];
         put?: never;
         post?: never;
@@ -877,15 +877,9 @@ export interface components {
             /** Fecha Compra */
             fecha_compra?: string | null;
         };
-        /**
-         * InvestmentCreateRequest
-         * @description Payload submitted to `POST /api/v1/investments`.
-         */
+        /** InvestmentCreateRequest */
         InvestmentCreateRequest: {
-            /**
-             * Fecha
-             * @description Calendar date YYYY-MM-DD (defaults to today ART when omitted).
-             */
+            /** Fecha */
             fecha?: string | null;
             /**
              * Tipo
@@ -896,16 +890,10 @@ export interface components {
             monto_ars: number | string;
             /** Monto Usd */
             monto_usd: number | string;
-            /**
-             * Cotizacion
-             * @description Optional implied ARS/USD rate (derived as monto_ars / monto_usd if omitted).
-             */
+            /** Cotizacion */
             cotizacion?: (number | string) | null;
         };
-        /**
-         * InvestmentResponse
-         * @description Serialized investment operation returned by `/api/v1/investments`.
-         */
+        /** InvestmentResponse */
         InvestmentResponse: {
             /** Id Inversion */
             id_inversion: number;
@@ -926,10 +914,7 @@ export interface components {
             /** Cotizacion */
             cotizacion: string;
         };
-        /**
-         * InvestmentUpdateRequest
-         * @description Partial update payload submitted to `PATCH /api/v1/investments/{id_inversion}`.
-         */
+        /** InvestmentUpdateRequest */
         InvestmentUpdateRequest: {
             /** Fecha */
             fecha?: string | null;

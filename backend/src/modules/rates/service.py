@@ -1,4 +1,4 @@
-"""Use cases for exchange rates: DolarAPI fetch, 5-min TTL cache, daily snapshot, DB fallback."""
+"""Exchange rates use cases: DolarAPI fetch, 5-min TTL cache, daily snapshot, DB fallback."""
 
 from __future__ import annotations
 
@@ -31,15 +31,12 @@ from modules.rates.models import (
 from modules.settings import service as settings_service
 
 logger = logging.getLogger(__name__)
-
 type QuotesFetcher = Callable[[], dict[DollarRateType, DolarApiQuote]]
 type CacheKey = tuple[RateCurrency, DollarRateType]
 
 
 @dataclass(frozen=True, slots=True)
 class RateQuote:
-    """Exchange rate returned to routers and peer modules with provenance metadata."""
-
     fecha: date
     moneda: RateCurrency
     tipo: DollarRateType
@@ -53,8 +50,6 @@ class RateQuote:
 
 @dataclass(frozen=True, slots=True)
 class RatesOverview:
-    """All supported USD quotes together with the active reference dollar preference."""
-
     dolar_referencia: DollarRateType
     items: list[RateQuote]
 
@@ -68,7 +63,6 @@ class RateTtlCache:
         self._entries: dict[CacheKey, tuple[float, RateQuote]] = {}
 
     def get(self, key: CacheKey) -> RateQuote | None:
-        """Return a fresh cached quote marked with `source='cache'`, or None if missing/expired."""
         now = self._time_fn()
         with self._lock:
             entry = self._entries.get(key)
@@ -81,15 +75,12 @@ class RateTtlCache:
             return replace(quote, source="cache", is_fallback=False)
 
     def set(self, key: CacheKey, quote: RateQuote, *, ttl_seconds: int) -> None:
-        """Store a live quote for `ttl_seconds` (disabled when `ttl_seconds <= 0`)."""
         if ttl_seconds <= 0:
             return
-        expires_at = self._time_fn() + ttl_seconds
         with self._lock:
-            self._entries[key] = (expires_at, quote)
+            self._entries[key] = (self._time_fn() + ttl_seconds, quote)
 
     def clear(self) -> None:
-        """Drop all cached entries (used in tests or explicit resets)."""
         with self._lock:
             self._entries.clear()
 
@@ -98,24 +89,10 @@ _default_rate_cache = RateTtlCache()
 
 
 def clear_rates_cache() -> None:
-    """Clear the process-level in-memory exchange rate TTL cache."""
     _default_rate_cache.clear()
 
 
-def _validate_rate_type(raw_type: str) -> DollarRateType:
-    """Ensure the requested dollar rate type belongs to the supported domain set."""
-    normalized = raw_type.strip().lower()
-    if normalized not in VALID_DOLLAR_RATE_TYPES:
-        allowed = ", ".join(VALID_DOLLAR_RATE_TYPES)
-        raise ValidationDomainError(
-            f"Rate type must be one of: {allowed}.",
-            code="invalid_rate_type",
-        )
-    return normalized
-
-
 def _row_to_quote(row: ExchangeRate, *, source: RateSource, is_fallback: bool) -> RateQuote:
-    """Convert an ORM snapshot into a `RateQuote` with ART-aware timestamp."""
     return RateQuote(
         fecha=row.fecha,
         moneda=cast(RateCurrency, row.moneda),
@@ -129,61 +106,78 @@ def _row_to_quote(row: ExchangeRate, *, source: RateSource, is_fallback: bool) -
     )
 
 
-def _default_fetcher() -> dict[DollarRateType, DolarApiQuote]:
-    """Fetch quotes using the configured DolarAPI base URL and timeout."""
-    settings = get_settings()
-    return fetch_usd_quotes(
-        base_url=settings.dolarapi_base_url,
-        timeout_seconds=settings.dolarapi_timeout_seconds,
-    )
-
-
-def _fetch_and_persist_snapshots(
+def _resolve_rates(
     session: Session,
     *,
-    fetcher: QuotesFetcher,
-    cache: RateTtlCache,
-    ttl_seconds: int,
+    requested_types: tuple[DollarRateType, ...],
+    refresh: bool,
+    fetcher: QuotesFetcher | None,
+    cache: RateTtlCache | None,
+    ttl_seconds: int | None,
 ) -> dict[DollarRateType, RateQuote]:
-    """Fetch live quotes from DolarAPI, upsert today's ART daily snapshot, and warm TTL cache."""
-    upstream_quotes = fetcher()
-    snapshot_date = clock.today_art()
-    persisted: dict[DollarRateType, RateQuote] = {}
+    """Resolve requested USD quotes: TTL cache -> live DolarAPI (+ daily upsert) -> DB fallback."""
+    settings = get_settings()
+    active_cache = cache if cache is not None else _default_rate_cache
+    effective_ttl = ttl_seconds if ttl_seconds is not None else settings.rates_cache_ttl_seconds
+    today = clock.today_art()
+
+    if not refresh:
+        # Invalidate cache entries from a previous ART calendar day so each day gets its snapshot.
+        cached = {
+            t: quote
+            for t in requested_types
+            if (quote := active_cache.get((DEFAULT_RATE_CURRENCY, t))) is not None
+            and quote.fecha == today
+        }
+        if len(cached) == len(requested_types):
+            return cached
+
+    active_fetcher = fetcher or (
+        lambda: fetch_usd_quotes(
+            base_url=settings.dolarapi_base_url,
+            timeout_seconds=settings.dolarapi_timeout_seconds,
+        )
+    )
+    resolved: dict[DollarRateType, RateQuote] = {}
 
     try:
-        for rate_type, quote in upstream_quotes.items():
-            row = repository.upsert_daily_rate(
-                session,
-                fecha=snapshot_date,
-                moneda=quote.moneda,
-                tipo=rate_type,
-                compra=quote.compra,
-                venta=quote.venta,
-                fuente=DOLARAPI_PROVIDER_NAME,
-                actualizado_en=quote.actualizado_en,
+        upstream = active_fetcher()
+        try:
+            for rate_type, upstream_quote in upstream.items():
+                upserted = repository.upsert_daily_rate(
+                    session,
+                    fecha=today,
+                    moneda=upstream_quote.moneda,
+                    tipo=rate_type,
+                    compra=upstream_quote.compra,
+                    venta=upstream_quote.venta,
+                    fuente=DOLARAPI_PROVIDER_NAME,
+                    actualizado_en=upstream_quote.actualizado_en,
+                )
+                resolved[rate_type] = _row_to_quote(upserted, source="dolarapi", is_fallback=False)
+            session.commit()
+        except SQLAlchemyError:
+            session.rollback()
+            raise
+        for rate_type, live_quote in resolved.items():
+            active_cache.set(
+                (DEFAULT_RATE_CURRENCY, rate_type), live_quote, ttl_seconds=effective_ttl
             )
-            persisted[rate_type] = _row_to_quote(row, source="dolarapi", is_fallback=False)
-        session.commit()
-    except SQLAlchemyError:
-        session.rollback()
-        raise
+    except DolarApiError as exc:
+        logger.warning("DolarAPI unavailable; falling back to DB snapshots: %s", exc)
 
-    for rate_type, live_quote in persisted.items():
-        cache.set((DEFAULT_RATE_CURRENCY, rate_type), live_quote, ttl_seconds=ttl_seconds)
+    # DB fallbacks are intentionally never cached so recovery is immediate once DolarAPI returns.
+    for rate_type in requested_types:
+        if rate_type not in resolved:
+            saved_row = repository.get_latest_rate(
+                session, moneda=DEFAULT_RATE_CURRENCY, tipo=rate_type
+            )
+            if saved_row is not None:
+                resolved[rate_type] = _row_to_quote(
+                    saved_row, source="db_fallback", is_fallback=True
+                )
 
-    return persisted
-
-
-def _load_db_fallback(session: Session, *, tipo: DollarRateType) -> RateQuote | None:
-    """Load the latest persisted snapshot from `negocio.cotizaciones` when DolarAPI fails.
-
-    Fallback snapshots are intentionally never cached in memory so recovery is immediate
-    once DolarAPI becomes reachable again.
-    """
-    row = repository.get_latest_rate(session, moneda=DEFAULT_RATE_CURRENCY, tipo=tipo)
-    if row is None:
-        return None
-    return _row_to_quote(row, source="db_fallback", is_fallback=True)
+    return resolved
 
 
 def get_current_rate(
@@ -195,48 +189,32 @@ def get_current_rate(
     cache: RateTtlCache | None = None,
     ttl_seconds: int | None = None,
 ) -> RateQuote:
-    """Return the active USD quote (defaults to `settings.dolar_referencia`) with cache/fallback."""
-    target_type = (
-        _validate_rate_type(tipo)
-        if tipo is not None
-        else settings_service.get_reference_dollar(session)
-    )
-    active_cache = cache if cache is not None else _default_rate_cache
-    active_fetcher = fetcher if fetcher is not None else _default_fetcher
-    effective_ttl = (
-        ttl_seconds if ttl_seconds is not None else get_settings().rates_cache_ttl_seconds
-    )
+    """Return a single USD quote (defaults to `settings.dolar_referencia`)."""
+    if tipo is None:
+        target: DollarRateType = settings_service.get_reference_dollar(session)
+    else:
+        normalized = tipo.strip().lower()
+        if normalized not in VALID_DOLLAR_RATE_TYPES:
+            raise ValidationDomainError(
+                f"Rate type must be one of: {', '.join(VALID_DOLLAR_RATE_TYPES)}.",
+                code="invalid_rate_type",
+            )
+        target = normalized
 
-    if not refresh:
-        cached = active_cache.get((DEFAULT_RATE_CURRENCY, target_type))
-        if cached is not None:
-            return cached
-
-    try:
-        fresh_quotes = _fetch_and_persist_snapshots(
-            session,
-            fetcher=active_fetcher,
-            cache=active_cache,
-            ttl_seconds=effective_ttl,
+    resolved = _resolve_rates(
+        session,
+        requested_types=(target,),
+        refresh=refresh,
+        fetcher=fetcher,
+        cache=cache,
+        ttl_seconds=ttl_seconds,
+    )
+    if target not in resolved:
+        raise ServiceUnavailableError(
+            f"Exchange rate '{target}' is unavailable: DolarAPI failed and no snapshot exists.",
+            code="rates_unavailable",
         )
-        if target_type in fresh_quotes:
-            return fresh_quotes[target_type]
-    except DolarApiError as exc:
-        logger.warning(
-            "DolarAPI unavailable for %s; falling back to DB snapshot: %s",
-            target_type,
-            exc,
-        )
-
-    fallback = _load_db_fallback(session, tipo=target_type)
-    if fallback is not None:
-        return fallback
-
-    raise ServiceUnavailableError(
-        f"Exchange rate '{target_type}' is unavailable: "
-        "DolarAPI failed and no saved snapshot exists.",
-        code="rates_unavailable",
-    )
+    return resolved[target]
 
 
 def list_current_rates(
@@ -247,47 +225,20 @@ def list_current_rates(
     cache: RateTtlCache | None = None,
     ttl_seconds: int | None = None,
 ) -> RatesOverview:
-    """Return all supported USD quotes (`mep`, `oficial`) alongside the active preference."""
+    """Return all supported USD quotes (`mep`, `oficial`) with the active reference preference."""
     reference_dollar = settings_service.get_reference_dollar(session)
-    active_cache = cache if cache is not None else _default_rate_cache
-    active_fetcher = fetcher if fetcher is not None else _default_fetcher
-    effective_ttl = (
-        ttl_seconds if ttl_seconds is not None else get_settings().rates_cache_ttl_seconds
+    resolved = _resolve_rates(
+        session,
+        requested_types=VALID_DOLLAR_RATE_TYPES,
+        refresh=refresh,
+        fetcher=fetcher,
+        cache=cache,
+        ttl_seconds=ttl_seconds,
     )
-
-    if not refresh:
-        cached_quotes: dict[DollarRateType, RateQuote] = {}
-        for rate_type in VALID_DOLLAR_RATE_TYPES:
-            cached = active_cache.get((DEFAULT_RATE_CURRENCY, rate_type))
-            if cached is not None:
-                cached_quotes[rate_type] = cached
-        if len(cached_quotes) == len(VALID_DOLLAR_RATE_TYPES):
-            return RatesOverview(
-                dolar_referencia=reference_dollar,
-                items=[cached_quotes[rate_type] for rate_type in VALID_DOLLAR_RATE_TYPES],
-            )
-
-    fresh_quotes: dict[DollarRateType, RateQuote] = {}
-    try:
-        fresh_quotes = _fetch_and_persist_snapshots(
-            session,
-            fetcher=active_fetcher,
-            cache=active_cache,
-            ttl_seconds=effective_ttl,
-        )
-    except DolarApiError as exc:
-        logger.warning("DolarAPI unavailable; falling back to DB snapshots: %s", exc)
-
-    items: list[RateQuote] = []
-    for rate_type in VALID_DOLLAR_RATE_TYPES:
-        quote = fresh_quotes.get(rate_type) or _load_db_fallback(session, tipo=rate_type)
-        if quote is not None:
-            items.append(quote)
-
+    items = [resolved[t] for t in VALID_DOLLAR_RATE_TYPES if t in resolved]
     if not items:
         raise ServiceUnavailableError(
             "Exchange rates are unavailable: DolarAPI failed and no saved snapshots exist.",
             code="rates_unavailable",
         )
-
     return RatesOverview(dolar_referencia=reference_dollar, items=items)

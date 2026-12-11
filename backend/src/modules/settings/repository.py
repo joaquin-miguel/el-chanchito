@@ -12,19 +12,11 @@ from modules.settings.models import Setting
 
 
 def get_setting_by_key(session: Session, *, clave: str) -> Setting | None:
-    """Return the preference row for `clave`, or None if absent."""
-    stmt = select(Setting).where(Setting.clave == clave)
-    return session.scalar(stmt)
+    return session.scalar(select(Setting).where(Setting.clave == clave))
 
 
-def upsert_setting(
-    session: Session,
-    *,
-    clave: str,
-    valor: str,
-    updated_at: datetime,
-) -> Setting:
-    """Atomically insert or update a single preference key in `negocio.configuracion`."""
+def upsert_setting(session: Session, *, clave: str, valor: str, updated_at: datetime) -> Setting:
+    """Atomically insert or update a preference key in `negocio.configuracion`."""
     stmt = (
         pg_insert(Setting)
         .values(clave=clave, valor=valor, updated_at=updated_at)

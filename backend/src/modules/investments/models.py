@@ -10,14 +10,7 @@ from sqlalchemy import CheckConstraint, Date, Index, Integer, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.db import Base
-from core.money import (
-    EXCHANGE_RATE_PRECISION,
-    EXCHANGE_RATE_SCALE,
-    MONEY_PRECISION,
-    MONEY_SCALE,
-)
-
-INVESTMENT_TYPE_MAX_LENGTH = 16
+from core.money import EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE, MONEY_PRECISION, MONEY_SCALE
 
 InvestmentType = Literal["compra_usd", "venta_usd", "otro"]
 VALID_INVESTMENT_TYPES: tuple[InvestmentType, ...] = ("compra_usd", "venta_usd", "otro")
@@ -37,16 +30,13 @@ class Investment(Base):
 
     id_inversion: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     fecha: Mapped[date] = mapped_column(Date, nullable=False)
-    tipo: Mapped[str] = mapped_column(String(INVESTMENT_TYPE_MAX_LENGTH), nullable=False)
+    tipo: Mapped[str] = mapped_column(String(16), nullable=False)
     monto_ars: Mapped[Decimal] = mapped_column(
-        Numeric(MONEY_PRECISION, MONEY_SCALE),
-        nullable=False,
+        Numeric(MONEY_PRECISION, MONEY_SCALE), nullable=False
     )
     monto_usd: Mapped[Decimal] = mapped_column(
-        Numeric(MONEY_PRECISION, MONEY_SCALE),
-        nullable=False,
+        Numeric(MONEY_PRECISION, MONEY_SCALE), nullable=False
     )
     cotizacion: Mapped[Decimal] = mapped_column(
-        Numeric(EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE),
-        nullable=False,
+        Numeric(EXCHANGE_RATE_PRECISION, EXCHANGE_RATE_SCALE), nullable=False
     )

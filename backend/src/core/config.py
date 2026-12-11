@@ -78,10 +78,10 @@ class Settings(BaseSettings):
     @field_validator("dolarapi_base_url")
     @classmethod
     def validate_dolarapi_base_url(cls, value: str) -> str:
-        """Normalize the DolarAPI base URL by stripping whitespace and trailing slashes."""
+        """Require an HTTP(S) base URL and strip trailing slashes (blocks `file://` in urllib)."""
         cleaned = value.strip().rstrip("/")
-        if not cleaned:
-            raise ValueError("DOLARAPI_BASE_URL must not be empty.")
+        if not cleaned.startswith(("http://", "https://")):
+            raise ValueError("DOLARAPI_BASE_URL must start with http:// or https://.")
         return cleaned
 
     @field_validator("dolarapi_timeout_seconds")
@@ -102,13 +102,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:
-        """Reject the placeholder JWT secret from .env.example when running in production."""
+        """Reject placeholder JWT secrets and non-HTTPS DolarAPI URLs in production."""
         if self.app_env == "production" and self.jwt_secret_key.lower().startswith(
             PLACEHOLDER_SECRET_PREFIX
         ):
             raise ValueError(
                 "JWT_SECRET_KEY must be replaced with a real random secret in production."
             )
+        if self.app_env == "production" and not self.dolarapi_base_url.startswith("https://"):
+            raise ValueError("DOLARAPI_BASE_URL must use https:// in production.")
         return self
 
     @property

@@ -11,31 +11,25 @@ from sqlalchemy.orm import Session
 from modules.investments.models import Investment, InvestmentType
 
 
-def list_investments_by_date_range(
+def list_investments(
     session: Session,
     *,
-    start_date: date,
-    end_date: date,
+    start_date: date | None = None,
+    end_date: date | None = None,
 ) -> list[Investment]:
-    """Return investments in the half-open date range `[start_date, end_date)`, newest first."""
-    stmt = (
-        select(Investment)
-        .where(Investment.fecha >= start_date, Investment.fecha < end_date)
-        .order_by(Investment.fecha.desc(), Investment.id_inversion.desc())
+    """List investments newest first, optionally constrained to `[start_date, end_date)`."""
+    stmt = select(Investment)
+    if start_date is not None and end_date is not None:
+        stmt = stmt.where(Investment.fecha >= start_date, Investment.fecha < end_date)
+    return list(
+        session.scalars(
+            stmt.order_by(Investment.fecha.desc(), Investment.id_inversion.desc())
+        ).all()
     )
-    return list(session.scalars(stmt).all())
-
-
-def list_all_investments(session: Session) -> list[Investment]:
-    """Return all investments ordered newest first."""
-    stmt = select(Investment).order_by(Investment.fecha.desc(), Investment.id_inversion.desc())
-    return list(session.scalars(stmt).all())
 
 
 def get_investment_by_id(session: Session, *, investment_id: int) -> Investment | None:
-    """Return an investment row by primary key, or None if absent."""
-    stmt = select(Investment).where(Investment.id_inversion == investment_id)
-    return session.scalar(stmt)
+    return session.scalar(select(Investment).where(Investment.id_inversion == investment_id))
 
 
 def create_investment(
@@ -47,7 +41,6 @@ def create_investment(
     monto_usd: Decimal,
     cotizacion: Decimal,
 ) -> Investment:
-    """Stage a new investment row and flush so PK and DB check constraints execute."""
     investment = Investment(
         fecha=fecha,
         tipo=tipo,
@@ -60,13 +53,6 @@ def create_investment(
     return investment
 
 
-def save_investment(session: Session, *, investment: Investment) -> Investment:
-    """Flush pending in-place updates on an existing investment row."""
-    session.flush()
-    return investment
-
-
 def delete_investment(session: Session, *, investment: Investment) -> None:
-    """Stage deletion of an investment row and flush."""
     session.delete(investment)
     session.flush()

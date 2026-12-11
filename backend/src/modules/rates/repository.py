@@ -52,12 +52,9 @@ def upsert_daily_rate(
 
 
 def get_latest_rate(
-    session: Session,
-    *,
-    moneda: RateCurrency,
-    tipo: DollarRateType,
+    session: Session, *, moneda: RateCurrency, tipo: DollarRateType
 ) -> ExchangeRate | None:
-    """Return the most recent saved snapshot for `(moneda, tipo)` to serve as DB fallback."""
+    """Return the most recent persisted snapshot for `(moneda, tipo)`."""
     stmt = (
         select(ExchangeRate)
         .where(ExchangeRate.moneda == moneda, ExchangeRate.tipo == tipo)

@@ -15,24 +15,15 @@ from modules.rates.schemas import RateQuoteResponse, RatesOverviewResponse
 rates_router = APIRouter(prefix="/rates", tags=["rates"])
 
 
-@rates_router.get(
-    "",
-    response_model=RatesOverviewResponse,
-    summary="List current USD quotes (MEP and Oficial) with TTL cache and DB fallback",
-)
+@rates_router.get("", response_model=RatesOverviewResponse, summary="List current USD quotes")
 def list_rates(
     db: Annotated[Session, Depends(get_db)],
     refresh: Annotated[bool, Query()] = False,
 ) -> RatesOverviewResponse:
-    overview = service.list_current_rates(db, refresh=refresh)
-    return RatesOverviewResponse.model_validate(overview)
+    return RatesOverviewResponse.model_validate(service.list_current_rates(db, refresh=refresh))
 
 
-@rates_router.get(
-    "/current",
-    response_model=RateQuoteResponse,
-    summary="Get the current USD quote (defaults to configured dolar_referencia)",
-)
+@rates_router.get("/current", response_model=RateQuoteResponse, summary="Get current USD quote")
 def get_current_rate(
     db: Annotated[Session, Depends(get_db)],
     tipo: Annotated[DollarRateType | None, Query()] = None,

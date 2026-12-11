@@ -29,20 +29,9 @@ class Setting(Base):
         CheckConstraint("btrim(valor) <> ''", name="valor_not_blank"),
     )
 
-    id_configuracion: Mapped[int] = mapped_column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-    )
-    clave: Mapped[str] = mapped_column(
-        String(SETTING_KEY_MAX_LENGTH),
-        nullable=False,
-        unique=True,
-    )
-    valor: Mapped[str] = mapped_column(
-        String(SETTING_VALUE_MAX_LENGTH),
-        nullable=False,
-    )
+    id_configuracion: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    clave: Mapped[str] = mapped_column(String(SETTING_KEY_MAX_LENGTH), nullable=False, unique=True)
+    valor: Mapped[str] = mapped_column(String(SETTING_VALUE_MAX_LENGTH), nullable=False)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

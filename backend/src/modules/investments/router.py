@@ -17,38 +17,31 @@ from modules.investments.schemas import (
     InvestmentUpdateRequest,
 )
 
-MIN_FILTER_MONTH = 1
-MAX_FILTER_MONTH = 12
-
 investments_router = APIRouter(prefix="/investments", tags=["investments"])
 
 
-@investments_router.get(
-    "",
-    response_model=list[InvestmentResponse],
-    summary="List investments for a calendar month or full history (`include_all=true`)",
-)
+@investments_router.get("", response_model=list[InvestmentResponse], summary="List investments")
 def list_investments(
     db: Annotated[Session, Depends(get_db)],
     year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
-    month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
+    month: Annotated[int | None, Query(ge=1, le=12)] = None,
     include_all: Annotated[bool, Query()] = False,
 ) -> list[InvestmentResponse]:
-    investments = service.list_investments(db, year=year, month=month, include_all=include_all)
-    return [InvestmentResponse.model_validate(item) for item in investments]
+    items = service.list_investments(db, year=year, month=month, include_all=include_all)
+    return [InvestmentResponse.model_validate(item) for item in items]
 
 
 @investments_router.post(
     "",
     response_model=InvestmentResponse,
     status_code=status.HTTP_201_CREATED,
-    summary="Create a new investment operation",
+    summary="Create investment",
 )
 def create_investment(
     payload: InvestmentCreateRequest,
     db: Annotated[Session, Depends(get_db)],
 ) -> InvestmentResponse:
-    investment = service.create_investment(
+    item = service.create_investment(
         db,
         fecha=payload.fecha,
         tipo=payload.tipo,
@@ -56,13 +49,11 @@ def create_investment(
         monto_usd=payload.monto_usd,
         cotizacion=payload.cotizacion,
     )
-    return InvestmentResponse.model_validate(investment)
+    return InvestmentResponse.model_validate(item)
 
 
 @investments_router.patch(
-    "/{id_inversion}",
-    response_model=InvestmentResponse,
-    summary="Partially update an existing investment operation",
+    "/{id_inversion}", response_model=InvestmentResponse, summary="Update investment"
 )
 def update_investment(
     id_inversion: Annotated[int, Path(ge=1)],
@@ -70,7 +61,7 @@ def update_investment(
     db: Annotated[Session, Depends(get_db)],
 ) -> InvestmentResponse:
     provided = payload.model_fields_set
-    investment = service.update_investment(
+    item = service.update_investment(
         db,
         investment_id=id_inversion,
         fecha=payload.fecha if "fecha" in provided else UNSET,
@@ -79,13 +70,11 @@ def update_investment(
         monto_usd=payload.monto_usd if "monto_usd" in provided else UNSET,
         cotizacion=payload.cotizacion if "cotizacion" in provided else UNSET,
     )
-    return InvestmentResponse.model_validate(investment)
+    return InvestmentResponse.model_validate(item)
 
 
 @investments_router.delete(
-    "/{id_inversion}",
-    status_code=status.HTTP_204_NO_CONTENT,
-    summary="Delete an investment operation",
+    "/{id_inversion}", status_code=status.HTTP_204_NO_CONTENT, summary="Delete investment"
 )
 def delete_investment(
     id_inversion: Annotated[int, Path(ge=1)],

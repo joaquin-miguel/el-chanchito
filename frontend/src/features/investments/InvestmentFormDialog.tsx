@@ -3,13 +3,11 @@ import { AlertCircle, Loader2 } from "lucide-react";
 
 import {
   INVESTMENT_TYPE_LABELS,
+  useCreateInvestmentMutation,
+  useUpdateInvestmentMutation,
   type Investment,
   type InvestmentType,
 } from "@/features/investments/api";
-import {
-  useCreateInvestmentMutation,
-  useUpdateInvestmentMutation,
-} from "@/features/investments/queries";
 import { DOLLAR_RATE_LABELS, useCurrentRateQuery } from "@/features/rates";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
@@ -40,7 +38,7 @@ import {
   parseRateInput,
 } from "@/shared/lib/money";
 
-const INVESTMENT_TYPE_OPTIONS: readonly InvestmentType[] = ["compra_usd", "venta_usd", "otro"];
+const TYPES: readonly InvestmentType[] = ["compra_usd", "venta_usd", "otro"];
 
 interface InvestmentFormDialogProps {
   open: boolean;
@@ -49,171 +47,105 @@ interface InvestmentFormDialogProps {
   defaultDate?: string;
 }
 
-interface InvestmentFormFieldsProps {
-  investment: Investment | null;
-  defaultDate: string;
-  onClose: () => void;
-}
-
-function InvestmentFormFields({
+function InvestmentForm({
   investment,
   defaultDate,
   onClose,
-}: InvestmentFormFieldsProps) {
+}: {
+  investment: Investment | null;
+  defaultDate: string;
+  onClose: () => void;
+}) {
   const createMutation = useCreateInvestmentMutation();
   const updateMutation = useUpdateInvestmentMutation();
-  const currentRateQuery = useCurrentRateQuery();
+  const referenceQuote = useCurrentRateQuery().data;
   const isEditing = investment !== null;
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
 
-  const [tipo, setTipo] = useState<InvestmentType>(() => investment?.tipo ?? "compra_usd");
-  const [dateInput, setDateInput] = useState(() => investment?.fecha ?? defaultDate);
-  const [montoArsInput, setMontoArsInput] = useState(() =>
-    investment ? formatMoneyForInput(investment.monto_ars) : "",
-  );
-  const [montoUsdInput, setMontoUsdInput] = useState(() =>
-    investment ? formatMoneyForInput(investment.monto_usd) : "",
-  );
-  const [rateInput, setRateInput] = useState(() =>
-    investment ? formatRateForInput(investment.cotizacion) : "",
-  );
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const referenceQuote = currentRateQuery.data;
+  const [tipo, setTipo] = useState<InvestmentType>(investment?.tipo ?? "compra_usd");
+  const [fecha, setFecha] = useState(investment?.fecha ?? defaultDate);
+  const [montoArs, setMontoArs] = useState(investment ? formatMoneyForInput(investment.monto_ars) : "");
+  const [montoUsd, setMontoUsd] = useState(investment ? formatMoneyForInput(investment.monto_usd) : "");
+  const [cotizacion, setCotizacion] = useState(investment ? formatRateForInput(investment.cotizacion) : "");
+  const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    setErrorMessage(null);
+    setError(null);
 
-    if (!isIsoDateWithinMovementBounds(dateInput)) {
-      setErrorMessage(`Elegí una fecha válida entre ${MIN_MOVEMENT_YEAR} y ${MAX_MOVEMENT_YEAR}.`);
+    if (!isIsoDateWithinMovementBounds(fecha)) {
+      setError(`Elegí una fecha válida entre ${MIN_MOVEMENT_YEAR} y ${MAX_MOVEMENT_YEAR}.`);
       return;
     }
+    const ars = parseMoneyInput(montoArs);
+    if (!ars.ok) return setError(`Monto ARS: ${ars.error}`);
+    const usd = parseMoneyInput(montoUsd);
+    if (!usd.ok) return setError(`Monto USD: ${usd.error}`);
 
-    const parsedArs = parseMoneyInput(montoArsInput);
-    if (!parsedArs.ok) {
-      setErrorMessage(`Monto ARS: ${parsedArs.error}`);
-      return;
-    }
-
-    const parsedUsd = parseMoneyInput(montoUsdInput);
-    if (!parsedUsd.ok) {
-      setErrorMessage(`Monto USD: ${parsedUsd.error}`);
-      return;
-    }
-
-    const trimmedRate = rateInput.trim();
-    let canonicalRate: string | undefined;
-    if (trimmedRate || isEditing) {
-      const parsedRate = parseRateInput(trimmedRate);
-      if (!parsedRate.ok) {
-        setErrorMessage(parsedRate.error);
-        return;
-      }
-      canonicalRate = parsedRate.value;
+    let rateValue: string | undefined;
+    if (cotizacion.trim() || isEditing) {
+      const rate = parseRateInput(cotizacion);
+      if (!rate.ok) return setError(rate.error);
+      rateValue = rate.value;
     }
 
     try {
       if (isEditing) {
         await updateMutation.mutateAsync({
           id: investment.id_inversion,
-          payload: {
-            fecha: dateInput,
-            tipo,
-            monto_ars: parsedArs.value,
-            monto_usd: parsedUsd.value,
-            cotizacion: canonicalRate,
-          },
+          payload: { fecha, tipo, monto_ars: ars.value, monto_usd: usd.value, cotizacion: rateValue },
         });
       } else {
         await createMutation.mutateAsync({
-          fecha: dateInput,
+          fecha,
           tipo,
-          monto_ars: parsedArs.value,
-          monto_usd: parsedUsd.value,
-          ...(canonicalRate !== undefined ? { cotizacion: canonicalRate } : {}),
+          monto_ars: ars.value,
+          monto_usd: usd.value,
+          ...(rateValue !== undefined ? { cotizacion: rateValue } : {}),
         });
       }
       onClose();
-    } catch (error) {
-      setErrorMessage(
-        getApiErrorMessage(error, "No se pudo guardar la inversión. Revisá los datos."),
-      );
+    } catch (err) {
+      setError(getApiErrorMessage(err, "No se pudo guardar la inversión."));
     }
   }
 
   return (
-    <form onSubmit={(event) => void handleSubmit(event)} className="space-y-4">
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="investment-type">Tipo de operación</Label>
-          <Select
-            id="investment-type"
-            value={tipo}
-            disabled={isSubmitting}
-            onChange={(event) => setTipo(event.target.value as InvestmentType)}
-          >
-            {INVESTMENT_TYPE_OPTIONS.map((option) => (
-              <option key={option} value={option}>
-                {INVESTMENT_TYPE_LABELS[option]}
-              </option>
+          <Label htmlFor="inv-type">Tipo</Label>
+          <Select id="inv-type" value={tipo} disabled={isSubmitting} onChange={(e) => setTipo(e.target.value as InvestmentType)}>
+            {TYPES.map((t) => (
+              <option key={t} value={t}>{INVESTMENT_TYPE_LABELS[t]}</option>
             ))}
           </Select>
         </div>
-
         <div className="space-y-1.5">
-          <Label htmlFor="investment-date">Fecha</Label>
-          <Input
-            id="investment-date"
-            type="date"
-            min={MIN_MOVEMENT_DATE}
-            max={MAX_MOVEMENT_DATE}
-            value={dateInput}
-            disabled={isSubmitting}
-            required
-            onChange={(event) => setDateInput(event.target.value)}
-          />
+          <Label htmlFor="inv-date">Fecha</Label>
+          <Input id="inv-date" type="date" min={MIN_MOVEMENT_DATE} max={MAX_MOVEMENT_DATE} value={fecha} disabled={isSubmitting} required onChange={(e) => setFecha(e.target.value)} />
         </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="investment-ars">Monto en ARS ($)</Label>
-          <Input
-            id="investment-ars"
-            inputMode="decimal"
-            placeholder="Ej. 120000"
-            value={montoArsInput}
-            disabled={isSubmitting}
-            required
-            onChange={(event) => setMontoArsInput(event.target.value)}
-          />
+          <Label htmlFor="inv-ars">Monto ARS ($)</Label>
+          <Input id="inv-ars" inputMode="decimal" placeholder="120000" value={montoArs} disabled={isSubmitting} required onChange={(e) => setMontoArs(e.target.value)} />
         </div>
-
         <div className="space-y-1.5">
-          <Label htmlFor="investment-usd">Monto en USD (US$)</Label>
-          <Input
-            id="investment-usd"
-            inputMode="decimal"
-            placeholder="Ej. 100"
-            value={montoUsdInput}
-            disabled={isSubmitting}
-            required
-            onChange={(event) => setMontoUsdInput(event.target.value)}
-          />
+          <Label htmlFor="inv-usd">Monto USD (US$)</Label>
+          <Input id="inv-usd" inputMode="decimal" placeholder="100" value={montoUsd} disabled={isSubmitting} required onChange={(e) => setMontoUsd(e.target.value)} />
         </div>
       </div>
 
       <div className="space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Label htmlFor="investment-rate">
-            Cotización ARS/USD {isEditing ? "" : "(opcional)"}
-          </Label>
+          <Label htmlFor="inv-rate">Cotización ARS/USD {!isEditing && "(opcional)"}</Label>
           {referenceQuote && (
             <button
               type="button"
               disabled={isSubmitting}
-              onClick={() => setRateInput(formatRateForInput(referenceQuote.venta))}
+              onClick={() => setCotizacion(formatRateForInput(referenceQuote.venta))}
               className="text-xs font-medium text-primary hover:underline"
             >
               Usar {DOLLAR_RATE_LABELS[referenceQuote.tipo]} ({formatRate(referenceQuote.venta)})
@@ -221,29 +153,20 @@ function InvestmentFormFields({
           )}
         </div>
         <Input
-          id="investment-rate"
+          id="inv-rate"
           inputMode="decimal"
-          placeholder={isEditing ? "Ej. 1195,50" : "Auto: ARS / USD"}
-          value={rateInput}
+          placeholder={isEditing ? "1195,50" : "Auto: ARS / USD"}
+          value={cotizacion}
           disabled={isSubmitting}
           required={isEditing}
-          onChange={(event) => setRateInput(event.target.value)}
+          onChange={(e) => setCotizacion(e.target.value)}
         />
-        {!isEditing && (
-          <p className="text-xs text-muted-foreground">
-            Si lo dejás vacío se calcula automáticamente como ARS / USD con redondeo exacto.
-          </p>
-        )}
       </div>
 
-      {errorMessage && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{errorMessage}</span>
-        </div>
+      {error && (
+        <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+          <AlertCircle className="h-4 w-4 shrink-0" /> {error}
+        </p>
       )}
 
       <DialogFooter>
@@ -251,16 +174,8 @@ function InvestmentFormFields({
           Cancelar
         </Button>
         <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Guardando…
-            </>
-          ) : isEditing ? (
-            "Guardar cambios"
-          ) : (
-            "Guardar inversión"
-          )}
+          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+          {isEditing ? "Guardar cambios" : "Guardar"}
         </Button>
       </DialogFooter>
     </form>
@@ -273,24 +188,19 @@ export function InvestmentFormDialog({
   investment,
   defaultDate,
 }: InvestmentFormDialogProps) {
-  const resolvedDefaultDate = defaultDate ?? getTodayArtIsoDate();
-  const formKey = investment ? `edit-${investment.id_inversion}` : `new-${resolvedDefaultDate}`;
-
+  const resolvedDate = defaultDate ?? getTodayArtIsoDate();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{investment ? "Editar inversión" : "Nueva inversión"}</DialogTitle>
-          <DialogDescription>
-            Registrá compras/ventas de USD u otras operaciones expresadas en ARS y USD.
-          </DialogDescription>
+          <DialogDescription>Operación expresada en ARS, USD y cotización.</DialogDescription>
         </DialogHeader>
-
         {open && (
-          <InvestmentFormFields
-            key={formKey}
+          <InvestmentForm
+            key={investment ? `edit-${investment.id_inversion}` : `new-${resolvedDate}`}
             investment={investment}
-            defaultDate={resolvedDefaultDate}
+            defaultDate={resolvedDate}
             onClose={() => onOpenChange(false)}
           />
         )}

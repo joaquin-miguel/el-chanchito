@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -17,62 +18,32 @@ from core.money import (
 )
 from modules.investments.models import InvestmentType
 
+PositiveMoney = Annotated[
+    StrictMoneyDecimal, Field(gt=0, max_digits=MONEY_PRECISION, decimal_places=MONEY_SCALE)
+]
+PositiveRate = Annotated[
+    StrictMoneyDecimal,
+    Field(gt=0, max_digits=EXCHANGE_RATE_PRECISION, decimal_places=EXCHANGE_RATE_SCALE),
+]
+
 
 class InvestmentCreateRequest(BaseModel):
-    """Payload submitted to `POST /api/v1/investments`."""
-
-    fecha: StrictCalendarDate | None = Field(
-        default=None,
-        description="Calendar date YYYY-MM-DD (defaults to today ART when omitted).",
-    )
+    fecha: StrictCalendarDate | None = None
     tipo: InvestmentType
-    monto_ars: StrictMoneyDecimal = Field(
-        gt=0,
-        max_digits=MONEY_PRECISION,
-        decimal_places=MONEY_SCALE,
-    )
-    monto_usd: StrictMoneyDecimal = Field(
-        gt=0,
-        max_digits=MONEY_PRECISION,
-        decimal_places=MONEY_SCALE,
-    )
-    cotizacion: StrictMoneyDecimal | None = Field(
-        default=None,
-        gt=0,
-        max_digits=EXCHANGE_RATE_PRECISION,
-        decimal_places=EXCHANGE_RATE_SCALE,
-        description="Optional implied ARS/USD rate (derived as monto_ars / monto_usd if omitted).",
-    )
+    monto_ars: PositiveMoney
+    monto_usd: PositiveMoney
+    cotizacion: PositiveRate | None = None
 
 
 class InvestmentUpdateRequest(BaseModel):
-    """Partial update payload submitted to `PATCH /api/v1/investments/{id_inversion}`."""
-
     fecha: StrictCalendarDate | None = None
     tipo: InvestmentType | None = None
-    monto_ars: StrictMoneyDecimal | None = Field(
-        default=None,
-        gt=0,
-        max_digits=MONEY_PRECISION,
-        decimal_places=MONEY_SCALE,
-    )
-    monto_usd: StrictMoneyDecimal | None = Field(
-        default=None,
-        gt=0,
-        max_digits=MONEY_PRECISION,
-        decimal_places=MONEY_SCALE,
-    )
-    cotizacion: StrictMoneyDecimal | None = Field(
-        default=None,
-        gt=0,
-        max_digits=EXCHANGE_RATE_PRECISION,
-        decimal_places=EXCHANGE_RATE_SCALE,
-    )
+    monto_ars: PositiveMoney | None = None
+    monto_usd: PositiveMoney | None = None
+    cotizacion: PositiveRate | None = None
 
 
 class InvestmentResponse(BaseModel):
-    """Serialized investment operation returned by `/api/v1/investments`."""
-
     model_config = ConfigDict(from_attributes=True)
 
     id_inversion: int
