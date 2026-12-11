@@ -1,0 +1,177 @@
+/**
+ * Calendar date helpers anchored strictly to `America/Argentina/Buenos_Aires` (ART).
+ *
+ * Never use `new Date().toISOString().slice(0, 10)` (shifts to tomorrow after 21:00 ART)
+ * or `new Date("YYYY-MM-DD")` (parses as UTC midnight and shifts to yesterday in ART).
+ */
+
+export const APP_TIMEZONE = "America/Argentina/Buenos_Aires";
+export const MIN_MOVEMENT_YEAR = 1900;
+export const MAX_MOVEMENT_YEAR = 2100;
+export const MIN_MOVEMENT_DATE = `${MIN_MOVEMENT_YEAR}-01-01`;
+export const MAX_MOVEMENT_DATE = `${MAX_MOVEMENT_YEAR}-12-31`;
+
+const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 86_400_000;
+const SOFT_WARNING_THRESHOLD_DAYS = 365;
+
+const SPANISH_MONTHS: readonly string[] = [
+  "Enero",
+  "Febrero",
+  "Marzo",
+  "Abril",
+  "Mayo",
+  "Junio",
+  "Julio",
+  "Agosto",
+  "Septiembre",
+  "Octubre",
+  "Noviembre",
+  "Diciembre",
+];
+
+const SPANISH_SHORT_MONTHS: readonly string[] = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "sep",
+  "oct",
+  "nov",
+  "dic",
+];
+
+export interface YearMonth {
+  year: number;
+  month: number; // 1..12
+}
+
+const artIsoFormatter = new Intl.DateTimeFormat("en-CA", {
+  timeZone: APP_TIMEZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+});
+
+/** Return today's calendar date in Argentina time (`YYYY-MM-DD`). */
+export function getTodayArtIsoDate(referenceDate: Date = new Date()): string {
+  return artIsoFormatter.format(referenceDate);
+}
+
+/** Return the current calendar `{ year, month }` in Argentina time. */
+export function getCurrentArtMonth(referenceDate: Date = new Date()): YearMonth {
+  const parts = parseIsoDateParts(getTodayArtIsoDate(referenceDate));
+  if (!parts) {
+    throw new Error("Failed to resolve current ART calendar date.");
+  }
+  return { year: parts.year, month: parts.month };
+}
+
+/** Shift `{ year, month }` forward or backward while clamping to backend `1900..2100` bounds. */
+export function shiftYearMonth(current: YearMonth, deltaMonths: number): YearMonth {
+  const zeroBasedMonth = current.year * 12 + (current.month - 1) + deltaMonths;
+  const minMonthIndex = MIN_MOVEMENT_YEAR * 12;
+  const maxMonthIndex = MAX_MOVEMENT_YEAR * 12 + 11;
+  const clamped = Math.min(maxMonthIndex, Math.max(minMonthIndex, zeroBasedMonth));
+  const year = Math.floor(clamped / 12);
+  const month = (clamped % 12) + 1;
+  return { year, month };
+}
+
+export function isAtMinMovementMonth({ year, month }: YearMonth): boolean {
+  return year <= MIN_MOVEMENT_YEAR && month <= 1;
+}
+
+export function isAtMaxMovementMonth({ year, month }: YearMonth): boolean {
+  return year >= MAX_MOVEMENT_YEAR && month >= 12;
+}
+
+/** Validate that an ISO date string is a real calendar date within `1900-01-01..2100-12-31`. */
+export function isIsoDateWithinMovementBounds(isoDate: string): boolean {
+  const parts = parseIsoDateParts(isoDate);
+  if (!parts || isoDateToUtcDayNumber(isoDate) === null) {
+    return false;
+  }
+  return parts.year >= MIN_MOVEMENT_YEAR && parts.year <= MAX_MOVEMENT_YEAR;
+}
+
+/** Format `{ year, month }` for UI headings (e.g. `"Diciembre 2026"`). */
+export function formatMonthLabel({ year, month }: YearMonth): string {
+  const name = SPANISH_MONTHS[month - 1] ?? String(month);
+  return `${name} ${year}`;
+}
+
+/** Format an ISO calendar date (`YYYY-MM-DD`) as `DD/MM/YYYY` without timezone conversion. */
+export function formatDisplayDate(isoDate: string): string {
+  const parts = parseIsoDateParts(isoDate);
+  if (!parts) {
+    return isoDate;
+  }
+  const day = String(parts.day).padStart(2, "0");
+  const month = String(parts.month).padStart(2, "0");
+  return `${day}/${month}/${parts.year}`;
+}
+
+/** Format an ISO calendar date (`YYYY-MM-DD`) compactly for mobile cards (e.g. `"11 dic"`). */
+export function formatShortDisplayDate(isoDate: string): string {
+  const parts = parseIsoDateParts(isoDate);
+  if (!parts) {
+    return isoDate;
+  }
+  const shortMonth = SPANISH_SHORT_MONTHS[parts.month - 1] ?? String(parts.month);
+  return `${parts.day} ${shortMonth}`;
+}
+
+/**
+ * Return `true` when `isoDate` is strictly more than 1 year (365 days) behind or ahead of today ART.
+ * Used as a non-blocking UX hint while keeping the API open for historical entries (1900–2100).
+ */
+export function isDateFarFromToday(
+  isoDate: string,
+  todayIsoDate: string = getTodayArtIsoDate(),
+): boolean {
+  const targetDay = isoDateToUtcDayNumber(isoDate);
+  const todayDay = isoDateToUtcDayNumber(todayIsoDate);
+  if (targetDay === null || todayDay === null) {
+    return false;
+  }
+  return Math.abs(targetDay - todayDay) > SOFT_WARNING_THRESHOLD_DAYS;
+}
+
+function parseIsoDateParts(
+  isoDate: string,
+): { year: number; month: number; day: number } | null {
+  const match = ISO_DATE_PATTERN.exec(isoDate.trim());
+  if (!match) {
+    return null;
+  }
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+function isoDateToUtcDayNumber(isoDate: string): number | null {
+  const parts = parseIsoDateParts(isoDate);
+  if (!parts) {
+    return null;
+  }
+  const timestamp = Date.UTC(parts.year, parts.month - 1, parts.day);
+  // Reject invalid calendar dates like 2026-02-31 that Date.UTC silently overflows.
+  const check = new Date(timestamp);
+  if (
+    check.getUTCFullYear() !== parts.year ||
+    check.getUTCMonth() !== parts.month - 1 ||
+    check.getUTCDate() !== parts.day
+  ) {
+    return null;
+  }
+  return Math.floor(timestamp / MS_PER_DAY);
+}

@@ -1,0 +1,92 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+
+import {
+  createExpense,
+  createIncome,
+  deleteExpense,
+  deleteIncome,
+  fetchExpenses,
+  fetchIncomes,
+  updateExpense,
+  updateIncome,
+  type ExpenseListParams,
+  type IncomeCreate,
+  type IncomeListParams,
+  type IncomeUpdate,
+  type VariableExpenseCreate,
+  type VariableExpenseUpdate,
+} from "@/features/movements/api";
+
+export const movementKeys = {
+  all: ["movements"] as const,
+  expenses: () => [...movementKeys.all, "expenses"] as const,
+  expenseList: (params: ExpenseListParams) => [...movementKeys.expenses(), params] as const,
+  incomes: () => [...movementKeys.all, "incomes"] as const,
+  incomeList: (params: IncomeListParams) => [...movementKeys.incomes(), params] as const,
+};
+
+export function useExpensesQuery(params: ExpenseListParams) {
+  return useQuery({
+    queryKey: movementKeys.expenseList(params),
+    queryFn: () => fetchExpenses(params),
+  });
+}
+
+export function useCreateExpenseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: VariableExpenseCreate) => createExpense(payload),
+    onSuccess: () =>
+      // Invalidate all monthly expense views so cross-month entries update every screen immediately.
+      queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
+  });
+}
+
+export function useUpdateExpenseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: VariableExpenseUpdate }) =>
+      updateExpense(id, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
+  });
+}
+
+export function useDeleteExpenseMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteExpense(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
+  });
+}
+
+export function useIncomesQuery(params: IncomeListParams) {
+  return useQuery({
+    queryKey: movementKeys.incomeList(params),
+    queryFn: () => fetchIncomes(params),
+  });
+}
+
+export function useCreateIncomeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: IncomeCreate) => createIncome(payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: movementKeys.incomes() }),
+  });
+}
+
+export function useUpdateIncomeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: number; payload: IncomeUpdate }) =>
+      updateIncome(id, payload),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: movementKeys.incomes() }),
+  });
+}
+
+export function useDeleteIncomeMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteIncome(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: movementKeys.incomes() }),
+  });
+}
