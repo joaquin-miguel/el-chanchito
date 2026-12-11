@@ -9,6 +9,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.7",
     "sqlalchemy>=2.0,<3.0",
+    "uvicorn[standard]>=0.34",
 ]
 
 [dependency-groups]
@@ -38,6 +39,7 @@ mypy_path = "src"
 explicit_package_bases = true
 namespace_packages = true
 warn_unreachable = true
+plugins = ["pydantic.mypy"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
