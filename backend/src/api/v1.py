@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends
 from modules.auth.dependencies import require_authenticated_owner
 from modules.auth.router import protected_auth_router, public_auth_router
 from modules.categories.router import categories_router
+from modules.movements.router import movements_router
 
 API_V1_PREFIX = "/api/v1"
 
@@ -22,6 +23,7 @@ def build_api_v1_router() -> APIRouter:
     protected_router = APIRouter(dependencies=[Depends(require_authenticated_owner)])
     protected_router.include_router(protected_auth_router)
     protected_router.include_router(categories_router)
+    protected_router.include_router(movements_router)
     v1_router.include_router(protected_router)
 
     return v1_router
