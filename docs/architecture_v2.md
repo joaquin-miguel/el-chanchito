@@ -147,12 +147,12 @@ Todas las tablas viven en el esquema `negocio` de PostgreSQL. Toda clave primari
   3. Caso contrario, sin interés (`total financiado = monto_total`).
   - **Redondeo exacto a centavos:** se divide el total en centavos enteros (`divmod`) y el resto de centavos se reparte uno a uno en las primeras cuotas. La suma de todas las cuotas iguala exactamente el total financiado.
 - **Plan de ahorro de viajes (`trips/domain.py`):** convierte cada ítem a ARS (priorizando `tipo_cambio_manual` sobre cotización de mercado), separa `pagado` / `reservado` / `estimado`, calcula cuánto falta y cuánto ahorrar por mes según los meses restantes hasta `fecha_inicio`, cruzándolo con la capacidad de ahorro mensual actual.
-- **Analítica en tiempo real (`analytics`):**
-  1. Resumen mensual en vivo (ingresos ARS/USD, fijos ARS/USD, variables, cuotas del mes ARS/USD, total egresos, sobrante).
-  2. Evolución mensual de ingresos, egresos y capacidad de ahorro (ARS y valuado en USD).
-  3. Gasto por categoría filtrable por año/mes.
-  4. Calendario futuro de cuotas comprometidas.
-  5. Serie histórica unificada (movimientos de la app + `historico_gastos_mensuales`) con promedio móvil.
+- **Analítica en tiempo real (`analytics`):** respaldada por la vista SQL `negocio.v_cuotas_mensuales` (`WITH (security_invoker = true)`, versionada en Alembic, que replica al centavo la precedencia y el reparto de `installments/domain.py`) y consultas SQL parametrizadas con CTEs (`generate_series` + `DISTINCT ON` para SCD2 de `gastos_fijos` sin tope de fecha). Las equivalencias consolidadas (`*_ars_eq`, `*_usd_eq`) usan el dólar de referencia (`settings.dolar_referencia`): cotización vigente/caché para el mes actual o futuros y **exclusivamente el último snapshot guardado dentro de ese mismo mes** en `cotizaciones` para meses pasados (`null` si no existía snapshot, sin arrastrar valores de otros meses ni el dólar de hoy):
+  1. `GET /api/v1/analytics/summary`: resumen mensual en vivo (ingresos ARS/USD, fijos ARS/USD, variables, cuotas del mes ARS/USD, total egresos, sobrante nativo y consolidado).
+  2. `GET /api/v1/analytics/evolution`: evolución mensual contigua (1–60 meses) de ingresos, egresos y ahorro en ARS/USD.
+  3. `GET /api/v1/analytics/categories`: gasto por categoría filtrable por mes o año (en el año en curso sin `month` aplica acumulado YTD enero → mes actual ART; en rangos multi-mes cada mes valúa sus egresos USD con su propia cotización de cierre y `cotizacion_usd` queda en `null`).
+  4. `GET /api/v1/analytics/committed-installments`: calendario futuro de cuotas comprometidas (1–120 meses, filtrable por categoría).
+  5. *(T4.2)* Serie histórica unificada (movimientos de la app + `historico_gastos_mensuales`) con promedio móvil.
 
 ---
 
