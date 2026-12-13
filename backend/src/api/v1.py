@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 
+from modules.analytics.router import analytics_router
 from modules.auth.dependencies import require_authenticated_owner
 from modules.auth.router import protected_auth_router, public_auth_router
 from modules.categories.router import categories_router
@@ -26,6 +27,7 @@ def build_api_v1_router() -> APIRouter:
 
     # Single centralized authentication guard applied once to every protected `/api/v1` module.
     protected_router = APIRouter(dependencies=[Depends(require_authenticated_owner)])
+    protected_router.include_router(analytics_router)
     protected_router.include_router(protected_auth_router)
     protected_router.include_router(categories_router)
     protected_router.include_router(fixed_expenses_router)

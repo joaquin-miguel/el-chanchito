@@ -23,6 +23,8 @@ MAX_EXCHANGE_RATE = Decimal("99999999.9999")
 type MoneyInput = Decimal | int | str
 CurrencyCode = Literal["ARS", "USD"]
 VALID_CURRENCIES: tuple[CurrencyCode, ...] = ("ARS", "USD")
+DollarRateType = Literal["mep", "oficial"]
+VALID_DOLLAR_RATE_TYPES: tuple[DollarRateType, ...] = ("mep", "oficial")
 
 
 def to_decimal(value: MoneyInput) -> Decimal:
