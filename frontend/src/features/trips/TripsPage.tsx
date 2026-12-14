@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertCircle,
   Calendar,
@@ -39,6 +39,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
+import { Label } from "@/shared/components/ui/label";
+import { Select } from "@/shared/components/ui/select";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import { formatDisplayDate } from "@/shared/lib/dates";
 import {
@@ -59,6 +61,12 @@ const STATUS_BADGE: Record<TripItemStatus, string> = {
   reservado: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
   estimado: "bg-secondary text-muted-foreground",
 };
+
+const ALL_YEARS_FILTER = "all";
+
+function getTripYear(trip: Pick<TripSummary, "fecha_inicio">): string {
+  return trip.fecha_inicio.slice(0, 4);
+}
 
 function formatDateRange(start: string, end: string | null): string {
   return end ? `${formatDisplayDate(start)} – ${formatDisplayDate(end)}` : formatDisplayDate(start);
@@ -142,6 +150,7 @@ function ErrorAlert({ message }: { message: string }) {
 
 export function TripsPage() {
   const { todayIsoDate } = useArtToday();
+  const [yearFilter, setYearFilter] = useState<string>(ALL_YEARS_FILTER);
   const [selectedTripId, setSelectedTripId] = useState<number | null>(null);
   const [tripDialogOpen, setTripDialogOpen] = useState(false);
   const [editingTrip, setEditingTrip] = useState<TripSummary | null>(null);
@@ -150,11 +159,37 @@ export function TripsPage() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
   const tripsQuery = useTripsQuery();
-  const trips = tripsQuery.data ?? [];
+  const trips = useMemo(() => tripsQuery.data ?? [], [tripsQuery.data]);
+
+  const yearOptions = useMemo(() => {
+    const countsByYear = new Map<string, number>();
+    for (const trip of trips) {
+      const year = getTripYear(trip);
+      countsByYear.set(year, (countsByYear.get(year) ?? 0) + 1);
+    }
+    return [...countsByYear.entries()]
+      .sort(([yearA], [yearB]) => yearB.localeCompare(yearA))
+      .map(([year, count]) => ({ year, count }));
+  }, [trips]);
+
+  // Fall back to "all" if the previously selected year no longer has trips (e.g. after deletion).
+  const effectiveYearFilter =
+    yearFilter !== ALL_YEARS_FILTER && yearOptions.some((option) => option.year === yearFilter)
+      ? yearFilter
+      : ALL_YEARS_FILTER;
+
+  const filteredTrips = useMemo(
+    () =>
+      effectiveYearFilter === ALL_YEARS_FILTER
+        ? trips
+        : trips.filter((trip) => getTripYear(trip) === effectiveYearFilter),
+    [trips, effectiveYearFilter],
+  );
+
   const activeTripId =
-    selectedTripId !== null && trips.some((t) => t.id_viaje === selectedTripId)
+    selectedTripId !== null && filteredTrips.some((t) => t.id_viaje === selectedTripId)
       ? selectedTripId
-      : (trips[0]?.id_viaje ?? null);
+      : (filteredTrips[0]?.id_viaje ?? null);
 
   const detailQuery = useTripDetailQuery(activeTripId);
   const deleteTripMutation = useDeleteTripMutation();
@@ -209,57 +244,61 @@ export function TripsPage() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {trips.map((trip) => {
-              const isSelected = trip.id_viaje === activeTripId;
-              const progressNum = Math.min(100, Math.max(0, Number(trip.plan.progreso_pct ?? 0)));
-              return (
-                <button
-                  key={trip.id_viaje}
-                  type="button"
-                  onClick={() => setSelectedTripId(trip.id_viaje)}
-                  className={cn(
-                    "flex flex-col justify-between gap-3 rounded-xl border bg-card p-4 text-left transition-all",
-                    isSelected
-                      ? "border-primary ring-2 ring-primary/20"
-                      : "border-border hover:border-primary/40",
-                  )}
+          <Card>
+            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
+              <div className="space-y-1.5 sm:w-44">
+                <Label htmlFor="trip-year-filter" className="text-xs text-muted-foreground">
+                  Año
+                </Label>
+                <Select
+                  id="trip-year-filter"
+                  value={effectiveYearFilter}
+                  onChange={(event) => setYearFilter(event.target.value)}
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="truncate text-sm font-semibold text-foreground">{trip.nombre}</p>
-                      <FeasibilityPill plan={trip.plan} />
-                    </div>
-                    <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                      <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      {trip.destino} · {formatDateRange(trip.fecha_inicio, trip.fecha_fin)}
-                    </p>
-                  </div>
+                  <option value={ALL_YEARS_FILTER}>Todos los años ({trips.length})</option>
+                  {yearOptions.map(({ year, count }) => (
+                    <option key={year} value={year}>
+                      {year} ({count})
+                    </option>
+                  ))}
+                </Select>
+              </div>
 
-                  <div className="space-y-1.5">
-                    <div className="flex items-baseline justify-between text-xs tabular-nums">
-                      <span className="font-semibold text-foreground">
-                        {trip.plan.total_ars !== null
-                          ? formatMoney(trip.plan.total_ars, "ARS")
-                          : "Sin valuación"}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {trip.plan.progreso_pct !== null
-                          ? `${formatPercentageDisplay(trip.plan.progreso_pct)} pagado`
-                          : `${trip.cantidad_items} ítems`}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-secondary">
-                      <div
-                        className="h-full rounded-full bg-primary transition-[width] duration-300"
-                        style={{ width: `${progressNum}%` }}
-                      />
-                    </div>
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="trip-selector" className="text-xs text-muted-foreground">
+                  Viaje ({filteredTrips.length})
+                </Label>
+                <Select
+                  id="trip-selector"
+                  value={activeTripId !== null ? String(activeTripId) : ""}
+                  onChange={(event) => {
+                    const nextId = Number.parseInt(event.target.value, 10);
+                    if (Number.isFinite(nextId)) {
+                      setSelectedTripId(nextId);
+                    }
+                  }}
+                >
+                  {filteredTrips.map((trip) => (
+                    <option key={trip.id_viaje} value={trip.id_viaje}>
+                      {trip.nombre} · {trip.destino} ({formatDisplayDate(trip.fecha_inicio)})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+
+              {effectiveYearFilter !== ALL_YEARS_FILTER && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="self-start sm:self-end"
+                  onClick={() => setYearFilter(ALL_YEARS_FILTER)}
+                >
+                  Ver todos
+                </Button>
+              )}
+            </CardContent>
+          </Card>
 
           {detailQuery.isLoading ? (
             <LoadingCard label="Cargando detalle del viaje…" />
@@ -484,7 +523,13 @@ export function TripsPage() {
         onOpenChange={setTripDialogOpen}
         trip={editingTrip}
         defaultDate={todayIsoDate}
-        onSaved={(saved) => setSelectedTripId(saved.id_viaje)}
+        onSaved={(saved) => {
+          const savedYear = getTripYear(saved);
+          if (effectiveYearFilter !== ALL_YEARS_FILTER && savedYear !== effectiveYearFilter) {
+            setYearFilter(savedYear);
+          }
+          setSelectedTripId(saved.id_viaje);
+        }}
       />
 
       {detail && (

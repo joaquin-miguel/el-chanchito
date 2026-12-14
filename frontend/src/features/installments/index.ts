@@ -1,1 +1,1 @@
-export { InstallmentsPage } from "@/features/installments/InstallmentsPage";
+export { InstallmentsPanel } from "@/features/installments/InstallmentsPanel";

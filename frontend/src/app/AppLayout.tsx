@@ -2,8 +2,6 @@ import { useState } from "react";
 import {
   ArrowLeftRight,
   BarChart3,
-  CreditCard,
-  Landmark,
   LayoutDashboard,
   LogOut,
   PiggyBank,
@@ -29,12 +27,10 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", label: "Inicio", icon: LayoutDashboard, end: true, showInMobileBottom: true },
-  { to: "/analytics", label: "Análisis", icon: BarChart3, showInMobileBottom: false },
   { to: "/movements", label: "Movimientos", mobileLabel: "Movs.", icon: ArrowLeftRight, showInMobileBottom: true },
-  { to: "/fixed-expenses", label: "Gastos fijos", mobileLabel: "Fijos", icon: Repeat, showInMobileBottom: true },
-  { to: "/installments", label: "Cuotas", icon: CreditCard, showInMobileBottom: true },
-  { to: "/investments", label: "Inversiones", mobileLabel: "Invers.", icon: Landmark, showInMobileBottom: true },
-  { to: "/trips", label: "Viajes", icon: Plane, showInMobileBottom: false },
+  { to: "/fixed-expenses", label: "Fijos y cuotas", mobileLabel: "Fijos", icon: Repeat, showInMobileBottom: true },
+  { to: "/analytics", label: "Análisis", icon: BarChart3, showInMobileBottom: true },
+  { to: "/trips", label: "Viajes", icon: Plane, showInMobileBottom: true },
   { to: "/settings", label: "Configuración", icon: Settings, showInMobileBottom: false },
 ];
 
@@ -124,34 +120,6 @@ export function AppLayout() {
             {user?.username ?? ""}
           </span>
           <NavLink
-            to="/analytics"
-            aria-label="Análisis"
-            className={({ isActive }) =>
-              cn(
-                "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors",
-                isActive
-                  ? "bg-accent text-primary"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )
-            }
-          >
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
-          </NavLink>
-          <NavLink
-            to="/trips"
-            aria-label="Viajes"
-            className={({ isActive }) =>
-              cn(
-                "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors",
-                isActive
-                  ? "bg-accent text-primary"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )
-            }
-          >
-            <Plane className="h-4 w-4" aria-hidden="true" />
-          </NavLink>
-          <NavLink
             to="/settings"
             aria-label="Configuración"
             className={({ isActive }) =>
@@ -197,6 +165,7 @@ export function AppLayout() {
               key={to}
               to={to}
               end={end}
+              aria-label={mobileLabel ? label : undefined}
               className={({ isActive }) =>
                 cn(
                   "flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors",
