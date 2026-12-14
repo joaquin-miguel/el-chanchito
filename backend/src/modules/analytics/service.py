@@ -21,10 +21,6 @@ MIN_EVOLUTION_MONTHS = 1
 MAX_EVOLUTION_MONTHS = 60
 DEFAULT_EVOLUTION_MONTHS = 12
 
-MIN_COMMITTED_MONTHS = 1
-MAX_COMMITTED_MONTHS = 120
-DEFAULT_COMMITTED_MONTHS = 12
-
 FIRST_MONTH_OF_YEAR = 1
 LAST_MONTH_OF_YEAR = 12
 FIRST_DAY_OF_MONTH = 1
@@ -111,31 +107,6 @@ class CategoryBreakdown:
     total_usd: Decimal
     total_ars_eq: Decimal | None
     items: list[CategoryExpenseItem]
-
-
-@dataclass(frozen=True, slots=True)
-class CommittedInstallmentMonth:
-    """Committed installment totals for a single future month."""
-
-    mes: date
-    total_ars: Decimal
-    total_usd: Decimal
-    total_ars_eq: Decimal | None
-    cantidad_cuotas: int
-
-
-@dataclass(frozen=True, slots=True)
-class CommittedInstallments:
-    """Projected future installment commitments across a calendar horizon."""
-
-    start_month: date
-    months: int
-    dolar_referencia: DollarRateType
-    cotizacion_usd: Decimal | None
-    total_ars: Decimal
-    total_usd: Decimal
-    total_ars_eq: Decimal | None
-    items: list[CommittedInstallmentMonth]
 
 
 @dataclass(frozen=True, slots=True)
@@ -534,81 +505,5 @@ def get_category_breakdown(
         total_ars=grand_total_ars,
         total_usd=grand_total_usd,
         total_ars_eq=grand_total_ars_eq,
-        items=items,
-    )
-
-
-def get_committed_installments(
-    session: Session,
-    *,
-    year: int | None = None,
-    month: int | None = None,
-    months: int = DEFAULT_COMMITTED_MONTHS,
-    categoria_id: int | None = None,
-) -> CommittedInstallments:
-    """Project future monthly committed installments from `negocio.v_cuotas_mensuales`."""
-    validated_months = _validate_month_window(
-        months,
-        min_value=MIN_COMMITTED_MONTHS,
-        max_value=MAX_COMMITTED_MONTHS,
-        code="invalid_committed_months",
-    )
-    if categoria_id is not None and (isinstance(categoria_id, bool) or categoria_id < 1):
-        raise ValidationDomainError(
-            "Parameter 'categoria_id' must be a positive integer.",
-            code="invalid_category_filter",
-        )
-
-    current_month = first_day_of_month(clock.today_art())
-    start_month = _resolve_month_start(year, month, current_month=current_month)
-    end_month = add_months(start_month, validated_months - 1)
-    if end_month.year > clock.MAX_CALENDAR_YEAR:
-        raise ValidationDomainError(
-            f"Committed installments horizon cannot exceed year {clock.MAX_CALENDAR_YEAR}.",
-            code="invalid_month_filter",
-        )
-
-    rate_type: DollarRateType = settings_service.get_reference_dollar(session)
-    effective_rate = _get_current_rate_or_none(session, rate_type=rate_type)
-    rows = repository.fetch_committed_installments(
-        session,
-        start_month=start_month,
-        end_month=end_month,
-        categoria_id=categoria_id,
-    )
-
-    items = [
-        CommittedInstallmentMonth(
-            mes=row.mes,
-            total_ars=row.total_ars,
-            total_usd=row.total_usd,
-            total_ars_eq=(
-                _convert_to_ars(row.total_ars, row.total_usd, effective_rate)
-                if effective_rate is not None
-                else None
-            ),
-            cantidad_cuotas=row.cantidad_cuotas,
-        )
-        for row in rows
-    ]
-    total_ars = sum((item.total_ars for item in items), start=ZERO_AMOUNT)
-    total_usd = sum((item.total_usd for item in items), start=ZERO_AMOUNT)
-    total_ars_eq: Decimal | None = (
-        sum(
-            (item.total_ars_eq for item in items if item.total_ars_eq is not None),
-            start=ZERO_AMOUNT,
-        )
-        if effective_rate is not None
-        else None
-    )
-
-    return CommittedInstallments(
-        start_month=start_month,
-        months=validated_months,
-        dolar_referencia=rate_type,
-        cotizacion_usd=effective_rate,
-        total_ars=total_ars,
-        total_usd=total_usd,
-        total_ars_eq=total_ars_eq,
         items=items,
     )

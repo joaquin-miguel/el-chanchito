@@ -148,8 +148,7 @@ Todas las tablas viven en el esquema `negocio` de PostgreSQL. Toda clave primari
   1. `GET /api/v1/analytics/summary`: resumen mensual en vivo (ingresos ARS/USD, fijos ARS/USD, variables, cuotas del mes ARS/USD, total egresos, sobrante nativo y consolidado).
   2. `GET /api/v1/analytics/evolution`: evolución mensual contigua (1–60 meses) de ingresos, egresos y ahorro en ARS/USD.
   3. `GET /api/v1/analytics/categories`: gasto por categoría filtrable por mes o año (en el año en curso sin `month` aplica acumulado YTD enero → mes actual ART; en rangos multi-mes cada mes valúa sus egresos USD con su propia cotización de cierre y `cotizacion_usd` queda en `null`).
-  4. `GET /api/v1/analytics/committed-installments`: calendario futuro de cuotas comprometidas (1–120 meses, filtrable por categoría).
-  5. *(T4.2)* Serie histórica unificada (movimientos de la app + `historico_gastos_mensuales`) con promedio móvil.
+  4. *(T4.2)* Serie histórica unificada (movimientos de la app + `historico_gastos_mensuales`) con promedio móvil.
 
 ---
 

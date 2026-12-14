@@ -191,8 +191,8 @@ export function SavingsEvolutionCard({
       emptyIcon={TrendingUp}
       emptyMessage={`Sin movimientos registrados en los últimos ${months} meses.`}
     >
-      <div className="space-y-3">
-        <div className="h-72 w-full">
+      <div className="flex flex-1 flex-col justify-between gap-3">
+        <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={chartData} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />

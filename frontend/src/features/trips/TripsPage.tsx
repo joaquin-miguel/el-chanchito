@@ -556,8 +556,15 @@ export function TripsPage() {
         onConfirm={async () => {
           if (!deleteTarget) return;
           if (deleteTarget.kind === "trip") {
-            await deleteTripMutation.mutateAsync(deleteTarget.trip.id_viaje);
-            if (selectedTripId === deleteTarget.trip.id_viaje) setSelectedTripId(null);
+            const deletedId = deleteTarget.trip.id_viaje;
+            await deleteTripMutation.mutateAsync(deletedId);
+            if (selectedTripId === deletedId) setSelectedTripId(null);
+            if (
+              effectiveYearFilter !== ALL_YEARS_FILTER &&
+              filteredTrips.every((trip) => trip.id_viaje === deletedId)
+            ) {
+              setYearFilter(ALL_YEARS_FILTER);
+            }
           } else {
             await deleteItemMutation.mutateAsync({
               tripId: deleteTarget.item.viaje_id,

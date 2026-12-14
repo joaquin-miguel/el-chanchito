@@ -1,26 +1,27 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   ArrowRight,
   BarChart3,
-  CalendarClock,
   CreditCard,
   Loader2,
   PiggyBank,
   Plus,
   Receipt,
   TrendingUp,
+  type LucideIcon,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import {
   REFERENCE_DOLLAR_LABELS,
-  useAnalyticsCategoriesQuery,
+  toConsolidatedArsCents,
   useAnalyticsSummaryQuery,
+  type MonthlySummary,
 } from "@/features/analytics";
 import { useCategoriesQuery } from "@/features/categories";
-import { CategoryBreakdownCard } from "@/features/dashboard/CategoryBreakdownCard";
 import { QuickExpenseDialog } from "@/features/dashboard/QuickExpenseDialog";
+import { useInstallmentsQuery } from "@/features/installments";
 import { useExpensesQuery } from "@/features/movements";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { Button } from "@/shared/components/ui/button";
@@ -33,25 +34,137 @@ import {
 } from "@/shared/components/ui/card";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import { formatMonthLabel, formatShortDisplayDate } from "@/shared/lib/dates";
-import { formatMoney, formatRate, parseAmountToCents } from "@/shared/lib/money";
+import { formatCents, formatMoney, formatRate, parseAmountToCents } from "@/shared/lib/money";
+import { cn } from "@/shared/lib/utils";
 
 const RECENT_EXPENSES_LIMIT = 8;
+const ACTIVE_INSTALLMENTS_LIMIT = 8;
 
-function formatDualCurrencyCard(
+interface KpiDisplay {
+  value: string;
+  hint: string;
+}
+
+/** Build consolidated ARS value when FX exists so `Ingresos - Egresos - Cuotas = Sobrante` holds. */
+function buildConsolidatedCard(
   amountArs: string,
   amountUsd: string,
-  emptyHint: string,
-): { value: string; hint: string } {
+  rate: string | null,
+  defaultHint: string,
+): KpiDisplay {
   const arsCents = parseAmountToCents(amountArs);
   const usdCents = parseAmountToCents(amountUsd);
 
+  if (rate !== null) {
+    const consolidatedCents = toConsolidatedArsCents(amountArs, amountUsd, rate);
+    return {
+      value: formatCents(consolidatedCents, "ARS"),
+      hint: usdCents > 0n ? `Incluye ${formatCents(usdCents, "USD")}` : defaultHint,
+    };
+  }
   if (arsCents === 0n && usdCents > 0n) {
     return { value: formatMoney(amountUsd, "USD"), hint: "Solo en USD" };
   }
   if (usdCents > 0n) {
     return { value: formatMoney(amountArs, "ARS"), hint: `+ ${formatMoney(amountUsd, "USD")}` };
   }
-  return { value: formatMoney(amountArs, "ARS"), hint: emptyHint };
+  return { value: formatMoney(amountArs, "ARS"), hint: defaultHint };
+}
+
+/** Combine fixed + variable expenses strictly in `bigint` cents without duplicating installments. */
+function buildFixedPlusVariableCard(summary: MonthlySummary): KpiDisplay {
+  const fixedArsCents = parseAmountToCents(summary.gastos_fijos_ars);
+  const fixedUsdCents = parseAmountToCents(summary.gastos_fijos_usd);
+  const variableArsCents = parseAmountToCents(summary.gastos_variables_ars);
+
+  if (summary.cotizacion_usd !== null) {
+    const fixedEqCents = toConsolidatedArsCents(
+      summary.gastos_fijos_ars,
+      summary.gastos_fijos_usd,
+      summary.cotizacion_usd,
+    );
+    return {
+      value: formatCents(fixedEqCents + variableArsCents, "ARS"),
+      hint: `Fijos ${formatCents(fixedEqCents, "ARS")} · Var. ${formatCents(variableArsCents, "ARS")}`,
+    };
+  }
+
+  const totalArsCents = fixedArsCents + variableArsCents;
+  if (totalArsCents === 0n && fixedUsdCents > 0n) {
+    return { value: formatCents(fixedUsdCents, "USD"), hint: "Solo fijos en USD" };
+  }
+
+  return {
+    value: formatCents(totalArsCents, "ARS"),
+    hint:
+      fixedUsdCents > 0n
+        ? `+ ${formatCents(fixedUsdCents, "USD")} fijos · Var. ${formatCents(variableArsCents, "ARS")}`
+        : `Fijos ${formatCents(fixedArsCents, "ARS")} · Var. ${formatCents(variableArsCents, "ARS")}`,
+  };
+}
+
+interface DashboardFeedCardProps {
+  title: string;
+  description: string;
+  linkTo: string;
+  linkLabel: string;
+  isLoading: boolean;
+  loadingLabel: string;
+  isError: boolean;
+  errorMessage: string;
+  isEmpty: boolean;
+  emptyIcon: LucideIcon;
+  emptyMessage: string;
+  children: ReactNode;
+}
+
+function DashboardFeedCard({
+  title,
+  description,
+  linkTo,
+  linkLabel,
+  isLoading,
+  loadingLabel,
+  isError,
+  errorMessage,
+  isEmpty,
+  emptyIcon: EmptyIcon,
+  emptyMessage,
+  children,
+}: DashboardFeedCardProps) {
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle className="text-base">{title}</CardTitle>
+          <CardDescription>{description}</CardDescription>
+        </div>
+        <Button variant="ghost" size="sm" asChild>
+          <Link to={linkTo}>
+            {linkLabel}
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Button>
+      </CardHeader>
+      <CardContent>
+        {isLoading ? (
+          <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            <span>{loadingLabel}</span>
+          </div>
+        ) : isError ? (
+          <p className="py-6 text-center text-sm text-destructive">{errorMessage}</p>
+        ) : isEmpty ? (
+          <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
+            <EmptyIcon className="h-8 w-8 opacity-40" aria-hidden="true" />
+            <p className="text-sm">{emptyMessage}</p>
+          </div>
+        ) : (
+          children
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export function DashboardPage() {
@@ -60,12 +173,20 @@ export function DashboardPage() {
   const [quickDialogOpen, setQuickDialogOpen] = useState(false);
 
   const summaryQuery = useAnalyticsSummaryQuery(currentMonth);
-  const categoriesBreakdownQuery = useAnalyticsCategoriesQuery(currentMonth);
   const categoriesQuery = useCategoriesQuery();
   const expensesQuery = useExpensesQuery(currentMonth);
+  const activeInstallmentsQuery = useInstallmentsQuery({
+    year: currentMonth.year,
+    month: currentMonth.month,
+    includeAll: false,
+  });
 
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const expenses = useMemo(() => expensesQuery.data ?? [], [expensesQuery.data]);
+  const activeInstallments = useMemo(
+    () => activeInstallmentsQuery.data ?? [],
+    [activeInstallmentsQuery.data],
+  );
   const categoryNameById = useMemo(
     () => new Map(categories.map((category) => [category.id_categoria, category.nombre])),
     [categories],
@@ -75,17 +196,29 @@ export function DashboardPage() {
   const kpiUnavailable = summaryQuery.isLoading || summaryQuery.isError || !summary;
 
   const incomeDisplay = summary
-    ? formatDualCurrencyCard(summary.ingresos_ars, summary.ingresos_usd, "Ingresos del mes")
-    : null;
-  const fixedDisplay = summary
-    ? formatDualCurrencyCard(
-        summary.gastos_fijos_ars,
-        summary.gastos_fijos_usd,
-        "Vigentes en el mes",
+    ? buildConsolidatedCard(
+        summary.ingresos_ars,
+        summary.ingresos_usd,
+        summary.cotizacion_usd,
+        "Ingresos del mes",
       )
     : null;
+  const fixedPlusVariableDisplay = summary ? buildFixedPlusVariableCard(summary) : null;
+
+  const installmentsCountHint = activeInstallmentsQuery.data
+    ? activeInstallments.length === 0
+      ? "Sin cuotas activas"
+      : activeInstallments.length === 1
+        ? "1 compra activa"
+        : `${activeInstallments.length} compras activas`
+    : "Cuotas activas del mes";
   const installmentsDisplay = summary
-    ? formatDualCurrencyCard(summary.cuotas_ars, summary.cuotas_usd, "Cuotas activas del mes")
+    ? buildConsolidatedCard(
+        summary.cuotas_ars,
+        summary.cuotas_usd,
+        summary.cotizacion_usd,
+        installmentsCountHint,
+      )
     : null;
 
   const surplusArsAmount = summary ? (summary.sobrante_ars_eq ?? summary.sobrante_ars) : null;
@@ -95,10 +228,12 @@ export function DashboardPage() {
       ? `≈ ${formatMoney(summary.sobrante_usd_eq, "USD")} (${REFERENCE_DOLLAR_LABELS[summary.dolar_referencia]})`
       : parseAmountToCents(summary.sobrante_usd) !== 0n
         ? `USD nativo: ${formatMoney(summary.sobrante_usd, "USD")}`
-        : `Egresos: ${formatMoney(summary.total_egresos_ars, "ARS")}`
+        : `Egresos totales: ${formatMoney(summary.total_egresos_ars, "ARS")}`
     : "Calculando…";
 
   const recentExpenses = expenses.slice(0, RECENT_EXPENSES_LIMIT);
+  const visibleInstallments = activeInstallments.slice(0, ACTIVE_INSTALLMENTS_LIMIT);
+  const hiddenInstallmentsCount = Math.max(0, activeInstallments.length - visibleInstallments.length);
 
   return (
     <section className="space-y-6">
@@ -141,33 +276,26 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
           label="Ingresos"
           value={kpiUnavailable || !incomeDisplay ? "—" : incomeDisplay.value}
           hint={summaryQuery.isError ? "Error al cargar" : (incomeDisplay?.hint ?? "Cargando…")}
           icon={TrendingUp}
-          valueClassName={summaryQuery.isError ? "text-muted-foreground" : "text-primary"}
+          valueClassName={kpiUnavailable ? "text-muted-foreground" : "text-primary"}
         />
         <KpiCard
-          label="Gastos variables"
-          value={kpiUnavailable ? "—" : formatMoney(summary.gastos_variables_ars, "ARS")}
+          label="Egresos (fijos + variables)"
+          value={
+            kpiUnavailable || !fixedPlusVariableDisplay ? "—" : fixedPlusVariableDisplay.value
+          }
           hint={
             summaryQuery.isError
               ? "Error al cargar"
-              : expenses.length === 1
-                ? "1 movimiento en el mes"
-                : `${expenses.length} movimientos en el mes`
+              : (fixedPlusVariableDisplay?.hint ?? "Cargando…")
           }
           icon={Receipt}
-          valueClassName={summaryQuery.isError ? "text-muted-foreground" : undefined}
-        />
-        <KpiCard
-          label="Gastos fijos"
-          value={kpiUnavailable || !fixedDisplay ? "—" : fixedDisplay.value}
-          hint={summaryQuery.isError ? "Error al cargar" : (fixedDisplay?.hint ?? "Cargando…")}
-          icon={CalendarClock}
-          valueClassName={summaryQuery.isError ? "text-muted-foreground" : undefined}
+          valueClassName={kpiUnavailable ? "text-muted-foreground" : undefined}
         />
         <KpiCard
           label="Cuotas del mes"
@@ -176,10 +304,10 @@ export function DashboardPage() {
             summaryQuery.isError ? "Error al cargar" : (installmentsDisplay?.hint ?? "Cargando…")
           }
           icon={CreditCard}
-          valueClassName={summaryQuery.isError ? "text-muted-foreground" : undefined}
+          valueClassName={kpiUnavailable ? "text-muted-foreground" : undefined}
         />
         <KpiCard
-          label="Sobrante del mes"
+          label="Sobrante / Ahorro"
           value={kpiUnavailable || !surplusArsAmount ? "—" : formatMoney(surplusArsAmount, "ARS")}
           hint={summaryQuery.isError ? "Datos incompletos" : surplusHint}
           icon={PiggyBank}
@@ -190,82 +318,127 @@ export function DashboardPage() {
                 ? "text-primary"
                 : "text-expense"
           }
-          className="col-span-2 sm:col-span-1"
         />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-6">
-          <CategoryBreakdownCard
-            breakdown={categoriesBreakdownQuery.data}
-            monthLabel={monthLabel}
-            isLoading={categoriesBreakdownQuery.isLoading}
-            isError={categoriesBreakdownQuery.isError}
-          />
+          <DashboardFeedCard
+            title="Últimos gastos del mes"
+            description="Actualización automática al guardar."
+            linkTo="/movements"
+            linkLabel="Ver todos"
+            isLoading={expensesQuery.isLoading}
+            loadingLabel="Cargando gastos…"
+            isError={expensesQuery.isError}
+            errorMessage="No se pudieron cargar los gastos del mes."
+            isEmpty={recentExpenses.length === 0}
+            emptyIcon={Receipt}
+            emptyMessage={`Todavía no cargaste gastos variables en ${monthLabel}.`}
+          >
+            <ul className="divide-y divide-border">
+              {recentExpenses.map((expense) => {
+                const categoryName =
+                  categoryNameById.get(expense.categoria_id) ?? `#${expense.categoria_id}`;
+                return (
+                  <li
+                    key={expense.id_gasto_variable}
+                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                          {categoryName}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {formatShortDisplayDate(expense.fecha)}
+                        </span>
+                      </div>
+                      {expense.concepto && (
+                        <p className="truncate text-sm text-foreground">{expense.concepto}</p>
+                      )}
+                    </div>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                      {formatMoney(expense.monto, "ARS")}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </DashboardFeedCard>
         </div>
 
         <div className="lg:col-span-6">
-          <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-              <div>
-                <CardTitle className="text-base">Últimos gastos del mes</CardTitle>
-                <CardDescription>Actualización automática al guardar.</CardDescription>
-              </div>
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/movements">
-                  Ver todos
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </Button>
-            </CardHeader>
-            <CardContent>
-              {expensesQuery.isLoading ? (
-                <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Cargando gastos…</span>
-                </div>
-              ) : expensesQuery.isError ? (
-                <p className="py-6 text-center text-sm text-destructive">
-                  No se pudieron cargar los gastos del mes.
-                </p>
-              ) : recentExpenses.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
-                  <Receipt className="h-8 w-8 opacity-40" aria-hidden="true" />
-                  <p className="text-sm">Todavía no cargaste gastos variables en {monthLabel}.</p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {recentExpenses.map((expense) => {
-                    const categoryName =
-                      categoryNameById.get(expense.categoria_id) ?? `#${expense.categoria_id}`;
-                    return (
-                      <li
-                        key={expense.id_gasto_variable}
-                        className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                              {categoryName}
+          <DashboardFeedCard
+            title="Cuotas activas del mes"
+            description={
+              activeInstallmentsQuery.data
+                ? activeInstallments.length === 1
+                  ? `1 compra en curso en ${monthLabel}.`
+                  : `${activeInstallments.length} compras en curso en ${monthLabel}.`
+                : `Compras en curso en ${monthLabel}.`
+            }
+            linkTo="/fixed-expenses?tab=installments"
+            linkLabel="Ver todas"
+            isLoading={activeInstallmentsQuery.isLoading}
+            loadingLabel="Cargando cuotas…"
+            isError={activeInstallmentsQuery.isError}
+            errorMessage="No se pudieron cargar las cuotas activas del mes."
+            isEmpty={visibleInstallments.length === 0}
+            emptyIcon={CreditCard}
+            emptyMessage={`No tenés cuotas activas en ${monthLabel}.`}
+          >
+            <>
+              <ul className="divide-y divide-border">
+                {visibleInstallments.map((installment) => {
+                  const categoryName =
+                    categoryNameById.get(installment.categoria_id) ??
+                    `#${installment.categoria_id}`;
+                  return (
+                    <li
+                      key={installment.id_cuota}
+                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                            {categoryName}
+                          </span>
+                          {installment.cuota_actual !== null && (
+                            <span className="text-xs tabular-nums text-muted-foreground">
+                              Cuota {installment.cuota_actual}/{installment.cant_cuotas}
                             </span>
-                            <span className="text-xs text-muted-foreground">
-                              {formatShortDisplayDate(expense.fecha)}
-                            </span>
-                          </div>
-                          {expense.concepto && (
-                            <p className="truncate text-sm text-foreground">{expense.concepto}</p>
                           )}
                         </div>
-                        <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                          {formatMoney(expense.monto, "ARS")}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
+                        <p className="truncate text-sm text-foreground">{installment.concepto}</p>
+                      </div>
+                      <span
+                        className={cn(
+                          "shrink-0 text-sm font-semibold tabular-nums",
+                          installment.moneda === "USD" ? "text-primary" : "text-foreground",
+                        )}
+                      >
+                        {installment.monto_cuota_actual !== null
+                          ? formatMoney(installment.monto_cuota_actual, installment.moneda)
+                          : "—"}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+              {hiddenInstallmentsCount > 0 && (
+                <div className="mt-3 border-t border-border pt-2.5 text-center">
+                  <Link
+                    to="/fixed-expenses?tab=installments"
+                    className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                  >
+                    +{hiddenInstallmentsCount}{" "}
+                    {hiddenInstallmentsCount === 1 ? "compra más" : "compras más"} en Fijos y cuotas
+                  </Link>
+                </div>
               )}
-            </CardContent>
-          </Card>
+            </>
+          </DashboardFeedCard>
         </div>
       </div>
 

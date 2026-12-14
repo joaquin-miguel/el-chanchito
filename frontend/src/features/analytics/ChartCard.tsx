@@ -53,7 +53,6 @@ export function SegmentedToggle<T extends string | number>({
 interface ChartCardProps {
   title: string;
   description: string;
-  headerBadge?: ReactNode;
   headerControl?: ReactNode;
   isLoading: boolean;
   loadingLabel: string;
@@ -68,7 +67,6 @@ interface ChartCardProps {
 export function ChartCard({
   title,
   description,
-  headerBadge,
   headerControl,
   isLoading,
   loadingLabel,
@@ -80,19 +78,18 @@ export function ChartCard({
   children,
 }: ChartCardProps) {
   return (
-    <Card>
-      <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+    <Card className="flex h-full flex-col">
+      <CardHeader className="flex flex-col gap-2.5 space-y-0 pb-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <CardTitle className="text-base">{title}</CardTitle>
           <CardDescription>{description}</CardDescription>
-          {headerBadge}
         </div>
         {headerControl}
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="flex flex-1 flex-col justify-between">
         {isLoading ? (
-          <div className="flex h-60 items-center justify-center gap-2 text-sm text-muted-foreground">
+          <div className="flex h-56 items-center justify-center gap-2 text-sm text-muted-foreground">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
             <span>{loadingLabel}</span>
           </div>
