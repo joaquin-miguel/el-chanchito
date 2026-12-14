@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   ArrowLeftRight,
+  BarChart3,
   CreditCard,
   Landmark,
   LayoutDashboard,
@@ -27,6 +28,7 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", label: "Inicio", icon: LayoutDashboard, end: true, showInMobileBottom: true },
+  { to: "/analytics", label: "Análisis", icon: BarChart3, showInMobileBottom: false },
   { to: "/movements", label: "Movimientos", mobileLabel: "Movs.", icon: ArrowLeftRight, showInMobileBottom: true },
   { to: "/fixed-expenses", label: "Gastos fijos", mobileLabel: "Fijos", icon: Repeat, showInMobileBottom: true },
   { to: "/installments", label: "Cuotas", icon: CreditCard, showInMobileBottom: true },
@@ -119,6 +121,20 @@ export function AppLayout() {
           <span className="max-w-24 truncate text-xs text-muted-foreground">
             {user?.username ?? ""}
           </span>
+          <NavLink
+            to="/analytics"
+            aria-label="Análisis"
+            className={({ isActive }) =>
+              cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors",
+                isActive
+                  ? "bg-accent text-primary"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )
+            }
+          >
+            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+          </NavLink>
           <NavLink
             to="/settings"
             aria-label="Configuración"

@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { analyticsKeys } from "@/features/analytics";
 import { rateKeys } from "@/features/rates";
 import { apiClient } from "@/shared/api/client";
 import { buildApiError } from "@/shared/api/errors";
@@ -34,7 +35,10 @@ export function useUpdateSettingsMutation() {
     mutationFn: updateSettings,
     onSuccess: (updated) => {
       queryClient.setQueryData(SETTINGS_KEY, updated);
-      return queryClient.invalidateQueries({ queryKey: rateKeys.all });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: rateKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]);
     },
   });
 }

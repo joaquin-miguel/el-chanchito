@@ -54,13 +54,39 @@ class RatesOverview:
     items: list[RateQuote]
 
 
+class _InFlightFetch:
+    """Shared completion signal so waiting callers share both success and failure of one fetch."""
+
+    def __init__(self) -> None:
+        self.event = threading.Event()
+        self.failed = False
+
+
 class RateTtlCache:
     """Thread-safe in-memory TTL cache keyed by `(moneda, tipo)` using a monotonic clock."""
 
     def __init__(self, *, time_fn: Callable[[], float] = time.monotonic) -> None:
         self._time_fn = time_fn
         self._lock = threading.Lock()
+        self._in_flight: _InFlightFetch | None = None
         self._entries: dict[CacheKey, tuple[float, RateQuote]] = {}
+
+    def enter_singleflight(self) -> tuple[_InFlightFetch, bool]:
+        """Join an in-flight upstream fetch or claim leadership (`is_leader=True`)."""
+        with self._lock:
+            if self._in_flight is not None:
+                return self._in_flight, False
+            flight = _InFlightFetch()
+            self._in_flight = flight
+            return flight, True
+
+    def finish_singleflight(self, flight: _InFlightFetch, *, failed: bool) -> None:
+        """Complete the active flight and wake every waiting caller simultaneously."""
+        with self._lock:
+            flight.failed = failed
+            if self._in_flight is flight:
+                self._in_flight = None
+            flight.event.set()
 
     def get(self, key: CacheKey) -> RateQuote | None:
         now = self._time_fn()
@@ -106,40 +132,38 @@ def _row_to_quote(row: ExchangeRate, *, source: RateSource, is_fallback: bool) -
     )
 
 
-def _resolve_rates(
-    session: Session,
+def _read_fresh_cached(
+    cache: RateTtlCache,
     *,
     requested_types: tuple[DollarRateType, ...],
-    refresh: bool,
-    fetcher: QuotesFetcher | None,
-    cache: RateTtlCache | None,
-    ttl_seconds: int | None,
-) -> dict[DollarRateType, RateQuote]:
-    """Resolve requested USD quotes: TTL cache -> live DolarAPI (+ daily upsert) -> DB fallback."""
-    settings = get_settings()
-    active_cache = cache if cache is not None else _default_rate_cache
-    effective_ttl = ttl_seconds if ttl_seconds is not None else settings.rates_cache_ttl_seconds
-    today = clock.today_art()
+    today: date,
+) -> dict[DollarRateType, RateQuote] | None:
+    """Return cached quotes if every requested type is warm for today's ART calendar day."""
+    cached = {
+        t: quote
+        for t in requested_types
+        if (quote := cache.get((DEFAULT_RATE_CURRENCY, t))) is not None and quote.fecha == today
+    }
+    return cached if len(cached) == len(requested_types) else None
 
-    if not refresh:
-        # Invalidate cache entries from a previous ART calendar day so each day gets its snapshot.
-        cached = {
-            t: quote
-            for t in requested_types
-            if (quote := active_cache.get((DEFAULT_RATE_CURRENCY, t))) is not None
-            and quote.fecha == today
-        }
-        if len(cached) == len(requested_types):
-            return cached
 
-    active_fetcher = fetcher or (
-        lambda: fetch_usd_quotes(
-            base_url=settings.dolarapi_base_url,
-            timeout_seconds=settings.dolarapi_timeout_seconds,
-        )
-    )
+def _release_readonly_transaction(session: Session) -> None:
+    """Close an idle read-only autobegin transaction before external HTTP I/O."""
+    if session.in_transaction() and not (session.new or session.dirty or session.deleted):
+        session.rollback()
+
+
+def _fetch_and_persist_rates(
+    session: Session,
+    *,
+    active_fetcher: QuotesFetcher,
+    active_cache: RateTtlCache,
+    today: date,
+    effective_ttl: int,
+) -> tuple[dict[DollarRateType, RateQuote], bool]:
+    """Fetch live DolarAPI quotes, persist daily snapshots, and populate TTL cache."""
     resolved: dict[DollarRateType, RateQuote] = {}
-
+    _release_readonly_transaction(session)
     try:
         upstream = active_fetcher()
         try:
@@ -163,8 +187,77 @@ def _resolve_rates(
             active_cache.set(
                 (DEFAULT_RATE_CURRENCY, rate_type), live_quote, ttl_seconds=effective_ttl
             )
+        return resolved, False
     except DolarApiError as exc:
         logger.warning("DolarAPI unavailable; falling back to DB snapshots: %s", exc)
+        return resolved, True
+
+
+def _resolve_rates(
+    session: Session,
+    *,
+    requested_types: tuple[DollarRateType, ...],
+    refresh: bool,
+    fetcher: QuotesFetcher | None,
+    cache: RateTtlCache | None,
+    ttl_seconds: int | None,
+) -> dict[DollarRateType, RateQuote]:
+    """Resolve requested USD quotes: TTL cache -> live DolarAPI (+ daily upsert) -> DB fallback."""
+    settings = get_settings()
+    active_cache = cache if cache is not None else _default_rate_cache
+    effective_ttl = ttl_seconds if ttl_seconds is not None else settings.rates_cache_ttl_seconds
+    today = clock.today_art()
+
+    if not refresh:
+        cached = _read_fresh_cached(active_cache, requested_types=requested_types, today=today)
+        if cached is not None:
+            return cached
+
+    active_fetcher = fetcher or (
+        lambda: fetch_usd_quotes(
+            base_url=settings.dolarapi_base_url,
+            timeout_seconds=settings.dolarapi_timeout_seconds,
+        )
+    )
+    resolved: dict[DollarRateType, RateQuote] = {}
+
+    if refresh:
+        resolved, _ = _fetch_and_persist_rates(
+            session,
+            active_fetcher=active_fetcher,
+            active_cache=active_cache,
+            today=today,
+            effective_ttl=effective_ttl,
+        )
+    else:
+        flight, is_leader = active_cache.enter_singleflight()
+        if is_leader:
+            failed = True
+            try:
+                cached = _read_fresh_cached(
+                    active_cache, requested_types=requested_types, today=today
+                )
+                if cached is not None:
+                    failed = False
+                    return cached
+                resolved, failed = _fetch_and_persist_rates(
+                    session,
+                    active_fetcher=active_fetcher,
+                    active_cache=active_cache,
+                    today=today,
+                    effective_ttl=effective_ttl,
+                )
+            finally:
+                active_cache.finish_singleflight(flight, failed=failed)
+        else:
+            # Wait for the leader's attempt; on upstream failure skip directly to DB fallback.
+            flight.event.wait()
+            if not flight.failed:
+                cached = _read_fresh_cached(
+                    active_cache, requested_types=requested_types, today=today
+                )
+                if cached is not None:
+                    return cached
 
     # DB fallbacks are intentionally never cached so recovery is immediate once DolarAPI returns.
     for rate_type in requested_types:

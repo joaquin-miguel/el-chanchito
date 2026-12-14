@@ -1,3 +1,5 @@
+import { lazy, Suspense } from "react";
+import { Loader2 } from "lucide-react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "@/app/AppLayout";
@@ -9,6 +11,20 @@ import { InvestmentsPage } from "@/features/investments";
 import { MovementsPage } from "@/features/movements";
 import { SettingsPage } from "@/features/settings";
 
+// Lazy-load AnalyticsPage so Recharts is split into its own chunk and never slows down `/` (PWA).
+const AnalyticsPage = lazy(() =>
+  import("@/features/analytics/AnalyticsPage").then((mod) => ({ default: mod.AnalyticsPage })),
+);
+
+function RouteLoadingFallback() {
+  return (
+    <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
+      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+      <span>Cargando análisis…</span>
+    </div>
+  );
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -18,6 +34,14 @@ export function AppRouter() {
         <Route element={<ProtectedRoute />}>
           <Route element={<AppLayout />}>
             <Route index element={<DashboardPage />} />
+            <Route
+              path="analytics"
+              element={
+                <Suspense fallback={<RouteLoadingFallback />}>
+                  <AnalyticsPage />
+                </Suspense>
+              }
+            />
             <Route path="movements" element={<MovementsPage />} />
             <Route path="fixed-expenses" element={<FixedExpensesPage />} />
             <Route path="installments" element={<InstallmentsPage />} />
