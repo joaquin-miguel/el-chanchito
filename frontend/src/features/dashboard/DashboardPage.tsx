@@ -8,6 +8,7 @@ import {
   PiggyBank,
   Plus,
   Receipt,
+  Repeat,
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
@@ -45,7 +46,7 @@ interface KpiDisplay {
   hint: string;
 }
 
-/** Build consolidated ARS value when FX exists so `Ingresos - Egresos - Cuotas = Sobrante` holds. */
+/** Build consolidated ARS value when FX exists so `Ingresos - Gasto fijo - Gasto variable = Sobrante` holds. */
 function buildConsolidatedCard(
   amountArs: string,
   amountUsd: string,
@@ -71,35 +72,45 @@ function buildConsolidatedCard(
   return { value: formatMoney(amountArs, "ARS"), hint: defaultHint };
 }
 
-/** Combine fixed + variable expenses strictly in `bigint` cents without duplicating installments. */
-function buildFixedPlusVariableCard(summary: MonthlySummary): KpiDisplay {
+/** Combine fixed expenses + active installments strictly in `bigint` cents. */
+function buildFixedPlusInstallmentsCard(summary: MonthlySummary): KpiDisplay {
   const fixedArsCents = parseAmountToCents(summary.gastos_fijos_ars);
   const fixedUsdCents = parseAmountToCents(summary.gastos_fijos_usd);
-  const variableArsCents = parseAmountToCents(summary.gastos_variables_ars);
+  const installmentsArsCents = parseAmountToCents(summary.cuotas_ars);
+  const installmentsUsdCents = parseAmountToCents(summary.cuotas_usd);
 
-  if (summary.cotizacion_usd !== null) {
+  if (summary.cotizacion_usd !== null && summary.total_egresos_ars_eq !== null) {
+    // Derive from `total_egresos_ars_eq - gastos_variables_ars` so the 4 KPIs close to the exact cent.
+    const totalCommittedCents =
+      parseAmountToCents(summary.total_egresos_ars_eq) -
+      parseAmountToCents(summary.gastos_variables_ars);
     const fixedEqCents = toConsolidatedArsCents(
       summary.gastos_fijos_ars,
       summary.gastos_fijos_usd,
       summary.cotizacion_usd,
     );
+    const installmentsEqCents = toConsolidatedArsCents(
+      summary.cuotas_ars,
+      summary.cuotas_usd,
+      summary.cotizacion_usd,
+    );
     return {
-      value: formatCents(fixedEqCents + variableArsCents, "ARS"),
-      hint: `Fijos ${formatCents(fixedEqCents, "ARS")} · Var. ${formatCents(variableArsCents, "ARS")}`,
+      value: formatCents(totalCommittedCents, "ARS"),
+      hint: `Fijos ${formatCents(fixedEqCents, "ARS")} · Cuotas ${formatCents(installmentsEqCents, "ARS")}`,
     };
   }
 
-  const totalArsCents = fixedArsCents + variableArsCents;
-  if (totalArsCents === 0n && fixedUsdCents > 0n) {
-    return { value: formatCents(fixedUsdCents, "USD"), hint: "Solo fijos en USD" };
+  const totalArsCents = fixedArsCents + installmentsArsCents;
+  const totalUsdCents = fixedUsdCents + installmentsUsdCents;
+  if (totalArsCents === 0n && totalUsdCents > 0n) {
+    return { value: formatCents(totalUsdCents, "USD"), hint: "Solo en USD" };
   }
-
+  if (totalUsdCents > 0n) {
+    return { value: formatCents(totalArsCents, "ARS"), hint: `+ ${formatCents(totalUsdCents, "USD")}` };
+  }
   return {
     value: formatCents(totalArsCents, "ARS"),
-    hint:
-      fixedUsdCents > 0n
-        ? `+ ${formatCents(fixedUsdCents, "USD")} fijos · Var. ${formatCents(variableArsCents, "ARS")}`
-        : `Fijos ${formatCents(fixedArsCents, "ARS")} · Var. ${formatCents(variableArsCents, "ARS")}`,
+    hint: `Fijos ${formatCents(fixedArsCents, "ARS")} · Cuotas ${formatCents(installmentsArsCents, "ARS")}`,
   };
 }
 
@@ -203,23 +214,14 @@ export function DashboardPage() {
         "Ingresos del mes",
       )
     : null;
-  const fixedPlusVariableDisplay = summary ? buildFixedPlusVariableCard(summary) : null;
-
-  const installmentsCountHint = activeInstallmentsQuery.data
-    ? activeInstallments.length === 0
-      ? "Sin cuotas activas"
-      : activeInstallments.length === 1
-        ? "1 compra activa"
-        : `${activeInstallments.length} compras activas`
-    : "Cuotas activas del mes";
-  const installmentsDisplay = summary
-    ? buildConsolidatedCard(
-        summary.cuotas_ars,
-        summary.cuotas_usd,
-        summary.cotizacion_usd,
-        installmentsCountHint,
-      )
-    : null;
+  const fixedExpenseDisplay = summary ? buildFixedPlusInstallmentsCard(summary) : null;
+  const variableExpenseHint = expensesQuery.isLoading
+    ? "Cargando…"
+    : expensesQuery.isError
+      ? "Gastos variables del mes"
+      : expenses.length === 1
+        ? "1 movimiento en el mes"
+        : `${expenses.length} movimientos en el mes`;
 
   const surplusArsAmount = summary ? (summary.sobrante_ars_eq ?? summary.sobrante_ars) : null;
   const surplusCents = surplusArsAmount !== null ? parseAmountToCents(surplusArsAmount) : 0n;
@@ -285,25 +287,19 @@ export function DashboardPage() {
           valueClassName={kpiUnavailable ? "text-muted-foreground" : "text-primary"}
         />
         <KpiCard
-          label="Egresos (fijos + variables)"
-          value={
-            kpiUnavailable || !fixedPlusVariableDisplay ? "—" : fixedPlusVariableDisplay.value
-          }
+          label="Gasto fijo"
+          value={kpiUnavailable || !fixedExpenseDisplay ? "—" : fixedExpenseDisplay.value}
           hint={
-            summaryQuery.isError
-              ? "Error al cargar"
-              : (fixedPlusVariableDisplay?.hint ?? "Cargando…")
+            summaryQuery.isError ? "Error al cargar" : (fixedExpenseDisplay?.hint ?? "Cargando…")
           }
-          icon={Receipt}
+          icon={Repeat}
           valueClassName={kpiUnavailable ? "text-muted-foreground" : undefined}
         />
         <KpiCard
-          label="Cuotas del mes"
-          value={kpiUnavailable || !installmentsDisplay ? "—" : installmentsDisplay.value}
-          hint={
-            summaryQuery.isError ? "Error al cargar" : (installmentsDisplay?.hint ?? "Cargando…")
-          }
-          icon={CreditCard}
+          label="Gasto variable"
+          value={kpiUnavailable ? "—" : formatMoney(summary.gastos_variables_ars, "ARS")}
+          hint={summaryQuery.isError ? "Error al cargar" : variableExpenseHint}
+          icon={Receipt}
           valueClassName={kpiUnavailable ? "text-muted-foreground" : undefined}
         />
         <KpiCard
