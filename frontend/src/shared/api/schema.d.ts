@@ -72,6 +72,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/telegram/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telegram Webhook
+         * @description Receive a Telegram webhook update authenticated via `X-Telegram-Bot-Api-Secret-Token`.
+         */
+        post: operations["telegram_webhook_api_v1_telegram_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analytics/summary": {
         parameters: {
             query?: never;
@@ -1217,19 +1237,81 @@ export interface components {
              * @enum {string}
              */
             dolar_referencia: "mep" | "oficial";
+            /** Regla Ahorro Pct */
+            regla_ahorro_pct: number;
+            /** Regla Fijos Pct */
+            regla_fijos_pct: number;
+            /** Regla Variables Pct */
+            regla_variables_pct: number;
             /** Updated At */
             updated_at: string | null;
         };
         /**
          * SettingsUpdateRequest
-         * @description Payload submitted to `PATCH /api/v1/settings`.
+         * @description Partial update payload submitted to `PATCH /api/v1/settings`.
          */
         SettingsUpdateRequest: {
+            /** Dolar Referencia */
+            dolar_referencia?: ("mep" | "oficial") | null;
+            /** Regla Ahorro Pct */
+            regla_ahorro_pct?: number | null;
+            /** Regla Fijos Pct */
+            regla_fijos_pct?: number | null;
+            /** Regla Variables Pct */
+            regla_variables_pct?: number | null;
+        };
+        /**
+         * TelegramCallbackQuery
+         * @description Subset of Telegram's `CallbackQuery` fired when the user taps an inline category button.
+         */
+        TelegramCallbackQuery: {
+            /** Id */
+            id: string;
+            /** Data */
+            data?: string | null;
+            message?: components["schemas"]["TelegramMessage"] | null;
+        };
+        /**
+         * TelegramChat
+         * @description Subset of Telegram's `Chat` object needed for `chat_id` authorization and replies.
+         */
+        TelegramChat: {
+            /** Id */
+            id: number;
+        };
+        /**
+         * TelegramMessage
+         * @description Subset of Telegram's `Message` object carrying text or inline-keyboard context.
+         */
+        TelegramMessage: {
+            /** Message Id */
+            message_id: number;
+            chat: components["schemas"]["TelegramChat"];
+            /** Text */
+            text?: string | null;
+        };
+        /**
+         * TelegramUpdate
+         * @description Minimal Telegram `Update` envelope accepted by both webhook and long-polling.
+         */
+        TelegramUpdate: {
+            /** Update Id */
+            update_id: number;
+            message?: components["schemas"]["TelegramMessage"] | null;
+            callback_query?: components["schemas"]["TelegramCallbackQuery"] | null;
+        };
+        /**
+         * TelegramWebhookResponse
+         * @description Acknowledgement returned to Telegram's webhook delivery endpoint.
+         */
+        TelegramWebhookResponse: {
             /**
-             * Dolar Referencia
-             * @enum {string}
+             * Ok
+             * @default true
              */
-            dolar_referencia: "mep" | "oficial";
+            ok: boolean;
+            /** Action */
+            action: string;
         };
         /**
          * TripCreateRequest
@@ -1618,6 +1700,41 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    telegram_webhook_api_v1_telegram_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Telegram-Bot-Api-Secret-Token"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramWebhookResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

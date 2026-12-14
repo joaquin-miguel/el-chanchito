@@ -24,6 +24,7 @@ import { useCategoriesQuery } from "@/features/categories";
 import { QuickExpenseDialog } from "@/features/dashboard/QuickExpenseDialog";
 import { useInstallmentsQuery } from "@/features/installments";
 import { useExpensesQuery } from "@/features/movements";
+import { DEFAULT_BUDGET_RULES, useSettingsQuery, type BudgetRules } from "@/features/settings";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -44,6 +45,131 @@ const ACTIVE_INSTALLMENTS_LIMIT = 8;
 interface KpiDisplay {
   value: string;
   hint: string;
+}
+
+interface DashboardThresholdStatus {
+  fixedBadge: string | null;
+  fixedTitle: string | null;
+  variableBadge: string | null;
+  variableTitle: string | null;
+  savingsBadge: string | null;
+  savingsTitle: string | null;
+  fixedExceeded: boolean;
+  variableExceeded: boolean;
+  savingsMetGoal: boolean;
+  savingsNegative: boolean;
+}
+
+/** Format `part / total * 100` to 1 decimal strictly in `bigint`, avoiding boundary contradictions. */
+function formatShareBadge(
+  partCents: bigint,
+  totalCents: bigint,
+  boundary?: { limitPct: number; kind: "exceeded" | "below_goal" },
+): string {
+  const isNegative = partCents < 0n;
+  const absPart = isNegative ? -partCents : partCents;
+  const tenths = (absPart * 1000n + totalCents / 2n) / totalCents;
+
+  // Prevent visual paradoxes like `40.04%` rounding to `"40%"` on a red card (`> 40%`)
+  // or `19.96%` rounding to `"20%"` on a neutral savings card (`< 20%`).
+  if (!isNegative && boundary !== undefined && tenths === BigInt(boundary.limitPct) * 10n) {
+    return boundary.kind === "exceeded" ? `>${boundary.limitPct}%` : `<${boundary.limitPct}%`;
+  }
+
+  const whole = tenths / 10n;
+  const frac = tenths % 10n;
+  const sign = isNegative && tenths > 0n ? "-" : "";
+  return frac === 0n ? `${sign}${whole}%` : `${sign}${whole},${frac}%`;
+}
+
+/** Evaluate user-configured % thresholds strictly in `bigint` cents (zero floating-point). */
+function evaluateDashboardThresholds(
+  summary: MonthlySummary,
+  rules: Readonly<BudgetRules> | null,
+): DashboardThresholdStatus {
+  const surplusFallback = parseAmountToCents(summary.sobrante_ars_eq ?? summary.sobrante_ars);
+  const hasUsdFlows =
+    parseAmountToCents(summary.ingresos_usd) !== 0n ||
+    parseAmountToCents(summary.gastos_fijos_usd) !== 0n ||
+    parseAmountToCents(summary.cuotas_usd) !== 0n;
+
+  let incomeCents: bigint | null = null;
+  let fixedCommittedCents = 0n;
+  let variableCents = parseAmountToCents(summary.gastos_variables_ars);
+  let surplusCents = surplusFallback;
+
+  if (
+    summary.total_ingresos_ars_eq !== null &&
+    summary.total_egresos_ars_eq !== null &&
+    summary.sobrante_ars_eq !== null
+  ) {
+    incomeCents = parseAmountToCents(summary.total_ingresos_ars_eq);
+    fixedCommittedCents = parseAmountToCents(summary.total_egresos_ars_eq) - variableCents;
+    surplusCents = parseAmountToCents(summary.sobrante_ars_eq);
+  } else if (!hasUsdFlows) {
+    incomeCents = parseAmountToCents(summary.ingresos_ars);
+    fixedCommittedCents =
+      parseAmountToCents(summary.gastos_fijos_ars) + parseAmountToCents(summary.cuotas_ars);
+    variableCents = parseAmountToCents(summary.gastos_variables_ars);
+    surplusCents = parseAmountToCents(summary.sobrante_ars);
+  }
+
+  const savingsNegative = surplusCents < 0n;
+  // Wait for persisted rules before coloring thresholds so custom limits never flash stale 40/40/20 colors.
+  if (rules === null || incomeCents === null || incomeCents <= 0n) {
+    return {
+      fixedBadge: null,
+      fixedTitle: null,
+      variableBadge: null,
+      variableTitle: null,
+      savingsBadge: null,
+      savingsTitle: null,
+      fixedExceeded: false,
+      variableExceeded: false,
+      savingsMetGoal: false,
+      savingsNegative,
+    };
+  }
+
+  // Exact cross-multiplication avoids float drift at boundary percentages (e.g. exact 20% or 40%).
+  const fixedLimit = BigInt(rules.regla_fijos_pct);
+  const variableLimit = BigInt(rules.regla_variables_pct);
+  const savingsGoal = BigInt(rules.regla_ahorro_pct);
+
+  const fixedExceeded = fixedCommittedCents * 100n > incomeCents * fixedLimit;
+  const variableExceeded = variableCents * 100n > incomeCents * variableLimit;
+  const savingsMetGoal = !savingsNegative && surplusCents * 100n >= incomeCents * savingsGoal;
+
+  const fixedBadge = formatShareBadge(
+    fixedCommittedCents,
+    incomeCents,
+    fixedExceeded ? { limitPct: rules.regla_fijos_pct, kind: "exceeded" } : undefined,
+  );
+  const variableBadge = formatShareBadge(
+    variableCents,
+    incomeCents,
+    variableExceeded ? { limitPct: rules.regla_variables_pct, kind: "exceeded" } : undefined,
+  );
+  const savingsBadge = formatShareBadge(
+    surplusCents,
+    incomeCents,
+    !savingsNegative && !savingsMetGoal
+      ? { limitPct: rules.regla_ahorro_pct, kind: "below_goal" }
+      : undefined,
+  );
+
+  return {
+    fixedBadge,
+    fixedTitle: `${fixedBadge} del ingreso (límite ${rules.regla_fijos_pct}%)`,
+    variableBadge,
+    variableTitle: `${variableBadge} del ingreso (límite ${rules.regla_variables_pct}%)`,
+    savingsBadge,
+    savingsTitle: `${savingsBadge} del ingreso (objetivo ≥ ${rules.regla_ahorro_pct}%)`,
+    fixedExceeded,
+    variableExceeded,
+    savingsMetGoal,
+    savingsNegative,
+  };
 }
 
 /** Build consolidated ARS value when FX exists so `Ingresos - Gasto fijo - Gasto variable = Sobrante` holds. */
@@ -198,6 +324,7 @@ export function DashboardPage() {
   }
 
   const summaryQuery = useAnalyticsSummaryQuery(currentMonth);
+  const settingsQuery = useSettingsQuery();
   const categoriesQuery = useCategoriesQuery();
   const expensesQuery = useExpensesQuery(currentMonth);
   const activeInstallmentsQuery = useInstallmentsQuery({
@@ -237,8 +364,11 @@ export function DashboardPage() {
         ? "1 movimiento en el mes"
         : `${expenses.length} movimientos en el mes`;
 
+  const budgetRules: Readonly<BudgetRules> | null =
+    settingsQuery.data ?? (settingsQuery.isError ? DEFAULT_BUDGET_RULES : null);
+  const thresholds = summary ? evaluateDashboardThresholds(summary, budgetRules) : null;
+
   const surplusArsAmount = summary ? (summary.sobrante_ars_eq ?? summary.sobrante_ars) : null;
-  const surplusCents = surplusArsAmount !== null ? parseAmountToCents(surplusArsAmount) : 0n;
   const surplusHint = summary
     ? summary.sobrante_usd_eq !== null
       ? `≈ ${formatMoney(summary.sobrante_usd_eq, "USD")} (${REFERENCE_DOLLAR_LABELS[summary.dolar_referencia]})`
@@ -312,26 +442,74 @@ export function DashboardPage() {
             summaryQuery.isError ? "Error al cargar" : (fixedExpenseDisplay?.hint ?? "Cargando…")
           }
           icon={Repeat}
-          valueClassName={kpiUnavailable ? "text-muted-foreground" : undefined}
+          badge={!kpiUnavailable ? (thresholds?.fixedBadge ?? undefined) : undefined}
+          badgeTitle={!kpiUnavailable ? (thresholds?.fixedTitle ?? undefined) : undefined}
+          badgeClassName={
+            thresholds?.fixedExceeded ? "bg-expense/15 text-expense" : undefined
+          }
+          valueClassName={
+            kpiUnavailable
+              ? "text-muted-foreground"
+              : thresholds?.fixedExceeded
+                ? "text-expense"
+                : undefined
+          }
+          className={
+            !kpiUnavailable && thresholds?.fixedExceeded
+              ? "border-expense/35 bg-expense/[0.04]"
+              : undefined
+          }
         />
         <KpiCard
           label="Gasto variable"
           value={kpiUnavailable ? "—" : formatMoney(summary.gastos_variables_ars, "ARS")}
           hint={summaryQuery.isError ? "Error al cargar" : variableExpenseHint}
           icon={Receipt}
-          valueClassName={kpiUnavailable ? "text-muted-foreground" : undefined}
+          badge={!kpiUnavailable ? (thresholds?.variableBadge ?? undefined) : undefined}
+          badgeTitle={!kpiUnavailable ? (thresholds?.variableTitle ?? undefined) : undefined}
+          badgeClassName={
+            thresholds?.variableExceeded ? "bg-expense/15 text-expense" : undefined
+          }
+          valueClassName={
+            kpiUnavailable
+              ? "text-muted-foreground"
+              : thresholds?.variableExceeded
+                ? "text-expense"
+                : undefined
+          }
+          className={
+            !kpiUnavailable && thresholds?.variableExceeded
+              ? "border-expense/35 bg-expense/[0.04]"
+              : undefined
+          }
         />
         <KpiCard
           label="Sobrante / Ahorro"
           value={kpiUnavailable || !surplusArsAmount ? "—" : formatMoney(surplusArsAmount, "ARS")}
           hint={summaryQuery.isError ? "Datos incompletos" : surplusHint}
           icon={PiggyBank}
+          badge={!kpiUnavailable ? (thresholds?.savingsBadge ?? undefined) : undefined}
+          badgeTitle={!kpiUnavailable ? (thresholds?.savingsTitle ?? undefined) : undefined}
+          badgeClassName={
+            thresholds?.savingsNegative
+              ? "bg-expense/15 text-expense"
+              : thresholds?.savingsMetGoal
+                ? "bg-primary/15 text-primary"
+                : undefined
+          }
           valueClassName={
             kpiUnavailable
               ? "text-muted-foreground"
-              : surplusCents >= 0n
-                ? "text-primary"
-                : "text-expense"
+              : thresholds?.savingsNegative
+                ? "text-expense"
+                : thresholds?.savingsMetGoal
+                  ? "text-primary"
+                  : undefined
+          }
+          className={
+            !kpiUnavailable && thresholds?.savingsNegative
+              ? "border-expense/35 bg-expense/[0.04]"
+              : undefined
           }
         />
       </div>
