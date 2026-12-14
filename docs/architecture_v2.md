@@ -76,7 +76,6 @@ el-chanchito/
 │   │       ├── movements/           # Ingresos y gastos variables
 │   │       ├── fixed_expenses/      # Gastos fijos con vigencias (SCD2)
 │   │       ├── installments/        # Compras en cuotas + motor puro de cronograma
-│   │       ├── investments/         # Compra/venta de USD y otras inversiones
 │   │       ├── rates/               # Cotizaciones + cliente DolarAPI + caché + fallback
 │   │       ├── settings/            # Preferencias del usuario en DB (ej. dólar de referencia)
 │   │       ├── analytics/           # Resumen mensual en vivo + consultas/vistas SQL
@@ -93,9 +92,8 @@ el-chanchito/
 │           ├── auth/
 │           ├── dashboard/           # Resumen en vivo del mes + carga rápida
 │           ├── movements/
-│           ├── fixed-expenses/
-│           ├── installments/
-│           ├── investments/
+│           ├── fixed-expenses/      # Pantalla unificada "Fijos y cuotas" (pestaña Fijos + pestaña Cuotas)
+│           ├── installments/        # Panel embebible de cuotas (usado en Fijos y cuotas)
 │           ├── rates/
 │           ├── analytics/
 │           ├── trips/
@@ -134,7 +132,6 @@ Todas las tablas viven en el esquema `negocio` de PostgreSQL. Toda clave primari
 | `gastos_variables` | `movements` | `id_gasto_variable` (`INTEGER PK` autoincremental), `fecha` (`DATE`, índice `ix_gastos_variables_fecha`, hoy ART por defecto), `concepto` (`VARCHAR(120)` nullable, `CHECK (concepto IS NULL OR btrim(concepto) <> '')`), `categoria_id` (`FK RESTRICT` a `categorias.id_categoria`, índice `ix_gastos_variables_categoria_id`), `monto` (`NUMERIC(14, 2)`, `CHECK (monto > 0)`). Carga mínima diaria: monto + categoría. |
 | `gastos_fijos` | `fixed_expenses` | `id_gasto_fijo` (`INTEGER PK` autoincremental), `concepto` (`VARCHAR(120) NOT NULL`, `CHECK (btrim(concepto) <> '')`), `categoria_id` (`FK RESTRICT` a `categorias.id_categoria`, índice `ix_gastos_fijos_categoria_id`), `monto` (`NUMERIC(14, 2)`, `CHECK (monto > 0)`), `moneda` (`ARS` / `USD`), `vigente_desde` (`DATE`), `vigente_hasta` (`DATE` nullable, `NULL` = vigente, `CHECK (vigente_hasta IS NULL OR vigente_hasta >= vigente_desde)`, índice `ix_gastos_fijos_vigencia`). **Patrón SCD2:** actualizar el monto (`POST /api/v1/fixed-expenses/{id}/versions`) bloquea la fila vigente (`FOR UPDATE`), la cierra en `vigente_desde - 1 día` y crea la nueva fila atómicamente; renombrar `concepto` vía `PATCH` propaga el cambio atómicamente a toda la serie; `EXCLUDE USING gist (lower(concepto) WITH =, daterange(vigente_desde, vigente_hasta, '[]') WITH &&)` (`ex_gastos_fijos_no_overlap`) garantiza cero solapamiento case-insensitive. La consulta mensual usa `DISTINCT ON (lower(concepto))` para evitar doble conteo ante cambios intra-mes. |
 | `compras_cuotas` | `installments` | `id_cuota` (`INTEGER PK` autoincremental), `concepto` (`VARCHAR(120) NOT NULL`, `CHECK (btrim(concepto) <> '')`), `categoria_id` (`FK RESTRICT` a `categorias.id_categoria`, índice `ix_compras_cuotas_categoria_id`), `monto_total` (`NUMERIC(14, 2)`, `CHECK (monto_total > 0)`), `moneda` (`ARS` / `USD`), `cant_cuotas` (`INTEGER`, `CHECK (cant_cuotas >= 1 AND cant_cuotas <= 120)`), `mes_primera_cuota` (`DATE`, `CHECK (EXTRACT(DAY FROM mes_primera_cuota) = 1)`, índice `ix_compras_cuotas_mes_primera_cuota`), `tasa_interes_pct` (`NUMERIC(7, 4)`, default `0.0000`, `CHECK (tasa_interes_pct >= 0)`), `monto_cuota_real` (`NUMERIC(14, 2)` nullable, `CHECK (monto_cuota_real IS NULL OR monto_cuota_real > 0)`), `fecha_compra` (`DATE` nullable). **El número de cuota, progreso inclusivo del mes consultado, cronograma y calendario futuro se calculan al vuelo en `domain.py`, nunca se persisten.** |
-| `inversiones` | `investments` | `id_inversion` (`INTEGER PK` autoincremental), `fecha` (`DATE`, índice `ix_inversiones_fecha`, por defecto hoy ART), `tipo` (`compra_usd` / `venta_usd` / `otro`), `monto_ars` (`NUMERIC(14, 2)`, `CHECK (monto_ars > 0)`), `monto_usd` (`NUMERIC(14, 2)`, `CHECK (monto_usd > 0)`), `cotizacion` (`NUMERIC(12, 4)`, `CHECK (cotizacion > 0)`, si se omite al crear se calcula exacto en `Decimal` como `monto_ars / monto_usd`). |
 | `configuracion` | `settings` | `id_configuracion` (`INTEGER PK` autoincremental), `clave` (`VARCHAR(60) UNIQUE`, `CHECK (btrim(clave) <> '')`), `valor` (`VARCHAR(120)`, `CHECK (btrim(valor) <> '')`), `updated_at` (`TIMESTAMPTZ`). Seed inicial: `dolar_referencia = mep` (valores permitidos: `mep` u `oficial`). Los secretos **nunca** van acá, van en `.env`. |
 | `cotizaciones` | `rates` | `id_cotizacion` (`INTEGER PK` autoincremental), `fecha` (`DATE`), `moneda` (`USD`), `tipo` (`mep` / `oficial`, mapeo DolarAPI `mep -> bolsa`), `compra` (`NUMERIC(12, 4)` nullable, `> 0`), `venta` (`NUMERIC(12, 4)`, `> 0`), `fuente` (`dolarapi`), `actualizado_en` (`TIMESTAMPTZ`). Snapshot diario único por `(fecha, moneda, tipo)` (`uq_cotizaciones_fecha_moneda_tipo`), caché en memoria TTL 5 min (por defecto `RATES_CACHE_TTL_SECONDS=300`) y fallback automático al último snapshot en DB si DolarAPI falla (devuelve `503` solo si tampoco existe ningún snapshot guardado). |
 | `viajes` y `viaje_items` | `trips` | Planificación aislada del gasto personal (solo consume `analytics.service` para dólar de referencia y capacidad de ahorro actual). `viajes`: `id_viaje` (`INTEGER PK`), `nombre`, `destino`, `fecha_inicio` (`DATE`, índice `ix_viajes_fecha_inicio`), `fecha_fin` (`DATE` nullable, `>= fecha_inicio`), `notas` (nullable). `viaje_items`: `id_viaje_item` (`INTEGER PK`), `viaje_id` (`FK CASCADE`, índice `ix_viaje_items_viaje_id`), `categoria` (catálogo propio de viaje), `concepto`, `monto > 0`, `moneda` (`ARS/USD/EUR/BRL/CLP/UYU`), `estado` (`estimado/reservado/pagado`), `tipo_cambio_manual` (`NUMERIC(12, 4)` nullable: prohibido en `ARS`, opcional en `USD` con fallback a mercado, obligatorio en `EUR/BRL/CLP/UYU`). |
@@ -214,7 +211,7 @@ En lugar de generar cientos de tests automáticos que nadie entiende, aplicamos 
 | **Fase 0 · Fundación** | Repo limpio, estructura modular, Docker Compose (Postgres local o nube vía `.env`), FastAPI `/health`, Alembic, `ruff`/`mypy`. | Base y API levantan con 1 comando. |
 | **Fase 1 · Seguridad** | Dueño único (Argon2id), login + JWT + Refresh cookie `HttpOnly`, rate limit y 2–3 tests semilla de auth. | API protegida con estándar real de producción. |
 | **Fase 2 · Primer Vertical Slice** | Módulos `categories` + `movements` + Frontend React/TS/Vite con OpenAPI codegen, login y carga rápida. | App web real funcionando de punta a punta. |
-| **Fase 3 · Core Financiero** | Módulos `fixed_expenses` (SCD2), `installments`, `investments`, `rates` (DolarAPI), `settings` y `analytics` (gráficos SQL en tiempo real). | Reemplaza por completo al Excel y a Streamlit. |
+| **Fase 3 · Core Financiero** | Módulos `fixed_expenses` (SCD2), `installments`, `rates` (DolarAPI), `settings` y `analytics` (gráficos SQL en tiempo real). | Reemplaza por completo al Excel y a Streamlit. |
 | **Fase 4 · Satélites y Móvil** | Módulo `trips`, `history` (Excel histórico), **PWA instalable en celular** y módulo `telegram`. | Uso diario completo en PC y celular. |
 | **Fase 5 · Producción** | Dockerfiles productivos (API + Nginx/React), CI en GitHub Actions, backups con retención y guía de despliegue en nube. | Instancia personal 24/7 y repo open-source listo para compartir. |
 

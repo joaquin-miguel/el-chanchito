@@ -51,7 +51,7 @@ export function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">Dólar de referencia</CardTitle>
-          <CardDescription>Se usa por defecto en cotizaciones e inversiones.</CardDescription>
+          <CardDescription>Se usa por defecto en cotizaciones, análisis y viajes.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {settingsQuery.isLoading ? (

@@ -115,8 +115,8 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
   > **Objetivo:** crear `backend/src/modules/installments/` con `domain.py` puro (precedencia `monto_cuota_real > tasa_interes_pct > sin interés`, reparto exacto de centavos con `divmod`, cálculo de cuota activa en un mes y progreso). Antes de escribir la implementación final, repasemos juntos las reglas y escribamos **3 tests semilla AAA** (sin interés con resto de centavos, con recargo porcentual, fuera de rango/finalizada) + lista de casos borde para que yo agregue. Luego completar tabla `compras_cuotas`, servicio, router y `features/installments/`.
   > **Criterio de aceptación:** la suma de cuotas siempre iguala el total financiado al centavo y la UI muestra cuotas activas y calendario futuro.
 
-- **T3.3 · Módulos `settings`, `rates` (DolarAPI) e `investments` + UI**
-  > **Objetivo:** implementar preferencias (`configuracion`, con `dolar_referencia = mep` por defecto), cotizaciones (`cotizaciones` con cliente DolarAPI, caché TTL de 5 min, snapshot diario único y fallback a la última cotización guardada si la API falla), e `investments` (`compra_usd / venta_usd / otro`). Sumar sus pantallas en `frontend/src/features/`.
+- **T3.3 · Módulos `settings` y `rates` (DolarAPI) + UI**
+  > **Objetivo:** implementar preferencias (`configuracion`, con `dolar_referencia = mep` por defecto) y cotizaciones (`cotizaciones` con cliente DolarAPI, caché TTL de 5 min, snapshot diario único y fallback a la última cotización guardada si la API falla). Sumar su pantalla en `frontend/src/features/`. *(El módulo `investments` creado originalmente en T3.3 fue eliminado luego por decisión de producto junto con su tabla `negocio.inversiones`.)*
   > **Criterio de aceptación:** si desconecto o simulo error en DolarAPI, el sistema responde con el último snapshot sin romperse.
 
 - **T3.4 · Módulo `analytics` (resumen en vivo + gráficos SQL sin dbt) + Dashboard/Análisis**

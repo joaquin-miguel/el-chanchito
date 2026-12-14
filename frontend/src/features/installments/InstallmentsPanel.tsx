@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, Plus, Search } from "lucide-react";
+import { AlertCircle, Search } from "lucide-react";
 
 import { useCategoriesQuery } from "@/features/categories";
 import type { Installment } from "@/features/installments/api";
@@ -23,23 +23,33 @@ import { formatMonthLabel, type YearMonth } from "@/shared/lib/dates";
 import { formatCents, formatMoney, sumByCurrency } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 
-type ActiveTab = "active" | "calendar" | "all";
+type InstallmentsView = "active" | "calendar" | "all";
 
-const TABS: readonly { value: ActiveTab; label: string }[] = [
+const VIEWS: readonly { value: InstallmentsView; label: string }[] = [
   { value: "active", label: "Activas del mes" },
   { value: "calendar", label: "Calendario futuro" },
   { value: "all", label: "Todas" },
 ];
 
-export function InstallmentsPage() {
+export interface InstallmentsPanelProps {
+  selectedMonth: YearMonth;
+  onSelectMonth: (month: YearMonth) => void;
+  createDialogOpen: boolean;
+  onCreateDialogOpenChange: (open: boolean) => void;
+}
+
+export function InstallmentsPanel({
+  selectedMonth,
+  onSelectMonth,
+  createDialogOpen,
+  onCreateDialogOpenChange,
+}: InstallmentsPanelProps) {
   const { currentMonth: todayMonth } = useArtToday();
-  const [selectedMonth, setSelectedMonth] = useState<YearMonth>(todayMonth);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("active");
+  const [viewMode, setViewMode] = useState<InstallmentsView>("active");
   const [calendarHorizon, setCalendarHorizon] = useState<number>(12);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
 
-  const [formDialogOpen, setFormDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<Installment | null>(null);
   const [scheduleTarget, setScheduleTarget] = useState<Installment | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Installment | null>(null);
@@ -57,9 +67,9 @@ export function InstallmentsPage() {
       year: selectedMonth.year,
       month: selectedMonth.month,
       categoriaId: selectedCategoryId,
-      includeAll: activeTab === "all",
+      includeAll: viewMode === "all",
     },
-    { enabled: activeTab !== "calendar" },
+    { enabled: viewMode !== "calendar" },
   );
 
   const calendarQuery = useFutureCalendarQuery(
@@ -69,7 +79,7 @@ export function InstallmentsPage() {
       months: calendarHorizon,
       categoriaId: selectedCategoryId,
     },
-    { enabled: activeTab === "calendar" },
+    { enabled: viewMode === "calendar" },
   );
 
   const deleteMutation = useDeleteInstallmentMutation();
@@ -101,29 +111,23 @@ export function InstallmentsPage() {
 
   const monthLabel = formatMonthLabel(selectedMonth);
   const hasActiveFilters =
-    activeTab === "calendar" ? Boolean(categoryFilter) : Boolean(categoryFilter || normalizedSearch);
+    viewMode === "calendar" ? Boolean(categoryFilter) : Boolean(categoryFilter || normalizedSearch);
+  const formDialogOpen = createDialogOpen || editingItem !== null;
 
-  function openForm(item: Installment | null): void {
+  function openEditForm(item: Installment): void {
+    onCreateDialogOpenChange(false);
     setEditingItem(item);
-    setFormDialogOpen(true);
+  }
+
+  function handleFormOpenChange(open: boolean): void {
+    if (!open) {
+      onCreateDialogOpenChange(false);
+      setEditingItem(null);
+    }
   }
 
   return (
-    <section className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Cuotas</h1>
-          <p className="text-sm text-muted-foreground">
-            Compras en cuotas activas, progreso exacto y calendario futuro.
-          </p>
-        </div>
-
-        <Button type="button" variant="expense" onClick={() => openForm(null)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Nueva compra en cuotas
-        </Button>
-      </div>
-
+    <div className="space-y-6">
       {categoriesQuery.isError && (
         <div
           role="alert"
@@ -140,21 +144,21 @@ export function InstallmentsPage() {
           aria-label="Vista de cuotas"
           className="inline-flex rounded-lg border border-border bg-secondary p-1"
         >
-          {TABS.map((tab) => (
+          {VIEWS.map((view) => (
             <button
-              key={tab.value}
+              key={view.value}
               type="button"
               role="tab"
-              aria-selected={activeTab === tab.value}
-              onClick={() => setActiveTab(tab.value)}
+              aria-selected={viewMode === view.value}
+              onClick={() => setViewMode(view.value)}
               className={cn(
                 "flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer sm:flex-none",
-                activeTab === tab.value
+                viewMode === view.value
                   ? "bg-card text-foreground shadow-xs"
                   : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {tab.label}
+              {view.label}
             </button>
           ))}
         </div>
@@ -162,7 +166,7 @@ export function InstallmentsPage() {
         <MonthSelector
           selectedMonth={selectedMonth}
           todayMonth={todayMonth}
-          onChange={setSelectedMonth}
+          onChange={onSelectMonth}
           todayButtonPosition="left"
           className="w-full justify-end sm:w-auto"
         />
@@ -185,7 +189,7 @@ export function InstallmentsPage() {
               ))}
             </Select>
 
-            {activeTab === "calendar" ? (
+            {viewMode === "calendar" ? (
               <Select
                 aria-label="Horizonte del calendario futuro"
                 value={calendarHorizon}
@@ -228,7 +232,7 @@ export function InstallmentsPage() {
             )}
           </div>
 
-          {activeTab === "active" && (
+          {viewMode === "active" && (
             <div className="flex flex-wrap items-baseline gap-4 border-t border-border pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
               {(monthlyTotals.hasArs || !monthlyTotals.hasUsd) && (
                 <div className="text-left sm:text-right">
@@ -249,7 +253,7 @@ export function InstallmentsPage() {
             </div>
           )}
 
-          {activeTab === "all" && (
+          {viewMode === "all" && (
             <p className="border-t border-border pt-3 text-sm text-muted-foreground sm:border-t-0 sm:pt-0">
               {filteredItems.length} compras registradas
             </p>
@@ -257,14 +261,14 @@ export function InstallmentsPage() {
         </CardContent>
       </Card>
 
-      {activeTab === "calendar" ? (
+      {viewMode === "calendar" ? (
         <FutureCalendarCard
           calendar={calendarQuery.data}
           isLoading={calendarQuery.isLoading}
           isError={calendarQuery.isError}
           onSelectMonth={(month) => {
-            setSelectedMonth(month);
-            setActiveTab("active");
+            onSelectMonth(month);
+            setViewMode("active");
           }}
         />
       ) : (
@@ -273,18 +277,18 @@ export function InstallmentsPage() {
           categoryNameById={categoryNameById}
           isLoading={listQuery.isLoading}
           isError={listQuery.isError}
-          mode={activeTab}
+          mode={viewMode}
           monthLabel={monthLabel}
           hasActiveFilters={hasActiveFilters}
           onViewSchedule={setScheduleTarget}
-          onEdit={openForm}
+          onEdit={openEditForm}
           onDelete={setDeleteTarget}
         />
       )}
 
       <InstallmentFormDialog
         open={formDialogOpen}
-        onOpenChange={setFormDialogOpen}
+        onOpenChange={handleFormOpenChange}
         installment={editingItem}
         defaultFirstMonth={selectedMonth}
         categories={categories}
@@ -319,6 +323,6 @@ export function InstallmentsPage() {
           }
         }}
       />
-    </section>
+    </div>
   );
 }

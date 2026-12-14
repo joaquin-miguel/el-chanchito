@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, CalendarClock, Plus, Search } from "lucide-react";
+import { AlertCircle, CalendarClock, CreditCard, Plus, Repeat, Search } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 
 import { useCategoriesQuery } from "@/features/categories";
 import { getVigenciaStatus, type FixedExpense } from "@/features/fixed-expenses/api";
@@ -12,6 +13,7 @@ import {
   useMonthlyFixedExpensesQuery,
 } from "@/features/fixed-expenses/queries";
 import { UpdateAmountDialog } from "@/features/fixed-expenses/UpdateAmountDialog";
+import { InstallmentsPanel } from "@/features/installments";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { Button } from "@/shared/components/ui/button";
@@ -26,16 +28,34 @@ import {
   type YearMonth,
 } from "@/shared/lib/dates";
 import { formatCents, formatMoney, sumByCurrency } from "@/shared/lib/money";
+import { cn } from "@/shared/lib/utils";
 
-export function FixedExpensesPage() {
+type SectionTab = "fixed" | "installments";
+
+const SECTION_TABS: readonly { value: SectionTab; label: string; icon: typeof Repeat }[] = [
+  { value: "fixed", label: "Gastos fijos", icon: Repeat },
+  { value: "installments", label: "Cuotas", icon: CreditCard },
+];
+
+interface FixedExpensesPanelProps {
+  selectedMonth: YearMonth;
+  onSelectMonth: (month: YearMonth) => void;
+  createDialogOpen: boolean;
+  onCreateDialogOpenChange: (open: boolean) => void;
+}
+
+function FixedExpensesPanel({
+  selectedMonth,
+  onSelectMonth,
+  createDialogOpen,
+  onCreateDialogOpenChange,
+}: FixedExpensesPanelProps) {
   const { todayIsoDate: todayIso, currentMonth: todayMonth } = useArtToday();
-  const [selectedMonth, setSelectedMonth] = useState<YearMonth>(todayMonth);
   const [showAllVersions, setShowAllVersions] = useState(false);
 
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
 
-  const [formDialogOpen, setFormDialogOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<FixedExpense | null>(null);
   const [versionTarget, setVersionTarget] = useState<FixedExpense | null>(null);
   const [historyConcept, setHistoryConcept] = useState<string | null>(null);
@@ -122,15 +142,18 @@ export function FixedExpensesPage() {
   const hasActiveFilters = Boolean(categoryFilter || normalizedSearch);
   const defaultNewStartDate =
     !showAllVersions && !isCurrentMonth ? formatYearMonthStartIso(selectedMonth) : todayIso;
-
-  function openNewFixedExpense(): void {
-    setEditingItem(null);
-    setFormDialogOpen(true);
-  }
+  const formDialogOpen = createDialogOpen || editingItem !== null;
 
   function openEditFixedExpense(item: FixedExpense): void {
+    onCreateDialogOpenChange(false);
     setEditingItem(item);
-    setFormDialogOpen(true);
+  }
+
+  function handleFormOpenChange(open: boolean): void {
+    if (!open) {
+      onCreateDialogOpenChange(false);
+      setEditingItem(null);
+    }
   }
 
   function resetFilters(): void {
@@ -157,22 +180,7 @@ export function FixedExpensesPage() {
   }, [deleteTarget]);
 
   return (
-    <section className="space-y-6">
-      {/* Header + Primary Create Expense Action */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Gastos fijos</h1>
-          <p className="text-sm text-muted-foreground">
-            Administrá tus gastos mensuales recurrentes y actualizá montos conservando el historial.
-          </p>
-        </div>
-
-        <Button type="button" variant="expense" onClick={openNewFixedExpense}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Nuevo gasto fijo
-        </Button>
-      </div>
-
+    <div className="space-y-6">
       {categoriesQuery.isError && (
         <div
           role="alert"
@@ -189,7 +197,7 @@ export function FixedExpensesPage() {
           <MonthSelector
             selectedMonth={selectedMonth}
             todayMonth={todayMonth}
-            onChange={setSelectedMonth}
+            onChange={onSelectMonth}
             todayButtonPosition="right"
           />
         ) : (
@@ -322,7 +330,7 @@ export function FixedExpensesPage() {
       {/* Dialogs */}
       <FixedExpenseFormDialog
         open={formDialogOpen}
-        onOpenChange={setFormDialogOpen}
+        onOpenChange={handleFormOpenChange}
         fixedExpense={editingItem}
         defaultStartDate={defaultNewStartDate}
         categories={categories}
@@ -370,6 +378,108 @@ export function FixedExpensesPage() {
         description={deleteDialogDescription}
         onConfirm={handleConfirmDelete}
       />
+    </div>
+  );
+}
+
+export function FixedExpensesPage() {
+  const { currentMonth: todayMonth } = useArtToday();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [selectedMonth, setSelectedMonth] = useState<YearMonth>(todayMonth);
+  const [createFixedOpen, setCreateFixedOpen] = useState(false);
+  const [createInstallmentOpen, setCreateInstallmentOpen] = useState(false);
+
+  const activeTab: SectionTab =
+    searchParams.get("tab") === "installments" ? "installments" : "fixed";
+
+  function handleTabChange(nextTab: SectionTab): void {
+    setCreateFixedOpen(false);
+    setCreateInstallmentOpen(false);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextTab === "installments") {
+          next.set("tab", "installments");
+        } else {
+          next.delete("tab");
+        }
+        return next;
+      },
+      { replace: true },
+    );
+  }
+
+  return (
+    <section className="space-y-6">
+      {/* Header + Contextual Primary Create Action */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Fijos y cuotas</h1>
+          <p className="text-sm text-muted-foreground">
+            Administrá tus gastos mensuales recurrentes con historial y tus compras en cuotas.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="expense"
+          onClick={() =>
+            activeTab === "fixed" ? setCreateFixedOpen(true) : setCreateInstallmentOpen(true)
+          }
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          {activeTab === "fixed" ? "Nuevo gasto fijo" : "Nueva compra en cuotas"}
+        </Button>
+      </div>
+
+      {/* Top-Level Section Tabs (distinct underline style so Installments sub-tabs don't clash) */}
+      <div
+        role="tablist"
+        aria-label="Secciones de fijos y cuotas"
+        className="flex border-b border-border"
+      >
+        {SECTION_TABS.map(({ value, label, icon: Icon }) => {
+          const isSelected = activeTab === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="tab"
+              id={`tab-${value}`}
+              aria-selected={isSelected}
+              aria-controls={`panel-${value}`}
+              onClick={() => handleTabChange(value)}
+              className={cn(
+                "-mb-px inline-flex flex-1 items-center justify-center gap-2 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors cursor-pointer sm:flex-none",
+                isSelected
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:border-border hover:text-foreground",
+              )}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span>{label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div role="tabpanel" id={`panel-${activeTab}`} aria-labelledby={`tab-${activeTab}`}>
+        {activeTab === "fixed" ? (
+          <FixedExpensesPanel
+            selectedMonth={selectedMonth}
+            onSelectMonth={setSelectedMonth}
+            createDialogOpen={createFixedOpen}
+            onCreateDialogOpenChange={setCreateFixedOpen}
+          />
+        ) : (
+          <InstallmentsPanel
+            selectedMonth={selectedMonth}
+            onSelectMonth={setSelectedMonth}
+            createDialogOpen={createInstallmentOpen}
+            onCreateDialogOpenChange={setCreateInstallmentOpen}
+          />
+        )}
+      </div>
     </section>
   );
 }

@@ -6,8 +6,6 @@ import { AppLayout } from "@/app/AppLayout";
 import { LoginPage, ProtectedRoute } from "@/features/auth";
 import { DashboardPage } from "@/features/dashboard";
 import { FixedExpensesPage } from "@/features/fixed-expenses";
-import { InstallmentsPage } from "@/features/installments";
-import { InvestmentsPage } from "@/features/investments";
 import { MovementsPage } from "@/features/movements";
 import { SettingsPage } from "@/features/settings";
 import { TripsPage } from "@/features/trips";
@@ -45,8 +43,6 @@ export function AppRouter() {
             />
             <Route path="movements" element={<MovementsPage />} />
             <Route path="fixed-expenses" element={<FixedExpensesPage />} />
-            <Route path="installments" element={<InstallmentsPage />} />
-            <Route path="investments" element={<InvestmentsPage />} />
             <Route path="trips" element={<TripsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>

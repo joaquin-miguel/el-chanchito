@@ -1,4 +1,4 @@
-"""Seed AAA tests for T3.3 rates (TTL cache + DB fallback) and investments Decimal rules."""
+"""Seed AAA tests for rates (TTL cache, DB fallback, and singleflight)."""
 
 from __future__ import annotations
 
@@ -12,9 +12,6 @@ from sqlalchemy.orm import Session
 
 from core import clock
 from core.clock import ensure_aware_art
-from modules.investments import repository as investments_repository
-from modules.investments import service as investments_service
-from modules.investments.models import Investment
 from modules.rates import repository as rates_repository
 from modules.rates import service as rates_service
 from modules.rates.client import DolarApiError, DolarApiQuote
@@ -87,30 +84,6 @@ def test_get_current_rate_falls_back_to_latest_db_snapshot_when_dolarapi_fails(
     assert quote.source == "db_fallback" and quote.is_fallback is True
     assert quote.fecha == date(2026, 12, 10)
     assert quote.venta == Decimal("1185.7500")
-
-
-def test_create_investment_derives_exact_decimal_rate_when_omitted(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    # Arrange: repeating quotient (100000 / 83.33 = 1200.0480019...) verifies exact Decimal math.
-    now = ensure_aware_art(datetime(2026, 12, 11, 18, 0, tzinfo=UTC))
-    monkeypatch.setattr(clock, "now_art", lambda: now)
-    monkeypatch.setattr(
-        investments_repository,
-        "create_investment",
-        lambda _s, **kw: Investment(id_inversion=1, **kw),
-    )
-    session = Session()
-    monkeypatch.setattr(session, "commit", lambda: None)
-
-    # Act: create USD purchase omitting `cotizacion` and `fecha`.
-    inv = investments_service.create_investment(
-        session, tipo="compra_usd", monto_ars=Decimal("100000.00"), monto_usd=Decimal("83.33")
-    )
-
-    # Assert: rate rounds HALF_UP to 4 decimals and omitted date defaults to today ART.
-    assert inv.fecha == date(2026, 12, 11)
-    assert inv.cotizacion == Decimal("1200.0480")
 
 
 def test_get_current_rate_singleflight_prevents_duplicate_upstream_fetches(
