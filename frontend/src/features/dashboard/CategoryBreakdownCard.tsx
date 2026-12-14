@@ -1,7 +1,8 @@
-import { useMemo } from "react";
-import { BarChart3, Loader2 } from "lucide-react";
+import { ArrowRight, BarChart3, Loader2 } from "lucide-react";
+import { Link } from "react-router-dom";
 
-import type { VariableExpense } from "@/features/movements";
+import type { CategoryBreakdown, CategoryExpenseItem } from "@/features/analytics";
+import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardContent,
@@ -9,72 +10,59 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
-import { formatCents, parseAmountToCents } from "@/shared/lib/money";
+import { formatMoney, formatPercentageDisplay, parseAmountToCents } from "@/shared/lib/money";
 
 interface CategoryBreakdownCardProps {
-  expenses: readonly VariableExpense[];
-  categoryNameById: ReadonlyMap<number, string>;
-  totalMonthCents: bigint;
+  breakdown: CategoryBreakdown | undefined;
   monthLabel: string;
   isLoading: boolean;
   isError: boolean;
 }
 
-interface CategorySlice {
-  categoryId: number;
-  name: string;
-  cents: bigint;
-  percentage: number;
-  barWidthPct: number;
+function getItemBarCents(item: CategoryExpenseItem, useUsdFallback: boolean): bigint {
+  return parseAmountToCents(useUsdFallback ? item.total_usd : (item.total_ars_eq ?? item.total_ars));
 }
 
-/** Compute an integer percentage (0..100) from bigint cents without floating-point money math. */
-function computeRoundedPercent(partCents: bigint, totalCents: bigint): number {
-  if (totalCents <= 0n || partCents <= 0n) {
-    return 0;
+function formatCategoryAmount(item: CategoryExpenseItem, useUsdFallback: boolean): string {
+  if (useUsdFallback) {
+    return formatMoney(item.total_usd, "USD");
   }
-  const rounded = (partCents * 100n + totalCents / 2n) / totalCents;
-  return Number(rounded > 100n ? 100n : rounded);
+  if (item.total_ars_eq !== null) {
+    return formatMoney(item.total_ars_eq, "ARS");
+  }
+  return parseAmountToCents(item.total_ars) === 0n && parseAmountToCents(item.total_usd) > 0n
+    ? formatMoney(item.total_usd, "USD")
+    : formatMoney(item.total_ars, "ARS");
 }
 
 export function CategoryBreakdownCard({
-  expenses,
-  categoryNameById,
-  totalMonthCents,
+  breakdown,
   monthLabel,
   isLoading,
   isError,
 }: CategoryBreakdownCardProps) {
-  const slices = useMemo<CategorySlice[]>(() => {
-    if (expenses.length === 0 || totalMonthCents <= 0n) {
-      return [];
-    }
+  const items = breakdown?.items ?? [];
+  const useUsdFallback =
+    breakdown !== undefined &&
+    breakdown.total_ars_eq === null &&
+    parseAmountToCents(breakdown.total_ars) === 0n &&
+    parseAmountToCents(breakdown.total_usd) > 0n;
 
-    const totalsByCategory = new Map<number, bigint>();
-    for (const expense of expenses) {
-      const current = totalsByCategory.get(expense.categoria_id) ?? 0n;
-      totalsByCategory.set(expense.categoria_id, current + parseAmountToCents(expense.monto));
-    }
-
-    const sorted = Array.from(totalsByCategory.entries()).sort((a, b) =>
-      b[1] > a[1] ? 1 : b[1] < a[1] ? -1 : 0,
-    );
-    const maxCents = sorted[0]?.[1] ?? 1n;
-
-    return sorted.map(([categoryId, cents]) => ({
-      categoryId,
-      name: categoryNameById.get(categoryId) ?? `#${categoryId}`,
-      cents,
-      percentage: computeRoundedPercent(cents, totalMonthCents),
-      barWidthPct: Math.max(4, computeRoundedPercent(cents, maxCents)),
-    }));
-  }, [expenses, categoryNameById, totalMonthCents]);
+  const maxCents = items.length > 0 ? getItemBarCents(items[0], useUsdFallback) : 0n;
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="text-base">Gastos variables por categoría</CardTitle>
-        <CardDescription>Distribución visual de {monthLabel}.</CardDescription>
+      <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
+        <div>
+          <CardTitle className="text-base">Gastos por categoría</CardTitle>
+          <CardDescription>Variables, fijos y cuotas de {monthLabel}.</CardDescription>
+        </div>
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/analytics">
+            Análisis
+            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+          </Link>
+        </Button>
       </CardHeader>
       <CardContent>
         {isLoading ? (
@@ -86,32 +74,49 @@ export function CategoryBreakdownCard({
           <p className="py-6 text-center text-sm text-destructive">
             No se pudo cargar la distribución por categoría.
           </p>
-        ) : slices.length === 0 ? (
+        ) : items.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-2 py-8 text-center text-muted-foreground">
             <BarChart3 className="h-8 w-8 opacity-40" aria-hidden="true" />
-            <p className="text-sm">Cargá tu primer gasto de {monthLabel} para ver el gráfico.</p>
+            <p className="text-sm">Sin gastos registrados en {monthLabel}.</p>
           </div>
         ) : (
           <ul className="space-y-3.5" aria-label="Distribución de gastos por categoría">
-            {slices.map((slice) => (
-              <li key={slice.categoryId} className="space-y-1.5">
-                <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <span className="truncate font-medium text-foreground">{slice.name}</span>
-                  <div className="flex shrink-0 items-baseline gap-2 tabular-nums">
-                    <span className="text-xs text-muted-foreground">{slice.percentage}%</span>
-                    <span className="font-semibold text-foreground">
-                      {formatCents(slice.cents, "ARS")}
+            {items.map((item) => {
+              const hasUsd = parseAmountToCents(item.total_usd) > 0n;
+              const valueCents = getItemBarCents(item, useUsdFallback);
+              const barWidthPct =
+                maxCents > 0n && valueCents > 0n
+                  ? Math.max(4, Math.min(100, Number((valueCents * 100n) / maxCents)))
+                  : 4;
+              return (
+                <li key={item.categoria_id} className="space-y-1.5">
+                  <div className="flex items-baseline justify-between gap-2 text-sm">
+                    <span className="truncate font-medium text-foreground">
+                      {item.categoria_nombre}
                     </span>
+                    <div className="flex shrink-0 items-baseline gap-2 tabular-nums">
+                      <span className="text-xs text-muted-foreground">
+                        {formatPercentageDisplay(item.porcentaje)}
+                      </span>
+                      <span className="font-semibold text-foreground">
+                        {formatCategoryAmount(item, useUsdFallback)}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
-                  <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-300"
-                    style={{ width: `${slice.barWidthPct}%` }}
-                  />
-                </div>
-              </li>
-            ))}
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-300"
+                      style={{ width: `${barWidthPct}%` }}
+                    />
+                  </div>
+                  {hasUsd && item.total_ars_eq !== null && (
+                    <p className="text-[11px] tabular-nums text-muted-foreground">
+                      Incluye {formatMoney(item.total_usd, "USD")} valuados a dólar de referencia
+                    </p>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </CardContent>

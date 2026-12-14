@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { analyticsKeys } from "@/features/analytics";
 import { apiClient } from "@/shared/api/client";
 import { buildApiError } from "@/shared/api/errors";
 import type { components } from "@/shared/api/schema";
@@ -55,7 +56,10 @@ export function useRefreshRatesMutation() {
     mutationFn: () => fetchRatesOverview(true),
     onSuccess: (overview) => {
       queryClient.setQueryData(rateKeys.overview(), overview);
-      return queryClient.invalidateQueries({ queryKey: [...rateKeys.all, "current"] });
+      return Promise.all([
+        queryClient.invalidateQueries({ queryKey: [...rateKeys.all, "current"] }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]);
     },
   });
 }

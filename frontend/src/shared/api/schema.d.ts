@@ -72,6 +72,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live monthly summary (incomes, fixed/variable expenses, installments, and surplus) */
+        get: operations["get_monthly_summary_api_v1_analytics_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/evolution": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contiguous monthly ARS/USD savings evolution series */
+        get: operations["get_monthly_evolution_api_v1_analytics_evolution_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Expenses grouped by category for a month (default ART) or year */
+        get: operations["get_category_breakdown_api_v1_analytics_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/committed-installments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projected future monthly installment commitments */
+        get: operations["get_committed_installments_api_v1_analytics_committed_installments_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -398,6 +466,37 @@ export interface components {
             expires_in: number;
         };
         /**
+         * CategoryBreakdownResponse
+         * @description Expenses grouped by category for a month or year range.
+         */
+        CategoryBreakdownResponse: {
+            /**
+             * Start Month
+             * Format: date
+             */
+            start_month: string;
+            /**
+             * End Month
+             * Format: date
+             */
+            end_month: string;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Items */
+            items: components["schemas"]["CategoryExpenseItemResponse"][];
+        };
+        /**
          * CategoryCreateRequest
          * @description Payload submitted to `POST /api/v1/categories`.
          */
@@ -409,6 +508,34 @@ export interface components {
             nombre: string;
         };
         /**
+         * CategoryExpenseItemResponse
+         * @description Expense totals and share percentage for one category.
+         */
+        CategoryExpenseItemResponse: {
+            /** Categoria Id */
+            categoria_id: number;
+            /** Categoria Nombre */
+            categoria_nombre: string;
+            /** Gastos Variables Ars */
+            gastos_variables_ars: string;
+            /** Gastos Fijos Ars */
+            gastos_fijos_ars: string;
+            /** Gastos Fijos Usd */
+            gastos_fijos_usd: string;
+            /** Cuotas Ars */
+            cuotas_ars: string;
+            /** Cuotas Usd */
+            cuotas_usd: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Porcentaje */
+            porcentaje: string;
+        };
+        /**
          * CategoryResponse
          * @description Serialized category returned by `GET` and `POST /api/v1/categories`.
          */
@@ -417,6 +544,53 @@ export interface components {
             id_categoria: number;
             /** Nombre */
             nombre: string;
+        };
+        /**
+         * CommittedInstallmentMonthResponse
+         * @description Monthly committed installment totals in ARS, USD, and consolidated ARS.
+         */
+        CommittedInstallmentMonthResponse: {
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Cantidad Cuotas */
+            cantidad_cuotas: number;
+        };
+        /**
+         * CommittedInstallmentsResponse
+         * @description Projected future monthly installment commitments across a calendar horizon.
+         */
+        CommittedInstallmentsResponse: {
+            /**
+             * Start Month
+             * Format: date
+             */
+            start_month: string;
+            /** Months */
+            months: number;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Items */
+            items: components["schemas"]["CommittedInstallmentMonthResponse"][];
         };
         /**
          * FixedExpenseCreateRequest
@@ -938,6 +1112,108 @@ export interface components {
             password: string;
         };
         /**
+         * MonthlyEvolutionPointResponse
+         * @description Single monthly point in the ARS/USD savings evolution series.
+         */
+        MonthlyEvolutionPointResponse: {
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /** Ingresos Ars */
+            ingresos_ars: string;
+            /** Ingresos Usd */
+            ingresos_usd: string;
+            /** Egresos Ars */
+            egresos_ars: string;
+            /** Egresos Usd */
+            egresos_usd: string;
+            /** Ahorro Ars */
+            ahorro_ars: string;
+            /** Ahorro Usd */
+            ahorro_usd: string;
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            /** Ahorro Ars Eq */
+            ahorro_ars_eq: string | null;
+            /** Ahorro Usd Eq */
+            ahorro_usd_eq: string | null;
+        };
+        /**
+         * MonthlyEvolutionResponse
+         * @description Contiguous monthly ARS/USD savings evolution series.
+         */
+        MonthlyEvolutionResponse: {
+            /**
+             * Start Month
+             * Format: date
+             */
+            start_month: string;
+            /**
+             * End Month
+             * Format: date
+             */
+            end_month: string;
+            /** Months */
+            months: number;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Items */
+            items: components["schemas"]["MonthlyEvolutionPointResponse"][];
+        };
+        /**
+         * MonthlySummaryResponse
+         * @description Live cashflow summary for a single calendar month.
+         */
+        MonthlySummaryResponse: {
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            /** Ingresos Ars */
+            ingresos_ars: string;
+            /** Ingresos Usd */
+            ingresos_usd: string;
+            /** Gastos Fijos Ars */
+            gastos_fijos_ars: string;
+            /** Gastos Fijos Usd */
+            gastos_fijos_usd: string;
+            /** Gastos Variables Ars */
+            gastos_variables_ars: string;
+            /** Cuotas Ars */
+            cuotas_ars: string;
+            /** Cuotas Usd */
+            cuotas_usd: string;
+            /** Total Egresos Ars */
+            total_egresos_ars: string;
+            /** Total Egresos Usd */
+            total_egresos_usd: string;
+            /** Sobrante Ars */
+            sobrante_ars: string;
+            /** Sobrante Usd */
+            sobrante_usd: string;
+            /** Total Ingresos Ars Eq */
+            total_ingresos_ars_eq: string | null;
+            /** Total Egresos Ars Eq */
+            total_egresos_ars_eq: string | null;
+            /** Sobrante Ars Eq */
+            sobrante_ars_eq: string | null;
+            /** Sobrante Usd Eq */
+            sobrante_usd_eq: string | null;
+        };
+        /**
          * OwnerProfileResponse
          * @description Authenticated single-owner profile returned by `GET /api/v1/auth/me`.
          */
@@ -1205,6 +1481,137 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_monthly_summary_api_v1_analytics_summary_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlySummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_monthly_evolution_api_v1_analytics_evolution_get: {
+        parameters: {
+            query?: {
+                months?: number;
+                year?: number | null;
+                month?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyEvolutionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_category_breakdown_api_v1_analytics_categories_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBreakdownResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_committed_installments_api_v1_analytics_committed_installments_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                months?: number;
+                categoria_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommittedInstallmentsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };

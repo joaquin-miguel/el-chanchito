@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { analyticsKeys } from "@/features/analytics";
 import {
   createInstallment,
   deleteInstallment,
@@ -63,7 +64,11 @@ export function useCreateInstallmentMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: InstallmentCreate) => createInstallment(payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]),
   });
 }
 
@@ -72,7 +77,11 @@ export function useUpdateInstallmentMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: InstallmentUpdate }) =>
       updateInstallment(id, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]),
   });
 }
 
@@ -80,6 +89,10 @@ export function useDeleteInstallmentMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteInstallment(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]),
   });
 }

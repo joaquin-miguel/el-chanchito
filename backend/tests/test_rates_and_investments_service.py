@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -109,3 +111,48 @@ def test_create_investment_derives_exact_decimal_rate_when_omitted(
     # Assert: rate rounds HALF_UP to 4 decimals and omitted date defaults to today ART.
     assert inv.fecha == date(2026, 12, 11)
     assert inv.cotizacion == Decimal("1200.0480")
+
+
+def test_get_current_rate_singleflight_prevents_duplicate_upstream_fetches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange: 4 concurrent callers hit a cold cache while upstream fetch takes a short moment.
+    now = ensure_aware_art(datetime(2026, 12, 11, 15, 0, tzinfo=UTC))
+    monkeypatch.setattr(clock, "now_art", lambda: now)
+    cache = RateTtlCache(time_fn=lambda: 100.0)
+    calls = 0
+    calls_lock = threading.Lock()
+    barrier = threading.Barrier(4)
+
+    def _slow_fetcher() -> dict[DollarRateType, DolarApiQuote]:
+        nonlocal calls
+        with calls_lock:
+            calls += 1
+        threading.Event().wait(0.05)
+        return {"mep": DolarApiQuote("USD", "mep", Decimal("1190.0000"), Decimal("1195.0000"), now)}
+
+    monkeypatch.setattr(
+        rates_repository,
+        "upsert_daily_rate",
+        lambda _s, **kw: ExchangeRate(id_cotizacion=1, **kw),
+    )
+
+    # Patch commit once on the main thread (pytest's monkeypatch registry is not thread-safe).
+    monkeypatch.setattr(Session, "commit", lambda _self: None)
+
+    def _worker() -> rates_service.RateQuote:
+        session = Session()
+        barrier.wait()
+        return rates_service.get_current_rate(
+            session, tipo="mep", fetcher=_slow_fetcher, cache=cache, ttl_seconds=300
+        )
+
+    # Act: run 4 concurrent requests simultaneously against the shared cold cache.
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = [future.result() for future in [pool.submit(_worker) for _ in range(4)]]
+
+    # Assert: upstream fetcher ran exactly once; 1 live result and 3 cache hits returned.
+    assert calls == 1
+    assert all(r.venta == Decimal("1195.0000") for r in results)
+    assert sum(1 for r in results if r.source == "dolarapi") == 1
+    assert sum(1 for r in results if r.source == "cache") == 3

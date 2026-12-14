@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { analyticsKeys } from "@/features/analytics";
 import {
   createFixedExpense,
   createFixedExpenseVersion,
@@ -44,7 +45,11 @@ export function useCreateFixedExpenseMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: FixedExpenseCreate) => createFixedExpense(payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]),
   });
 }
 
@@ -53,7 +58,11 @@ export function useCreateFixedExpenseVersionMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: FixedExpenseVersionCreate }) =>
       createFixedExpenseVersion(id, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]),
   });
 }
 
@@ -62,7 +71,11 @@ export function useUpdateFixedExpenseMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: FixedExpenseUpdate }) =>
       updateFixedExpense(id, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]),
   });
 }
 
@@ -70,6 +83,10 @@ export function useDeleteFixedExpenseMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteFixedExpense(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
+        queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+      ]),
   });
 }
