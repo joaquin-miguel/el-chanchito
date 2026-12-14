@@ -6,7 +6,7 @@ Gestor de finanzas personales open-source, self-hosted y de **un solo dueño por
 
 - **Base de datos:** PostgreSQL 18.7 (Docker local o nube vía `.env`), esquema `negocio` y roles de mínimo privilegio (`owner` solo para migraciones Alembic; `chanchito_app` sin DDL para la API).
 - **Backend:** Python 3.15+ (`uv`), FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono + `psycopg` 3), Alembic, Argon2id (`argon2-cffi`), `ruff`, `mypy --strict`, `pytest`.
-- **Frontend:** React + TypeScript + Vite, Tailwind CSS, shadcn/ui, TanStack Query, React Router, Recharts/ECharts *(próximas fases)* y cliente tipado generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`).
+- **Frontend:** React + TypeScript + Vite (PWA instalable con `vite-plugin-pwa`), Tailwind CSS, shadcn/ui, TanStack Query, React Router, Recharts y cliente tipado generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`).
 
 ## Arranque rápido (local)
 

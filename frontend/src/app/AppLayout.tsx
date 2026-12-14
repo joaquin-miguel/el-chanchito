@@ -105,50 +105,53 @@ export function AppLayout() {
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur md:hidden">
-        <div className="flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
-            <PiggyBank className="h-4 w-4" aria-hidden="true" />
+      <header className="sticky top-0 z-20 border-b border-border bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
+        <div className="flex h-14 items-center justify-between pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
+              <PiggyBank className="h-4 w-4" aria-hidden="true" />
+            </div>
+            <span className="text-sm font-semibold tracking-tight text-foreground">
+              el-chanchito
+            </span>
           </div>
-          <span className="text-sm font-semibold tracking-tight text-foreground">
-            el-chanchito
-          </span>
-        </div>
 
-        <div className="flex items-center gap-1">
-          <span className="hidden max-w-24 truncate text-xs text-muted-foreground sm:inline">
-            {user?.username ?? ""}
-          </span>
-          <NavLink
-            to="/settings"
-            aria-label="Configuración"
-            className={({ isActive }) =>
-              cn(
-                "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors",
-                isActive
-                  ? "bg-accent text-primary"
-                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-              )
-            }
-          >
-            <Settings className="h-4 w-4" aria-hidden="true" />
-          </NavLink>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Cerrar sesión"
-            disabled={isLoggingOut}
-            onClick={() => void handleLogout()}
-          >
-            <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span className="hidden sm:inline">Salir</span>
-          </Button>
+          <div className="flex items-center gap-1">
+            <span className="hidden max-w-24 truncate text-xs text-muted-foreground sm:inline">
+              {user?.username ?? ""}
+            </span>
+            <NavLink
+              to="/settings"
+              aria-label="Configuración"
+              className={({ isActive }) =>
+                cn(
+                  "inline-flex h-11 w-11 items-center justify-center rounded-md transition-colors",
+                  isActive
+                    ? "bg-accent text-primary"
+                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+                )
+              }
+            >
+              <Settings className="h-5 w-5" aria-hidden="true" />
+            </NavLink>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Cerrar sesión"
+              className="sm:w-auto sm:px-3"
+              disabled={isLoggingOut}
+              onClick={() => void handleLogout()}
+            >
+              <LogOut className="h-5 w-5" aria-hidden="true" />
+              <span className="hidden sm:inline">Salir</span>
+            </Button>
+          </div>
         </div>
       </header>
 
       {/* Main page content */}
-      <main className="flex-1 px-4 py-6 pb-24 md:px-8 md:py-8 md:pb-8">
+      <main className="flex-1 py-6 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 md:py-8 md:pb-8">
         <div className="mx-auto w-full max-w-5xl">
           <Outlet />
         </div>
@@ -157,9 +160,9 @@ export function AppLayout() {
       {/* Mobile bottom navigation */}
       <nav
         aria-label="Navegación móvil"
-        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur md:hidden"
       >
-        <div className="grid grid-cols-5 pb-[env(safe-area-inset-bottom)]">
+        <div className="grid grid-cols-5">
           {MOBILE_BOTTOM_NAV_ITEMS.map(({ to, label, mobileLabel, icon: Icon, end }) => (
             <NavLink
               key={to}
@@ -168,7 +171,7 @@ export function AppLayout() {
               aria-label={mobileLabel ? label : undefined}
               className={({ isActive }) =>
                 cn(
-                  "flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors",
+                  "flex min-h-16 flex-col items-center justify-center gap-1 text-[11px] transition-colors active:bg-secondary/60",
                   isActive ? "font-medium text-primary" : "text-muted-foreground",
                 )
               }

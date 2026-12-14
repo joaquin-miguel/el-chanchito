@@ -1,5 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { AlertCircle, Calendar, Loader2 } from "lucide-react";
 
 import { useCategoriesQuery } from "@/features/categories";
 import { DateRangeWarning, useCreateExpenseMutation } from "@/features/movements";
@@ -16,6 +16,7 @@ import {
 import { Input } from "@/shared/components/ui/input";
 import { Label } from "@/shared/components/ui/label";
 import {
+  formatShortDisplayDate,
   isDateFarFromToday,
   isIsoDateWithinMovementBounds,
   MAX_MOVEMENT_DATE,
@@ -50,11 +51,23 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
   const amountInputRef = useRef<HTMLInputElement>(null);
   const [amountInput, setAmountInput] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
-  const [dateInput, setDateInput] = useState(defaultDate);
+  // Keep `null` while untouched so an overnight ART rollover updates `defaultDate` automatically.
+  const [customDate, setCustomDate] = useState<string | null>(null);
+  const [isDateEditorOpen, setIsDateEditorOpen] = useState(false);
   const [conceptInput, setConceptInput] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const dateInput = customDate ?? defaultDate;
+  const isTodaySelected = dateInput === defaultDate;
   const showDateWarning = isDateFarFromToday(dateInput, defaultDate);
+
+  function handleAmountKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
+    if (event.key === "Enter" && selectedCategoryId === null) {
+      // Dismiss the soft keyboard instead of failing validation so category pills stay immediately reachable.
+      event.preventDefault();
+      event.currentTarget.blur();
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -114,7 +127,7 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
         <div className="relative">
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-base font-medium text-muted-foreground"
+            className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-xl font-medium text-muted-foreground"
           >
             $
           </span>
@@ -124,13 +137,17 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
             name="monto"
             type="text"
             inputMode="decimal"
+            enterKeyHint="next"
             autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             autoFocus
             placeholder="0,00"
             disabled={createExpenseMutation.isPending}
             value={amountInput}
             onChange={(event) => setAmountInput(event.target.value)}
-            className="h-12 pl-7 text-lg font-medium tabular-nums"
+            onKeyDown={handleAmountKeyDown}
+            className="h-14 pl-8 text-2xl font-semibold tabular-nums md:h-12 md:text-xl"
           />
         </div>
       </div>
@@ -156,7 +173,7 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
                   disabled={createExpenseMutation.isPending}
                   onClick={() => setSelectedCategoryId(category.id_categoria)}
                   className={cn(
-                    "min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer disabled:pointer-events-none disabled:opacity-50",
+                    "min-h-11 cursor-pointer rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:min-h-9 sm:px-3 sm:py-1.5 sm:text-xs",
                     isSelected
                       ? "border-primary bg-primary text-primary-foreground shadow-xs"
                       : "border-input bg-card text-foreground hover:bg-secondary",
@@ -170,29 +187,34 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-3">
         <div className="space-y-2">
-          <Label htmlFor="quick-expense-date">Fecha</Label>
-          <Input
-            id="quick-expense-date"
-            name="fecha"
-            type="date"
-            min={MIN_MOVEMENT_DATE}
-            max={MAX_MOVEMENT_DATE}
-            disabled={createExpenseMutation.isPending}
-            value={dateInput}
-            onChange={(event) => setDateInput(event.target.value)}
-          />
-        </div>
-
-        <div className="space-y-2">
-          <Label htmlFor="quick-expense-concept">
-            Concepto <span className="font-normal text-muted-foreground">(opcional)</span>
-          </Label>
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="quick-expense-concept">
+              Concepto <span className="font-normal text-muted-foreground">(opcional)</span>
+            </Label>
+            {!isDateEditorOpen && (
+              <button
+                type="button"
+                disabled={createExpenseMutation.isPending}
+                onClick={() => setIsDateEditorOpen(true)}
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9 sm:px-2"
+              >
+                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>
+                  {isTodaySelected
+                    ? `Hoy (${formatShortDisplayDate(dateInput)})`
+                    : formatShortDisplayDate(dateInput)}
+                </span>
+                <span className="text-primary">· Cambiar</span>
+              </button>
+            )}
+          </div>
           <Input
             id="quick-expense-concept"
             name="concepto"
             type="text"
+            enterKeyHint="done"
             maxLength={CONCEPT_MAX_LENGTH}
             placeholder="Ej. Café, súper, subte…"
             disabled={createExpenseMutation.isPending}
@@ -200,11 +222,39 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
             onChange={(event) => setConceptInput(event.target.value)}
           />
         </div>
+
+        {isDateEditorOpen && (
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="quick-expense-date">Fecha</Label>
+              {!isTodaySelected && (
+                <button
+                  type="button"
+                  disabled={createExpenseMutation.isPending}
+                  onClick={() => setCustomDate(null)}
+                  className="inline-flex min-h-11 cursor-pointer items-center rounded-md px-2 text-xs font-medium text-primary hover:underline sm:min-h-9"
+                >
+                  Volver a hoy
+                </button>
+              )}
+            </div>
+            <Input
+              id="quick-expense-date"
+              name="fecha"
+              type="date"
+              min={MIN_MOVEMENT_DATE}
+              max={MAX_MOVEMENT_DATE}
+              disabled={createExpenseMutation.isPending}
+              value={dateInput}
+              onChange={(event) => setCustomDate(event.target.value)}
+            />
+          </div>
+        )}
       </div>
 
       <DateRangeWarning visible={showDateWarning} />
 
-      <DialogFooter className="pt-2">
+      <DialogFooter className="pt-1">
         <Button
           type="button"
           variant="outline"
@@ -216,7 +266,9 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
         <Button
           type="submit"
           variant="expense"
+          size="lg"
           disabled={createExpenseMutation.isPending || isLoadingCategories}
+          className="md:h-10 md:px-4 md:text-sm"
         >
           {createExpenseMutation.isPending ? (
             <>

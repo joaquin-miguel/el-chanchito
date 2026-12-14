@@ -2,16 +2,102 @@ import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { VitePWA } from "vite-plugin-pwa";
 
 const DEFAULT_DEV_API_TARGET = "http://127.0.0.1:8000";
 const DEFAULT_DEV_SERVER_PORT = 5173;
+// Match --primary and --background OKLCH tokens in src/index.css.
+const PWA_THEME_COLOR = "#007a55";
+const PWA_BACKGROUND_COLOR = "#f9fafb";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
   const apiTarget = env.VITE_DEV_API_TARGET || DEFAULT_DEV_API_TARGET;
 
+  // Mirror the production Nginx `/api` reverse proxy so HttpOnly SameSite=Lax cookies stay same-origin.
+  const apiProxy = {
+    "/api": {
+      target: apiTarget,
+      changeOrigin: true,
+    },
+  };
+
   return {
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      VitePWA({
+        registerType: "autoUpdate",
+        includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+        manifest: {
+          name: "el-chanchito — Finanzas personales",
+          short_name: "el-chanchito",
+          description: "Gestor personal de finanzas, gastos diarios, cuotas y viajes.",
+          lang: "es-AR",
+          start_url: "/",
+          scope: "/",
+          display: "standalone",
+          theme_color: PWA_THEME_COLOR,
+          background_color: PWA_BACKGROUND_COLOR,
+          icons: [
+            {
+              src: "/icons/pwa-192x192.png",
+              sizes: "192x192",
+              type: "image/png",
+              purpose: "any",
+            },
+            {
+              src: "/icons/pwa-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "any",
+            },
+            {
+              src: "/icons/pwa-maskable-512x512.png",
+              sizes: "512x512",
+              type: "image/png",
+              purpose: "maskable",
+            },
+          ],
+          shortcuts: [
+            {
+              name: "Carga rápida de gasto",
+              short_name: "Carga rápida",
+              description: "Registrar un gasto variable en segundos",
+              url: "/?quick=1",
+              icons: [
+                {
+                  src: "/icons/pwa-192x192.png",
+                  sizes: "192x192",
+                  type: "image/png",
+                },
+              ],
+            },
+          ],
+        },
+        workbox: {
+          cleanupOutdatedCaches: true,
+          // Icons from `includeAssets` and `manifest.icons` are added automatically without duplicates.
+          globPatterns: ["**/*.{js,css,html,woff2}"],
+          navigateFallback: "/index.html",
+          navigateFallbackDenylist: [
+            /^\/api(\/|$)/,
+            /^\/health$/,
+            /^\/docs/,
+            /^\/redoc/,
+            /^\/openapi\.json$/,
+          ],
+          // Security: never cache API responses (financial data or auth sessions) in Cache Storage.
+          runtimeCaching: [
+            {
+              urlPattern: ({ url }) =>
+                url.pathname.startsWith("/api/") || url.pathname === "/health",
+              handler: "NetworkOnly",
+            },
+          ],
+        },
+      }),
+    ],
     resolve: {
       alias: {
         "@": path.resolve(import.meta.dirname, "./src"),
@@ -19,13 +105,10 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       port: DEFAULT_DEV_SERVER_PORT,
-      proxy: {
-        // Mirror the production Nginx `/api` reverse proxy so HttpOnly SameSite=Lax cookies stay same-origin in dev.
-        "/api": {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-      },
+      proxy: apiProxy,
+    },
+    preview: {
+      proxy: apiProxy,
     },
   };
 });
