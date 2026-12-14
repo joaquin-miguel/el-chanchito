@@ -10,6 +10,7 @@ import { InstallmentsPage } from "@/features/installments";
 import { InvestmentsPage } from "@/features/investments";
 import { MovementsPage } from "@/features/movements";
 import { SettingsPage } from "@/features/settings";
+import { TripsPage } from "@/features/trips";
 
 // Lazy-load AnalyticsPage so Recharts is split into its own chunk and never slows down `/` (PWA).
 const AnalyticsPage = lazy(() =>
@@ -46,6 +47,7 @@ export function AppRouter() {
             <Route path="fixed-expenses" element={<FixedExpensesPage />} />
             <Route path="installments" element={<InstallmentsPage />} />
             <Route path="investments" element={<InvestmentsPage />} />
+            <Route path="trips" element={<TripsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Route>

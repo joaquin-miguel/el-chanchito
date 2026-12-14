@@ -117,8 +117,8 @@ export function sumByCurrency<T>(
   return { arsCents, usdCents, hasArs, hasUsd };
 }
 
-/** Format integer cents into Argentine display notation (e.g. `"$ 12.500,50"` or `"US$ 100,00"`). */
-export function formatCents(cents: bigint, currency: CurrencyCode = "ARS"): string {
+/** Format integer cents with an arbitrary currency symbol/code prefix (zero float). */
+export function formatCentsWithPrefix(cents: bigint, prefix: string): string {
   const isNegative = cents < 0n;
   const absolute = isNegative ? -cents : cents;
   const integerPart = (absolute / 100n).toString();
@@ -126,7 +126,12 @@ export function formatCents(cents: bigint, currency: CurrencyCode = "ARS"): stri
   const groupedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   const sign = isNegative ? "-" : "";
 
-  return `${sign}${CURRENCY_PREFIX[currency]} ${groupedInteger},${fractionPart}`;
+  return `${sign}${prefix} ${groupedInteger},${fractionPart}`;
+}
+
+/** Format integer cents into Argentine display notation (e.g. `"$ 12.500,50"` or `"US$ 100,00"`). */
+export function formatCents(cents: bigint, currency: CurrencyCode = "ARS"): string {
+  return formatCentsWithPrefix(cents, CURRENCY_PREFIX[currency]);
 }
 
 /** Format an API decimal string directly for display. */
