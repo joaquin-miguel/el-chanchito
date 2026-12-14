@@ -13,6 +13,7 @@ from modules.installments.router import installments_router
 from modules.movements.router import movements_router
 from modules.rates.router import rates_router
 from modules.settings.router import settings_router
+from modules.telegram.router import telegram_router
 from modules.trips.router import trips_router
 
 API_V1_PREFIX = "/api/v1"
@@ -24,6 +25,9 @@ def build_api_v1_router() -> APIRouter:
 
     # Public auth endpoints (`/login`, `/refresh`, `/logout`) stay outside the Bearer guard.
     v1_router.include_router(public_auth_router)
+
+    # Telegram webhook authenticates with `X-Telegram-Bot-Api-Secret-Token` instead of user JWT.
+    v1_router.include_router(telegram_router)
 
     # Single centralized authentication guard applied once to every protected `/api/v1` module.
     protected_router = APIRouter(dependencies=[Depends(require_authenticated_owner)])

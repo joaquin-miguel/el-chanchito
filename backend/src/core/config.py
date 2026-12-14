@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -20,7 +21,12 @@ DEFAULT_REFRESH_TOKEN_EXPIRE_DAYS = 30
 DEFAULT_DOLARAPI_BASE_URL = "https://dolarapi.com/v1"
 DEFAULT_DOLARAPI_TIMEOUT_SECONDS = 5
 DEFAULT_RATES_CACHE_TTL_SECONDS = 300
+DEFAULT_TELEGRAM_API_BASE_URL = "https://api.telegram.org"
+DEFAULT_TELEGRAM_TIMEOUT_SECONDS = 10
 MIN_JWT_SECRET_LENGTH = 32
+MIN_TELEGRAM_WEBHOOK_SECRET_LENGTH = 16
+MAX_TELEGRAM_WEBHOOK_SECRET_LENGTH = 256
+TELEGRAM_WEBHOOK_SECRET_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 PLACEHOLDER_SECRET_PREFIX = "change_me"
 
 
@@ -46,6 +52,11 @@ class Settings(BaseSettings):
     dolarapi_base_url: str = DEFAULT_DOLARAPI_BASE_URL
     dolarapi_timeout_seconds: int = DEFAULT_DOLARAPI_TIMEOUT_SECONDS
     rates_cache_ttl_seconds: int = DEFAULT_RATES_CACHE_TTL_SECONDS
+    telegram_bot_token: str | None = None
+    telegram_webhook_secret: str | None = None
+    telegram_allowed_chat_id: int | None = None
+    telegram_api_base_url: str = DEFAULT_TELEGRAM_API_BASE_URL
+    telegram_timeout_seconds: int = DEFAULT_TELEGRAM_TIMEOUT_SECONDS
 
     @field_validator("database_url", "migrations_database_url")
     @classmethod
@@ -100,9 +111,74 @@ class Settings(BaseSettings):
             raise ValueError("RATES_CACHE_TTL_SECONDS cannot be negative.")
         return value
 
+    @field_validator("telegram_bot_token", "telegram_webhook_secret", mode="before")
+    @classmethod
+    def normalize_optional_telegram_secret(cls, value: object) -> object:
+        """Treat blank `.env` values as `None` so Telegram stays cleanly optional."""
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return cleaned or None
+        return value
+
+    @field_validator("telegram_webhook_secret")
+    @classmethod
+    def validate_telegram_webhook_secret(cls, value: str | None) -> str | None:
+        """Enforce Telegram `secret_token` charset (`[A-Za-z0-9_-]`) and minimum entropy length."""
+        if value is None:
+            return None
+        if (
+            len(value) < MIN_TELEGRAM_WEBHOOK_SECRET_LENGTH
+            or len(value) > MAX_TELEGRAM_WEBHOOK_SECRET_LENGTH
+        ):
+            raise ValueError(
+                f"TELEGRAM_WEBHOOK_SECRET must be between {MIN_TELEGRAM_WEBHOOK_SECRET_LENGTH} "
+                f"and {MAX_TELEGRAM_WEBHOOK_SECRET_LENGTH} characters long."
+            )
+        if not TELEGRAM_WEBHOOK_SECRET_RE.fullmatch(value):
+            raise ValueError(
+                "TELEGRAM_WEBHOOK_SECRET may only contain letters, digits, '_' and '-'."
+            )
+        return value
+
+    @field_validator("telegram_allowed_chat_id", mode="before")
+    @classmethod
+    def normalize_optional_telegram_chat_id(cls, value: object) -> object:
+        """Normalize blank `.env` chat IDs to `None` while rejecting booleans."""
+        if isinstance(value, bool):
+            raise ValueError("TELEGRAM_ALLOWED_CHAT_ID must be an integer chat ID.")
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return cleaned or None
+        return value
+
+    @field_validator("telegram_allowed_chat_id")
+    @classmethod
+    def validate_telegram_chat_id(cls, value: int | None) -> int | None:
+        """Reject zero as an invalid Telegram chat ID."""
+        if value is not None and value == 0:
+            raise ValueError("TELEGRAM_ALLOWED_CHAT_ID cannot be zero.")
+        return value
+
+    @field_validator("telegram_api_base_url")
+    @classmethod
+    def validate_telegram_api_base_url(cls, value: str) -> str:
+        """Require an HTTP(S) Telegram Bot API base URL and strip trailing slashes."""
+        cleaned = value.strip().rstrip("/")
+        if not cleaned.startswith(("http://", "https://")):
+            raise ValueError("TELEGRAM_API_BASE_URL must start with http:// or https://.")
+        return cleaned
+
+    @field_validator("telegram_timeout_seconds")
+    @classmethod
+    def validate_telegram_timeout(cls, value: int) -> int:
+        """Ensure outbound Telegram HTTP timeout is strictly positive."""
+        if value <= 0:
+            raise ValueError("TELEGRAM_TIMEOUT_SECONDS must be positive.")
+        return value
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:
-        """Reject placeholder JWT secrets and non-HTTPS DolarAPI URLs in production."""
+        """Reject placeholder secrets and non-HTTPS upstream API URLs in production."""
         if self.app_env == "production" and self.jwt_secret_key.lower().startswith(
             PLACEHOLDER_SECRET_PREFIX
         ):
@@ -111,6 +187,16 @@ class Settings(BaseSettings):
             )
         if self.app_env == "production" and not self.dolarapi_base_url.startswith("https://"):
             raise ValueError("DOLARAPI_BASE_URL must use https:// in production.")
+        if self.app_env == "production" and not self.telegram_api_base_url.startswith("https://"):
+            raise ValueError("TELEGRAM_API_BASE_URL must use https:// in production.")
+        if (
+            self.app_env == "production"
+            and self.telegram_webhook_secret is not None
+            and self.telegram_webhook_secret.lower().startswith(PLACEHOLDER_SECRET_PREFIX)
+        ):
+            raise ValueError(
+                "TELEGRAM_WEBHOOK_SECRET must be replaced with a real secret in production."
+            )
         return self
 
     @property

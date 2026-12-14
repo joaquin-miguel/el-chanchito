@@ -240,3 +240,86 @@ Variables opcionales en `.env` (plantilla en `.env.example`, con valores por def
 2. Cambiá temporalmente en `.env` `DOLARAPI_BASE_URL=http://127.0.0.1:1` y reiniciá `uvicorn` (para vaciar el caché en memoria).
 3. Consultá `GET /api/v1/rates` o recargá `/settings` en el navegador → debe responder `200` con el último snapshot guardado (`source: "db_fallback"`, `is_fallback: true`) y mostrar el aviso en la UI sin romperse.
 4. Restaurá `DOLARAPI_BASE_URL=https://dolarapi.com/v1` en `.env`.
+
+---
+
+## 10. Bot de Telegram (carga rápida, `/saldo` y uso desde el celular)
+
+El módulo `backend/src/modules/telegram/` es opcional (la API levanta normalmente aunque no lo configures) y opera únicamente contra los servicios internos (`categories`, `movements`, `installments` y `analytics`), restringido estrictamente a un único `TELEGRAM_ALLOWED_CHAT_ID`.
+
+### Variables de entorno en `.env` (plantilla en `.env.example`)
+- `TELEGRAM_BOT_TOKEN`: token del bot emitido por `@BotFather`.
+- `TELEGRAM_ALLOWED_CHAT_ID`: tu ID numérico de chat de Telegram (único chat autorizado).
+- `TELEGRAM_WEBHOOK_SECRET`: secreto aleatorio propio (requerido solo para modo webhook; entre 16 y 256 caracteres `[A-Za-z0-9_-]`, y en `APP_ENV=production` se rechaza cualquier valor que empiece con `change_me`).
+- `TELEGRAM_API_BASE_URL` *(opcional, default `https://api.telegram.org`)* y `TELEGRAM_TIMEOUT_SECONDS` *(opcional, default `10`)*.
+
+### Paso 1 · Crear el bot y obtener tu `chat_id`
+1. Abrí Telegram en tu celular, buscá `@BotFather` y ejecutá `/newbot`. Seguí las instrucciones y guardá el token en `TELEGRAM_BOT_TOKEN` dentro de tu `.env` (nunca en Git).
+2. *(Opcional recomendado para tener autocompletado con `/` en el celular)* En `@BotFather` ejecutá `/setcommands`, elegí tu bot y pegá:
+   ```text
+   saldo - Ver el saldo restante del mes actual
+   ayuda - Mostrar ejemplos de carga rápida
+   ```
+3. Abrí el chat con tu bot nuevo y mandale un mensaje cualquiera (por ejemplo `hola`).
+4. Consultá tu `chat_id` consultando `https://api.telegram.org/bot<TU_TOKEN>/getUpdates` en el navegador (buscá `"chat":{"id": 123456789}`) y copiá ese número en `TELEGRAM_ALLOWED_CHAT_ID`.
+
+### Paso 2A · Prueba y uso local (long-polling, sin exponer puertos)
+Con PostgreSQL levantado y las variables `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ALLOWED_CHAT_ID` cargadas en `.env`:
+```bash
+cd backend
+uv run python scripts/run_telegram_polling.py
+```
+- Al iniciar limpia automáticamente cualquier webhook previo (`deleteWebhook`) para evitar errores HTTP `409 Conflict` con `getUpdates`.
+- Si querés descartar mensajes viejos acumulados mientras el bot estaba apagado, agregá `--drop-pending`.
+- Detenelo limpiamente con `Ctrl+C`.
+
+### Paso 2B · Despliegue 24/7 en nube (webhook autenticado)
+El endpoint `POST /api/v1/telegram/webhook` queda fuera del guard Bearer JWT y exige el header `X-Telegram-Bot-Api-Secret-Token` igual a `TELEGRAM_WEBHOOK_SECRET` (validación en tiempo constante; responde `503` si el bot no está configurado y `401` si el secreto no coincide):
+```bash
+# 1. Generar un secreto aleatorio seguro y colocarlo en TELEGRAM_WEBHOOK_SECRET
+openssl rand -hex 24
+
+# 2. Registrar el webhook en Telegram apuntando a tu instancia HTTPS
+curl -X POST "https://api.telegram.org/bot<TU_TOKEN>/setWebhook" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://tu-dominio.com/api/v1/telegram/webhook","secret_token":"<TU_TELEGRAM_WEBHOOK_SECRET>","allowed_updates":["message","callback_query"]}'
+```
+
+#### Prueba manual rápida del webhook en local (`curl`)
+Con `uvicorn` levantado y `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET` y `TELEGRAM_ALLOWED_CHAT_ID` definidos en `.env`:
+```bash
+# Secreto inválido -> debe responder 401
+curl -i -X POST http://127.0.0.1:8000/api/v1/telegram/webhook \
+  -H "Content-Type: application/json" \
+  -H "X-Telegram-Bot-Api-Secret-Token: secreto-incorrecto" \
+  -d '{"update_id": 1, "message": {"message_id": 1, "chat": {"id": 999999}, "text": "/saldo"}}'
+
+# Secreto válido pero chat_id no autorizado -> responde 200 ignored_unauthorized sin tocar DB ni contestar
+curl -i -X POST http://127.0.0.1:8000/api/v1/telegram/webhook \
+  -H "Content-Type: application/json" \
+  -H "X-Telegram-Bot-Api-Secret-Token: <TU_TELEGRAM_WEBHOOK_SECRET>" \
+  -d '{"update_id": 2, "message": {"message_id": 2, "chat": {"id": 999999}, "text": "/saldo"}}'
+```
+*(El endpoint responde `200` para chats no autorizados a propósito: si devolviera 4xx/5xx tras validar el secreto, Telegram reintentaría el mismo update durante 24 horas. Además, como los borradores temporales de selección de categoría y la deduplicación viven en memoria del proceso, ejecutá `uvicorn` con **1 solo worker**, estándar para una instancia personal self-hosted.)*
+
+### Uso diario desde el celular · Guía de comandos y sintaxis
+
+Una vez activo el bot (en local con `run_telegram_polling.py` o en nube con webhook), abrí el chat con tu bot en Telegram desde el celular y escribí directamente:
+
+| Qué querés hacer | Qué escribís en Telegram | Qué guarda / responde el bot |
+| --- | --- | --- |
+| **Gasto variable (ARS)** | `2500 comida café` | Guarda `$ 2.500,00` en **Comida** con concepto `café` (fecha hoy ART) y responde con el **saldo restante del mes**. |
+| **Gasto sin concepto** | `18000 transporte` | Guarda `$ 18.000,00` en **Transporte** (concepto vacío) y devuelve el saldo restante. |
+| **Gasto sin escribir categoría** | `2500 café` *(o solo `2500`)* | Abre un **teclado con botones** de tus categorías vigentes + *Cancelar* (vigencia 10 min). Tocás la categoría y se guarda al instante. |
+| **Ingreso en ARS** | `+500000 sueldo` *(o `+500000 sueldo abril`)* | Guarda el ingreso de tipo `sueldo` (también acepta `bono` u `otro`; si omitís tipo, ej. `+45000 venta silla`, usa `otro`). |
+| **Ingreso en USD** | `+1200 usd bono cliente` | Guarda el ingreso en `USD` (también acepta `u$s` o `us$`, siempre inmediatamente después del monto para no confundir conceptos como `+50000 venta dolares`). |
+| **Compra en cuotas (ARS)** | `85000 compras 6c zapatillas` | Crea una compra de `$ 85.000,00` en 6 cuotas sin interés desde el mes actual ART en **Compras** y responde con el monto mensual + saldo restante. |
+| **Compra en cuotas (USD o sin categoría)** | `300 usd compras 3c vuelo` · `85000 6c zapatillas` | Soporta `usd` y, si falta la categoría, abre los mismos botones inline para elegirla con un toque. |
+| **Ver saldo del mes** | `/saldo` | Muestra el resumen en vivo del mes actual: ingresos, egresos (fijos, variables y cuotas), sobrante ARS/USD y consolidado al dólar de referencia. |
+| **Recordar formatos** | `/ayuda` *(o `/start`)* | Envía una chuleta rápida con ejemplos directamente en el chat. |
+
+**Tips prácticos para el celular:**
+- **Formatos numéricos aceptados:** `2500`, `2500,50`, `2500.50`, `85.000`, `1.250.000,75` y con signo `$` opcional (`$2500 comida café`).
+- **Categorías flexibles:** el matching ignora mayúsculas y tildes (`educacion` matchea **Educación**), y en categorías de varias palabras alcanza con la primera palabra si es única (`salidas` matchea **Salidas y ocio**).
+- **Moneda en gastos variables:** los gastos variables son solo en ARS; si mandás `50 usd comida`, el bot lo rechaza explícitamente en vez de guardarlo como pesos.
+- **Edición y borrado:** por seguridad y simplicidad, el bot solo realiza carga rápida y `/saldo`; para corregir o borrar un registro se usa la app web / PWA.
