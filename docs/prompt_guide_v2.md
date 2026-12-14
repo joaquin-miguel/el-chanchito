@@ -170,6 +170,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [ ] **(T5.1 / T5.3 · `core/config.py`)** Exigir `COOKIE_SECURE=true` cuando `APP_ENV=production` para impedir emitir cookies de refresh sin HTTPS.
 - [ ] **(T5.1 / T5.3 · `core/security.py`)** Acotar el tamaño máximo en memoria o hacer limpieza periódica de claves viejas en `SlidingWindowRateLimiter` antes de exponer la instancia a internet.
 - [ ] **(T5.1 · `modules/auth/router.py` + Nginx)** Configurar `uvicorn` con `--proxy-headers` y `--forwarded-allow-ips` acotado a la red del proxy Nginx para que `request.client.host` conserve la IP real del cliente en rate limiting y auditoría.
+- [ ] **(T5.1 · Nginx + PWA)** Servir `sw.js`, `registerSW.js`, `manifest.webmanifest` e `index.html` con `Cache-Control: no-cache` (y caché larga `immutable` solo en `/assets/*`) para que los dispositivos reciban actualizaciones del Service Worker sin quedar atascados en versiones viejas.
 
 ---
 

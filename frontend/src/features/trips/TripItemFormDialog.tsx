@@ -185,12 +185,18 @@ function TripItemForm({
           <Label htmlFor="trip-item-amount">Monto</Label>
           <Input
             id="trip-item-amount"
+            type="text"
             inputMode="decimal"
+            enterKeyHint="next"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder="450,00"
             value={monto}
             disabled={isSubmitting}
             required
             onChange={(e) => setMonto(e.target.value)}
+            className="tabular-nums"
           />
         </div>
 
@@ -218,7 +224,12 @@ function TripItemForm({
           </Label>
           <Input
             id="trip-item-rate"
+            type="text"
             inputMode="decimal"
+            enterKeyHint="done"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             placeholder={
               moneda === "USD"
                 ? `Vacío = dólar ${referenceDollarLabel} vigente`
@@ -228,6 +239,7 @@ function TripItemForm({
             disabled={isSubmitting}
             required={needsManualRate}
             onChange={(e) => setTipoCambioManual(e.target.value)}
+            className="tabular-nums"
           />
         </div>
       )}
