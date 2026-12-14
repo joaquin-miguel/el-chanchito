@@ -15,9 +15,27 @@ SETTING_KEY_MAX_LENGTH = 60
 SETTING_VALUE_MAX_LENGTH = 120
 
 REFERENCE_DOLLAR_KEY = "dolar_referencia"
+SAVINGS_RULE_KEY = "regla_ahorro_pct"
+FIXED_EXPENSES_RULE_KEY = "regla_fijos_pct"
+VARIABLE_EXPENSES_RULE_KEY = "regla_variables_pct"
+
+ALL_PREFERENCE_KEYS: tuple[str, ...] = (
+    REFERENCE_DOLLAR_KEY,
+    SAVINGS_RULE_KEY,
+    FIXED_EXPENSES_RULE_KEY,
+    VARIABLE_EXPENSES_RULE_KEY,
+)
+
 ReferenceDollarType = Literal["mep", "oficial"]
 DEFAULT_REFERENCE_DOLLAR: ReferenceDollarType = "mep"
 VALID_REFERENCE_DOLLARS: tuple[ReferenceDollarType, ...] = ("mep", "oficial")
+
+MIN_RULE_PCT = 0
+MAX_RULE_PCT = 100
+REQUIRED_RULES_SUM_PCT = 100
+DEFAULT_SAVINGS_RULE_PCT = 20
+DEFAULT_FIXED_EXPENSES_RULE_PCT = 40
+DEFAULT_VARIABLE_EXPENSES_RULE_PCT = 40
 
 
 class Setting(Base):

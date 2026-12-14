@@ -1,4 +1,5 @@
-import { AlertCircle, AlertTriangle, Check, Loader2, RefreshCw } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { AlertCircle, AlertTriangle, Check, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 
 import {
   DOLLAR_RATE_LABELS,
@@ -7,13 +8,22 @@ import {
   useRefreshRatesMutation,
 } from "@/features/rates";
 import {
+  DEFAULT_BUDGET_RULES,
   useSettingsQuery,
   useUpdateSettingsMutation,
   type ReferenceDollar,
 } from "@/features/settings/api";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/shared/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/shared/components/ui/card";
+import { Input } from "@/shared/components/ui/input";
+import { Label } from "@/shared/components/ui/label";
 import { formatArtDateTime, formatDisplayDate } from "@/shared/lib/dates";
 import { formatRate } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
@@ -23,13 +33,95 @@ const DOLLAR_OPTIONS: readonly { value: ReferenceDollar; label: string; hint: st
   { value: "oficial", label: "Dólar Oficial", hint: "Referencia bancaria oficial." },
 ];
 
+const REQUIRED_RULES_SUM = 100;
+
+interface RulesDraft {
+  fixed: string;
+  variable: string;
+  savings: string;
+}
+
+function parsePctInput(raw: string): number | null {
+  const trimmed = raw.trim();
+  if (!/^\d{1,3}$/.test(trimmed)) return null;
+  const parsed = Number.parseInt(trimmed, 10);
+  if (parsed < 0 || parsed > 100) return null;
+  return parsed;
+}
+
 export function SettingsPage() {
   const settingsQuery = useSettingsQuery();
-  const updateSettings = useUpdateSettingsMutation();
+  const updateDollar = useUpdateSettingsMutation();
+  const updateRules = useUpdateSettingsMutation();
   const ratesQuery = useRatesOverviewQuery();
   const refreshRates = useRefreshRatesMutation();
 
-  const activeReference = settingsQuery.data?.dolar_referencia;
+  // `null` means mirror server values directly (avoids effect-driven state synchronization).
+  const [rulesDraft, setRulesDraft] = useState<RulesDraft | null>(null);
+  const [savedFeedback, setSavedFeedback] = useState(false);
+
+  const settings = settingsQuery.data;
+  const activeReference = settings?.dolar_referencia;
+  const persistedFixed = settings?.regla_fijos_pct ?? DEFAULT_BUDGET_RULES.regla_fijos_pct;
+  const persistedVariable =
+    settings?.regla_variables_pct ?? DEFAULT_BUDGET_RULES.regla_variables_pct;
+  const persistedSavings = settings?.regla_ahorro_pct ?? DEFAULT_BUDGET_RULES.regla_ahorro_pct;
+
+  const currentDraft: RulesDraft = rulesDraft ?? {
+    fixed: String(persistedFixed),
+    variable: String(persistedVariable),
+    savings: String(persistedSavings),
+  };
+
+  const parsedFixed = parsePctInput(currentDraft.fixed);
+  const parsedVariable = parsePctInput(currentDraft.variable);
+  const parsedSavings = parsePctInput(currentDraft.savings);
+  const allRulesValid = parsedFixed !== null && parsedVariable !== null && parsedSavings !== null;
+  const rulesSum = allRulesValid ? parsedFixed + parsedVariable + parsedSavings : null;
+  const isSumExact = rulesSum === REQUIRED_RULES_SUM;
+  const hasRuleChanges =
+    allRulesValid &&
+    (parsedFixed !== persistedFixed ||
+      parsedVariable !== persistedVariable ||
+      parsedSavings !== persistedSavings);
+  const isDefaultDraft =
+    parsedFixed === DEFAULT_BUDGET_RULES.regla_fijos_pct &&
+    parsedVariable === DEFAULT_BUDGET_RULES.regla_variables_pct &&
+    parsedSavings === DEFAULT_BUDGET_RULES.regla_ahorro_pct;
+
+  function handleRuleChange(field: keyof RulesDraft, value: string): void {
+    setSavedFeedback(false);
+    setRulesDraft({ ...currentDraft, [field]: value });
+  }
+
+  function handleResetDefaults(): void {
+    setSavedFeedback(false);
+    setRulesDraft({
+      fixed: String(DEFAULT_BUDGET_RULES.regla_fijos_pct),
+      variable: String(DEFAULT_BUDGET_RULES.regla_variables_pct),
+      savings: String(DEFAULT_BUDGET_RULES.regla_ahorro_pct),
+    });
+  }
+
+  function handleSaveRules(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (!allRulesValid || !isSumExact || !hasRuleChanges) return;
+    setSavedFeedback(false);
+    updateRules.mutate(
+      {
+        regla_fijos_pct: parsedFixed,
+        regla_variables_pct: parsedVariable,
+        regla_ahorro_pct: parsedSavings,
+      },
+      {
+        onSuccess: () => {
+          setRulesDraft(null);
+          setSavedFeedback(true);
+        },
+      },
+    );
+  }
+
   const rates = ratesQuery.data?.items ?? [];
   const hasFallback = rates.some((quote) => quote.is_fallback);
   // Ignore a stale manual-refresh error once the background query later succeeds.
@@ -44,7 +136,10 @@ export function SettingsPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Configuración</h1>
         <p className="text-sm text-muted-foreground">
-          Dólar de referencia y estado actual de cotizaciones (DolarAPI).
+          Dólar de referencia, límites de alerta en Inicio y estado de cotizaciones (DolarAPI).
+          {settings?.updated_at
+            ? ` Último cambio: ${formatArtDateTime(settings.updated_at)} (ART).`
+            : ""}
         </p>
       </header>
 
@@ -67,13 +162,15 @@ export function SettingsPage() {
                     key={option.value}
                     type="button"
                     aria-pressed={selected}
-                    disabled={updateSettings.isPending}
+                    disabled={updateDollar.isPending}
                     onClick={() => {
-                      if (!selected) updateSettings.mutate(option.value);
+                      if (!selected) updateDollar.mutate({ dolar_referencia: option.value });
                     }}
                     className={cn(
                       "flex flex-col items-start gap-1 rounded-lg border p-4 text-left transition-colors",
-                      selected ? "border-primary bg-accent/60" : "border-border hover:bg-secondary/60",
+                      selected
+                        ? "border-primary bg-accent/60"
+                        : "border-border hover:bg-secondary/60",
                     )}
                   >
                     <div className="flex w-full items-center justify-between">
@@ -91,21 +188,153 @@ export function SettingsPage() {
             </div>
           ) : null}
 
-          {settingsQuery.data?.updated_at && (
-            <p className="text-xs text-muted-foreground">
-              Último cambio: {formatArtDateTime(settingsQuery.data.updated_at)} (ART)
-            </p>
-          )}
-
-          {(settingsQuery.error || updateSettings.error) && (
+          {(settingsQuery.error || updateDollar.error) && (
             <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
               <AlertCircle className="h-4 w-4 shrink-0" />
               {getApiErrorMessage(
-                updateSettings.error ?? settingsQuery.error,
+                updateDollar.error ?? settingsQuery.error,
                 "No se pudo guardar la preferencia.",
               )}
             </p>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+          <div>
+            <CardTitle className="text-base">Límites de alerta en Inicio</CardTitle>
+            <CardDescription>
+              Definí tus porcentajes sobre el ingreso mensual (los 3 deben sumar exactamente 100%).
+            </CardDescription>
+          </div>
+          {settings && !isDefaultDraft && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={updateRules.isPending}
+              onClick={handleResetDefaults}
+            >
+              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+              40 / 40 / 20
+            </Button>
+          )}
+        </CardHeader>
+        <CardContent>
+          {settingsQuery.isLoading ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" /> Cargando…
+            </p>
+          ) : settings ? (
+            <form onSubmit={handleSaveRules} className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="regla-fijos-pct">Gasto fijo máximo (%)</Label>
+                  <Input
+                    id="regla-fijos-pct"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={currentDraft.fixed}
+                    onChange={(event) => handleRuleChange("fixed", event.target.value)}
+                    disabled={updateRules.isPending}
+                    className="tabular-nums"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Rojo suave si fijos + cuotas superan este %.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="regla-variables-pct">Gasto variable máximo (%)</Label>
+                  <Input
+                    id="regla-variables-pct"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={currentDraft.variable}
+                    onChange={(event) => handleRuleChange("variable", event.target.value)}
+                    disabled={updateRules.isPending}
+                    className="tabular-nums"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Rojo suave si los variables superan este %.
+                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="regla-ahorro-pct">Objetivo de ahorro (%)</Label>
+                  <Input
+                    id="regla-ahorro-pct"
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={currentDraft.savings}
+                    onChange={(event) => handleRuleChange("savings", event.target.value)}
+                    disabled={updateRules.isPending}
+                    className="tabular-nums"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Verde si el sobrante es igual o mayor a este %.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                <p
+                  role={allRulesValid && !isSumExact ? "alert" : undefined}
+                  className={cn(
+                    "text-sm font-medium tabular-nums",
+                    !allRulesValid || !isSumExact ? "text-expense" : "text-primary",
+                  )}
+                >
+                  {!allRulesValid
+                    ? "Ingresá porcentajes enteros entre 0 y 100."
+                    : isSumExact
+                      ? `Suma total: ${rulesSum}%`
+                      : `Suma total: ${rulesSum}% (debe ser exactamente 100%)`}
+                </p>
+
+                <div className="flex items-center gap-3">
+                  {savedFeedback && !hasRuleChanges && (
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      Guardado
+                    </span>
+                  )}
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={!allRulesValid || !isSumExact || !hasRuleChanges || updateRules.isPending}
+                  >
+                    {updateRules.isPending && (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    )}
+                    Guardar límites
+                  </Button>
+                </div>
+              </div>
+
+              {updateRules.error && (
+                <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+                  <AlertCircle className="h-4 w-4 shrink-0" />
+                  {getApiErrorMessage(updateRules.error, "No se pudieron guardar los límites.")}
+                </p>
+              )}
+            </form>
+          ) : settingsQuery.error ? (
+            <p role="alert" className="flex items-center gap-2 text-sm text-destructive">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {getApiErrorMessage(settingsQuery.error, "No se pudieron cargar los límites.")}
+            </p>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -156,7 +385,9 @@ export function SettingsPage() {
                   key={quote.tipo}
                   className={cn(
                     "space-y-3 rounded-lg border p-4",
-                    quote.tipo === activeReference ? "border-primary/50 bg-accent/30" : "border-border",
+                    quote.tipo === activeReference
+                      ? "border-primary/50 bg-accent/30"
+                      : "border-border",
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -185,7 +416,8 @@ export function SettingsPage() {
                     </div>
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    Snapshot {formatDisplayDate(quote.fecha)} · {formatArtDateTime(quote.actualizado_en)}
+                    Snapshot {formatDisplayDate(quote.fecha)} ·{" "}
+                    {formatArtDateTime(quote.actualizado_en)}
                   </p>
                 </div>
               ))}
