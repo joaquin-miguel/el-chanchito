@@ -12,16 +12,12 @@ from core.db import get_db
 from modules.analytics import service
 from modules.analytics.schemas import (
     CategoryBreakdownResponse,
-    CommittedInstallmentsResponse,
     MonthlyEvolutionResponse,
     MonthlySummaryResponse,
 )
 from modules.analytics.service import (
-    DEFAULT_COMMITTED_MONTHS,
     DEFAULT_EVOLUTION_MONTHS,
-    MAX_COMMITTED_MONTHS,
     MAX_EVOLUTION_MONTHS,
-    MIN_COMMITTED_MONTHS,
     MIN_EVOLUTION_MONTHS,
 )
 
@@ -77,30 +73,4 @@ def get_category_breakdown(
 ) -> CategoryBreakdownResponse:
     return CategoryBreakdownResponse.model_validate(
         service.get_category_breakdown(db, year=year, month=month)
-    )
-
-
-@analytics_router.get(
-    "/committed-installments",
-    response_model=CommittedInstallmentsResponse,
-    summary="Projected future monthly installment commitments",
-)
-def get_committed_installments(
-    db: Annotated[Session, Depends(get_db)],
-    year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
-    month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
-    months: Annotated[
-        int,
-        Query(ge=MIN_COMMITTED_MONTHS, le=MAX_COMMITTED_MONTHS),
-    ] = DEFAULT_COMMITTED_MONTHS,
-    categoria_id: Annotated[int | None, Query(ge=1)] = None,
-) -> CommittedInstallmentsResponse:
-    return CommittedInstallmentsResponse.model_validate(
-        service.get_committed_installments(
-            db,
-            year=year,
-            month=month,
-            months=months,
-            categoria_id=categoria_id,
-        )
     )

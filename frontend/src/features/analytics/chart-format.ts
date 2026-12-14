@@ -23,7 +23,7 @@ function parseRateScaled(rate: string | null): bigint | null {
 }
 
 /** Round `numerator / denominator` half-away-from-zero strictly in `bigint`. */
-function divRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
+export function divRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
   const isNegative = numerator < 0n;
   const absNum = isNegative ? -numerator : numerator;
   const rounded = (absNum + denominator / 2n) / denominator;
@@ -54,12 +54,6 @@ export function convertArsCentsToUsdCents(arsCents: bigint, rate: string | null)
 /** Convert an ARS amount string into exact USD cents using a 4-decimal FX rate (`null` if no rate). */
 export function convertArsToUsdCents(amountArs: string | null, rate: string | null): bigint | null {
   return amountArs !== null ? convertArsCentsToUsdCents(parseAmountToCents(amountArs), rate) : null;
-}
-
-/** Format exact ARS cents converted to USD (`null` when rate is missing). */
-export function formatArsCentsAsUsd(arsCents: bigint, rate: string | null): string | null {
-  const usdCents = convertArsCentsToUsdCents(arsCents, rate);
-  return usdCents !== null ? formatCents(usdCents, "USD") : null;
 }
 
 /** Format an ARS amount string converted to USD (`null` when rate is missing). */

@@ -3,17 +3,14 @@
 export type {
   CategoryBreakdown,
   CategoryExpenseItem,
-  CommittedInstallmentMonth,
-  CommittedInstallments,
   MonthlyEvolution,
   MonthlyEvolutionPoint,
   MonthlySummary,
 } from "@/features/analytics/api";
-export { REFERENCE_DOLLAR_LABELS } from "@/features/analytics/chart-format";
+export { REFERENCE_DOLLAR_LABELS, toConsolidatedArsCents } from "@/features/analytics/chart-format";
 export {
   analyticsKeys,
   useAnalyticsCategoriesQuery,
-  useAnalyticsCommittedInstallmentsQuery,
   useAnalyticsEvolutionQuery,
   useAnalyticsSummaryQuery,
 } from "@/features/analytics/queries";

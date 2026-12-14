@@ -3,7 +3,6 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -38,11 +37,9 @@ interface CategoryExpensesChartCardProps {
   currency: CurrencyCode;
   scope: CategoryScope;
   periodLabel: string;
-  selectedCategoryId: number | null;
   isLoading: boolean;
   isError: boolean;
   onChangeScope: (scope: CategoryScope) => void;
-  onToggleCategory: (categoryId: number, categoryName: string) => void;
 }
 
 interface CategoryDatum {
@@ -98,11 +95,9 @@ export function CategoryExpensesChartCard({
   currency,
   scope,
   periodLabel,
-  selectedCategoryId,
   isLoading,
   isError,
   onChangeScope,
-  onToggleCategory,
 }: CategoryExpensesChartCardProps) {
   const items = breakdown?.items ?? [];
   const singleMonthRate = breakdown?.cotizacion_usd ?? null;
@@ -123,10 +118,8 @@ export function CategoryExpensesChartCard({
     return { categoriaId: item.categoria_id, nombre: item.categoria_nombre, value, raw: item };
   });
 
-  // Only dim sibling bars if the active filter category actually appears in this period.
-  const hasMatchingSelection =
-    selectedCategoryId !== null && chartData.some((entry) => entry.categoriaId === selectedCategoryId);
-  const chartHeight = Math.max(220, chartData.length * 40 + 28);
+  // Compact height keeps both dashboard charts aligned inside a single desktop screen.
+  const chartHeight = Math.min(288, Math.max(224, chartData.length * 28 + 20));
   const periodTotalUsd = canDisplayInUsd
     ? formatArsAsUsd(breakdown?.total_ars_eq ?? null, singleMonthRate)
     : null;
@@ -134,7 +127,7 @@ export function CategoryExpensesChartCard({
   return (
     <ChartCard
       title="Gastos por categoría"
-      description={`${periodLabel} · Clic en una barra para filtrar cuotas.`}
+      description={`${periodLabel} · Variables, fijos y cuotas.`}
       headerControl={
         <SegmentedToggle
           value={scope}
@@ -151,13 +144,13 @@ export function CategoryExpensesChartCard({
       emptyIcon={BarChart3}
       emptyMessage={`Sin gastos registrados en ${periodLabel}.`}
     >
-      <div className="space-y-3">
+      <div className="flex flex-1 flex-col justify-between gap-3">
         <div style={{ height: `${chartHeight}px` }} className="w-full">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={chartData}
               layout="vertical"
-              margin={{ top: 4, right: 16, left: 4, bottom: 4 }}
+              margin={{ top: 4, right: 12, left: 4, bottom: 4 }}
             >
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" horizontal={false} />
               <XAxis
@@ -170,7 +163,7 @@ export function CategoryExpensesChartCard({
               <YAxis
                 type="category"
                 dataKey="nombre"
-                width={108}
+                width={96}
                 tick={{ fontSize: 11, fill: "var(--foreground)" }}
                 axisLine={false}
                 tickLine={false}
@@ -189,24 +182,7 @@ export function CategoryExpensesChartCard({
                   );
                 }}
               />
-              <Bar
-                dataKey="value"
-                radius={[0, 4, 4, 0]}
-                maxBarSize={22}
-                className="cursor-pointer"
-                onClick={(_barData, index) => {
-                  const entry = chartData[index];
-                  if (entry) onToggleCategory(entry.categoriaId, entry.nombre);
-                }}
-              >
-                {chartData.map((entry) => (
-                  <Cell
-                    key={entry.categoriaId}
-                    fill="var(--primary)"
-                    fillOpacity={hasMatchingSelection && entry.categoriaId !== selectedCategoryId ? 0.3 : 1}
-                  />
-                ))}
-              </Bar>
+              <Bar dataKey="value" fill="var(--primary)" radius={[0, 4, 4, 0]} maxBarSize={18} />
             </BarChart>
           </ResponsiveContainer>
         </div>

@@ -123,23 +123,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/analytics/committed-installments": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Projected future monthly installment commitments */
-        get: operations["get_committed_installments_api_v1_analytics_committed_installments_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/me": {
         parameters: {
             query?: never;
@@ -580,53 +563,6 @@ export interface components {
             id_categoria: number;
             /** Nombre */
             nombre: string;
-        };
-        /**
-         * CommittedInstallmentMonthResponse
-         * @description Monthly committed installment totals in ARS, USD, and consolidated ARS.
-         */
-        CommittedInstallmentMonthResponse: {
-            /**
-             * Mes
-             * Format: date
-             */
-            mes: string;
-            /** Total Ars */
-            total_ars: string;
-            /** Total Usd */
-            total_usd: string;
-            /** Total Ars Eq */
-            total_ars_eq: string | null;
-            /** Cantidad Cuotas */
-            cantidad_cuotas: number;
-        };
-        /**
-         * CommittedInstallmentsResponse
-         * @description Projected future monthly installment commitments across a calendar horizon.
-         */
-        CommittedInstallmentsResponse: {
-            /**
-             * Start Month
-             * Format: date
-             */
-            start_month: string;
-            /** Months */
-            months: number;
-            /**
-             * Dolar Referencia
-             * @enum {string}
-             */
-            dolar_referencia: "mep" | "oficial";
-            /** Cotizacion Usd */
-            cotizacion_usd: string | null;
-            /** Total Ars */
-            total_ars: string;
-            /** Total Usd */
-            total_usd: string;
-            /** Total Ars Eq */
-            total_ars_eq: string | null;
-            /** Items */
-            items: components["schemas"]["CommittedInstallmentMonthResponse"][];
         };
         /**
          * FixedExpenseCreateRequest
@@ -1769,40 +1705,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryBreakdownResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_committed_installments_api_v1_analytics_committed_installments_get: {
-        parameters: {
-            query?: {
-                year?: number | null;
-                month?: number | null;
-                months?: number;
-                categoria_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CommittedInstallmentsResponse"];
                 };
             };
             /** @description Validation Error */

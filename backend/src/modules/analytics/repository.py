@@ -42,16 +42,6 @@ class CategoryExpenseRow:
     total_ars_eq: Decimal | None
 
 
-@dataclass(frozen=True, slots=True)
-class CommittedInstallmentRow:
-    """Raw monthly committed installment totals from `negocio.v_cuotas_mensuales`."""
-
-    mes: date
-    total_ars: Decimal
-    total_usd: Decimal
-    cantidad_cuotas: int
-
-
 # Shared CTE fragments avoid duplicating calendar generation, SCD2 deduplication, and FX lookups.
 _MONTHS_CTE = """
     meses AS (
@@ -264,35 +254,6 @@ _CATEGORY_EXPENSES_SQL = text(
     """
 )
 
-_COMMITTED_INSTALLMENTS_BASE_SQL = f"""
-    WITH {_MONTHS_CTE},
-    cuotas_mes AS (
-        SELECT
-            vc.mes,
-            COALESCE(SUM(vc.monto) FILTER (WHERE vc.moneda = 'ARS'), 0) AS total_ars,
-            COALESCE(SUM(vc.monto) FILTER (WHERE vc.moneda = 'USD'), 0) AS total_usd,
-            COUNT(*)::integer AS cantidad_cuotas
-        FROM negocio.v_cuotas_mensuales AS vc
-        WHERE vc.mes >= :start_month
-          AND vc.mes <= :end_month
-          {{category_filter}}
-        GROUP BY vc.mes
-    )
-    SELECT
-        m.mes,
-        COALESCE(cm.total_ars, 0)::numeric(14, 2) AS total_ars,
-        COALESCE(cm.total_usd, 0)::numeric(14, 2) AS total_usd,
-        COALESCE(cm.cantidad_cuotas, 0)::integer AS cantidad_cuotas
-    FROM meses AS m
-    LEFT JOIN cuotas_mes AS cm ON cm.mes = m.mes
-    ORDER BY m.mes ASC
-"""
-
-_COMMITTED_INSTALLMENTS_ALL_SQL = text(_COMMITTED_INSTALLMENTS_BASE_SQL.format(category_filter=""))
-_COMMITTED_INSTALLMENTS_BY_CATEGORY_SQL = text(
-    _COMMITTED_INSTALLMENTS_BASE_SQL.format(category_filter="AND vc.categoria_id = :categoria_id")
-)
-
 _MONTH_CLOSING_RATE_SQL = text(
     """
     SELECT c.venta
@@ -373,35 +334,6 @@ def fetch_category_expenses(
             cuotas_ars=to_money(row["cuotas_ars"]),
             cuotas_usd=to_money(row["cuotas_usd"]),
             total_ars_eq=to_money(row["total_ars_eq"]) if row["total_ars_eq"] is not None else None,
-        )
-        for row in rows
-    ]
-
-
-def fetch_committed_installments(
-    session: Session,
-    *,
-    start_month: date,
-    end_month: date,
-    categoria_id: int | None = None,
-) -> list[CommittedInstallmentRow]:
-    """Fetch contiguous monthly installment commitments from `negocio.v_cuotas_mensuales`."""
-    stmt = (
-        _COMMITTED_INSTALLMENTS_BY_CATEGORY_SQL
-        if categoria_id is not None
-        else _COMMITTED_INSTALLMENTS_ALL_SQL
-    )
-    params: dict[str, object] = {"start_month": start_month, "end_month": end_month}
-    if categoria_id is not None:
-        params["categoria_id"] = categoria_id
-
-    rows = session.execute(stmt, params).mappings()
-    return [
-        CommittedInstallmentRow(
-            mes=row["mes"],
-            total_ars=to_money(row["total_ars"]),
-            total_usd=to_money(row["total_usd"]),
-            cantidad_cuotas=int(row["cantidad_cuotas"]),
         )
         for row in rows
     ]

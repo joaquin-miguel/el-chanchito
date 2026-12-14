@@ -95,30 +95,3 @@ class CategoryBreakdownResponse(BaseModel):
     total_usd: Decimal
     total_ars_eq: Decimal | None
     items: list[CategoryExpenseItemResponse]
-
-
-class CommittedInstallmentMonthResponse(BaseModel):
-    """Monthly committed installment totals in ARS, USD, and consolidated ARS."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    mes: date
-    total_ars: Decimal
-    total_usd: Decimal
-    total_ars_eq: Decimal | None
-    cantidad_cuotas: int
-
-
-class CommittedInstallmentsResponse(BaseModel):
-    """Projected future monthly installment commitments across a calendar horizon."""
-
-    model_config = ConfigDict(from_attributes=True)
-
-    start_month: date
-    months: int
-    dolar_referencia: DollarRateType
-    cotizacion_usd: Decimal | None
-    total_ars: Decimal
-    total_usd: Decimal
-    total_ars_eq: Decimal | None
-    items: list[CommittedInstallmentMonthResponse]
