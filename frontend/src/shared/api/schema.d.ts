@@ -442,6 +442,78 @@ export interface paths {
         patch: operations["update_settings_preferences_api_v1_settings_patch"];
         trace?: never;
     };
+    "/api/v1/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List all planned trips with live ARS savings plans */
+        get: operations["list_trips_api_v1_trips_get"];
+        put?: never;
+        /** Create a new planned trip */
+        post: operations["create_trip_api_v1_trips_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id_viaje}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a trip with its savings plan and evaluated multi-currency items */
+        get: operations["get_trip_detail_api_v1_trips__id_viaje__get"];
+        put?: never;
+        post?: never;
+        /** Delete a planned trip and all its items */
+        delete: operations["delete_trip_api_v1_trips__id_viaje__delete"];
+        options?: never;
+        head?: never;
+        /** Partially update a planned trip */
+        patch: operations["update_trip_api_v1_trips__id_viaje__patch"];
+        trace?: never;
+    };
+    "/api/v1/trips/{id_viaje}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a multi-currency budget item to a trip */
+        post: operations["create_trip_item_api_v1_trips__id_viaje__items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/trips/{id_viaje}/items/{id_viaje_item}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a trip budget item */
+        delete: operations["delete_trip_item_api_v1_trips__id_viaje__items__id_viaje_item__delete"];
+        options?: never;
+        head?: never;
+        /** Partially update a trip budget item */
+        patch: operations["update_trip_item_api_v1_trips__id_viaje__items__id_viaje_item__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1308,6 +1380,221 @@ export interface components {
              * @enum {string}
              */
             dolar_referencia: "mep" | "oficial";
+        };
+        /**
+         * TripCreateRequest
+         * @description Payload submitted to `POST /api/v1/trips`.
+         */
+        TripCreateRequest: {
+            /** Nombre */
+            nombre: string;
+            /** Destino */
+            destino: string;
+            /**
+             * Fecha Inicio
+             * Format: date
+             */
+            fecha_inicio: string;
+            /** Fecha Fin */
+            fecha_fin?: string | null;
+            /** Notas */
+            notas?: string | null;
+        };
+        /**
+         * TripDetailResponse
+         * @description Full trip summary plus every evaluated multi-currency item.
+         */
+        TripDetailResponse: {
+            /** Id Viaje */
+            id_viaje: number;
+            /** Nombre */
+            nombre: string;
+            /** Destino */
+            destino: string;
+            /**
+             * Fecha Inicio
+             * Format: date
+             */
+            fecha_inicio: string;
+            /** Fecha Fin */
+            fecha_fin: string | null;
+            /** Notas */
+            notas: string | null;
+            /** Cantidad Items */
+            cantidad_items: number;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            plan: components["schemas"]["TripSavingsPlanResponse"];
+            /** Items */
+            items: components["schemas"]["TripItemResponse"][];
+        };
+        /**
+         * TripItemCreateRequest
+         * @description Payload submitted to `POST /api/v1/trips/{id_viaje}/items`.
+         */
+        TripItemCreateRequest: {
+            /** Categoria */
+            categoria: string;
+            /** Concepto */
+            concepto: string;
+            /** Monto */
+            monto: number | string;
+            /**
+             * Moneda
+             * @default USD
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD" | "EUR" | "BRL" | "CLP" | "UYU";
+            /**
+             * Estado
+             * @default estimado
+             * @enum {string}
+             */
+            estado: "estimado" | "reservado" | "pagado";
+            /**
+             * Tipo Cambio Manual
+             * @description ARS per 1 unit of foreign currency. Required for EUR/BRL/CLP/UYU, optional override for USD, and omitted for ARS.
+             */
+            tipo_cambio_manual?: (number | string) | null;
+        };
+        /**
+         * TripItemResponse
+         * @description Budget item enriched with its ARS valuation and applied exchange-rate provenance.
+         */
+        TripItemResponse: {
+            /** Id Viaje Item */
+            id_viaje_item: number;
+            /** Viaje Id */
+            viaje_id: number;
+            /** Categoria */
+            categoria: string;
+            /** Concepto */
+            concepto: string;
+            /** Monto */
+            monto: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD" | "EUR" | "BRL" | "CLP" | "UYU";
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "estimado" | "reservado" | "pagado";
+            /** Tipo Cambio Manual */
+            tipo_cambio_manual: string | null;
+            /** Monto Ars */
+            monto_ars: string | null;
+            /** Tipo Cambio Aplicado */
+            tipo_cambio_aplicado: string | null;
+            /**
+             * Fuente Tipo Cambio
+             * @enum {string}
+             */
+            fuente_tipo_cambio: "native_ars" | "manual" | "market_usd" | "unavailable";
+        };
+        /**
+         * TripItemUpdateRequest
+         * @description Partial update payload for `PATCH /api/v1/trips/{id_viaje}/items/{id_viaje_item}`.
+         */
+        TripItemUpdateRequest: {
+            /** Categoria */
+            categoria?: string | null;
+            /** Concepto */
+            concepto?: string | null;
+            /** Monto */
+            monto?: (number | string) | null;
+            /** Moneda */
+            moneda?: ("ARS" | "USD" | "EUR" | "BRL" | "CLP" | "UYU") | null;
+            /** Estado */
+            estado?: ("estimado" | "reservado" | "pagado") | null;
+            /** Tipo Cambio Manual */
+            tipo_cambio_manual?: (number | string) | null;
+        };
+        /**
+         * TripSavingsPlanResponse
+         * @description Multi-currency ARS budget totals and monthly savings feasibility against current capacity.
+         */
+        TripSavingsPlanResponse: {
+            /** Total Ars */
+            total_ars: string | null;
+            /** Pagado Ars */
+            pagado_ars: string | null;
+            /** Reservado Ars */
+            reservado_ars: string | null;
+            /** Estimado Ars */
+            estimado_ars: string | null;
+            /** Pendiente Ars */
+            pendiente_ars: string | null;
+            /** Progreso Pct */
+            progreso_pct: string | null;
+            /** Meses Restantes */
+            meses_restantes: number;
+            /** Ahorro Mensual Necesario Ars */
+            ahorro_mensual_necesario_ars: string | null;
+            /** Capacidad Ahorro Mensual Ars */
+            capacidad_ahorro_mensual_ars: string | null;
+            /** Diferencia Mensual Ars */
+            diferencia_mensual_ars: string | null;
+            /** Porcentaje Capacidad Usada */
+            porcentaje_capacidad_usada: string | null;
+            /** Es Alcanzable */
+            es_alcanzable: boolean | null;
+            /** Items Sin Cotizacion */
+            items_sin_cotizacion: number;
+        };
+        /**
+         * TripSummaryResponse
+         * @description Trip metadata paired with its live savings plan.
+         */
+        TripSummaryResponse: {
+            /** Id Viaje */
+            id_viaje: number;
+            /** Nombre */
+            nombre: string;
+            /** Destino */
+            destino: string;
+            /**
+             * Fecha Inicio
+             * Format: date
+             */
+            fecha_inicio: string;
+            /** Fecha Fin */
+            fecha_fin: string | null;
+            /** Notas */
+            notas: string | null;
+            /** Cantidad Items */
+            cantidad_items: number;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            plan: components["schemas"]["TripSavingsPlanResponse"];
+        };
+        /**
+         * TripUpdateRequest
+         * @description Partial update payload for `PATCH /api/v1/trips/{id_viaje}`.
+         */
+        TripUpdateRequest: {
+            /** Nombre */
+            nombre?: string | null;
+            /** Destino */
+            destino?: string | null;
+            /** Fecha Inicio */
+            fecha_inicio?: string | null;
+            /** Fecha Fin */
+            fecha_fin?: string | null;
+            /** Notas */
+            notas?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -2545,6 +2832,255 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_trips_api_v1_trips_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSummaryResponse"][];
+                };
+            };
+        };
+    };
+    create_trip_api_v1_trips_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trip_detail_api_v1_trips__id_viaje__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_viaje: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_trip_api_v1_trips__id_viaje__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_viaje: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_trip_api_v1_trips__id_viaje__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_viaje: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_trip_item_api_v1_trips__id_viaje__items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_viaje: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripItemCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripItemResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_trip_item_api_v1_trips__id_viaje__items__id_viaje_item__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_viaje: number;
+                id_viaje_item: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_trip_item_api_v1_trips__id_viaje__items__id_viaje_item__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id_viaje: number;
+                id_viaje_item: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripItemUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripItemResponse"];
                 };
             };
             /** @description Validation Error */

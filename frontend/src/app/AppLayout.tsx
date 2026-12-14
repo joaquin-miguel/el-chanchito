@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   LogOut,
   PiggyBank,
+  Plane,
   Repeat,
   Settings,
   type LucideIcon,
@@ -33,6 +34,7 @@ const NAV_ITEMS: readonly NavItem[] = [
   { to: "/fixed-expenses", label: "Gastos fijos", mobileLabel: "Fijos", icon: Repeat, showInMobileBottom: true },
   { to: "/installments", label: "Cuotas", icon: CreditCard, showInMobileBottom: true },
   { to: "/investments", label: "Inversiones", mobileLabel: "Invers.", icon: Landmark, showInMobileBottom: true },
+  { to: "/trips", label: "Viajes", icon: Plane, showInMobileBottom: false },
   { to: "/settings", label: "Configuración", icon: Settings, showInMobileBottom: false },
 ];
 
@@ -118,7 +120,7 @@ export function AppLayout() {
         </div>
 
         <div className="flex items-center gap-1">
-          <span className="max-w-24 truncate text-xs text-muted-foreground">
+          <span className="hidden max-w-24 truncate text-xs text-muted-foreground sm:inline">
             {user?.username ?? ""}
           </span>
           <NavLink
@@ -134,6 +136,20 @@ export function AppLayout() {
             }
           >
             <BarChart3 className="h-4 w-4" aria-hidden="true" />
+          </NavLink>
+          <NavLink
+            to="/trips"
+            aria-label="Viajes"
+            className={({ isActive }) =>
+              cn(
+                "inline-flex h-9 w-9 items-center justify-center rounded-md transition-colors",
+                isActive
+                  ? "bg-accent text-primary"
+                  : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+              )
+            }
+          >
+            <Plane className="h-4 w-4" aria-hidden="true" />
           </NavLink>
           <NavLink
             to="/settings"
@@ -158,7 +174,7 @@ export function AppLayout() {
             onClick={() => void handleLogout()}
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
-            <span>Salir</span>
+            <span className="hidden sm:inline">Salir</span>
           </Button>
         </div>
       </header>
