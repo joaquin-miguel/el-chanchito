@@ -323,3 +323,40 @@ Una vez activo el bot (en local con `run_telegram_polling.py` o en nube con webh
 - **Categorías flexibles:** el matching ignora mayúsculas y tildes (`educacion` matchea **Educación**), y en categorías de varias palabras alcanza con la primera palabra si es única (`salidas` matchea **Salidas y ocio**).
 - **Moneda en gastos variables:** los gastos variables son solo en ARS; si mandás `50 usd comida`, el bot lo rechaza explícitamente en vez de guardarlo como pesos.
 - **Edición y borrado:** por seguridad y simplicidad, el bot solo realiza carga rápida y `/saldo`; para corregir o borrar un registro se usa la app web / PWA.
+
+---
+
+## 11. Migración de datos personales `v1 → v2` (`migrate_v1_to_v2.py`)
+
+El script `backend/scripts/migrate_v1_to_v2.py` (respaldado por el motor puro `backend/scripts/v1_migration.py`) importa tus datos reales desde `v1.negocio.*` hacia una base **v2** ya inicializada con `bootstrap_pg.sql` y `alembic upgrade head`.
+
+### Garantías de seguridad e integridad
+- **Origen v1 estrictamente `READ ONLY`:** activa `conn.read_only = True` y valida `SHOW transaction_read_only = on` + identidad de esquema (`v1` tiene `categorias.id` y `v2` tiene `categorias.id_categoria`) para impedir modificar v1 o invertir origen/destino por error.
+- **Mínimo privilegio en v2:** escribe usando `DATABASE_URL` (`chanchito_app`, solo DML) en una **única transacción atómica** con `SET LOCAL TIME ZONE 'America/Argentina/Buenos_Aires'`.
+- **Idempotencia segura:** exige que las tablas transaccionales de v2 (`ingresos`, `gastos_variables`, `gastos_fijos`, `compras_cuotas`, `viajes`, `viaje_items`) estén vacías antes de aplicar. Si ya contienen filas, aborta para nunca duplicar gastos. Para re-pruebas en local o en un *branch* de Neon existe `--reset-target` (usa `DELETE`, nunca `TRUNCATE`, y no toca `owner_account`, `refresh_sessions`, `categorias`, `configuracion` ni `alembic_version`).
+- **Auditoría automática al centavo antes de `COMMIT`:** dentro de la misma transacción compara conteos, sumas `Decimal` por moneda y por categoría normalizada, `cotizaciones` por clave, `configuracion` y el cronograma completo de `negocio.v_cuotas_mensuales` contra `modules/installments/domain.py`. Ante 1 centavo de diferencia hace `ROLLBACK` total.
+
+### Reglas de transformación aplicadas
+- **Ignoradas de v1:** esquema `analytics.*` (dbt), `alembic_version`, `negocio.inversiones` (eliminada en v2) y `negocio.historico_gastos_mensuales` (pendiente del módulo `history`; se reporta su conteo y total en el resumen).
+- **`categorias`:** empatadas por `lower(btrim(nombre))` contra las 10 categorías sembradas en v2, creando solo las faltantes y reescribiendo `categoria_id` en `gastos_variables`, `gastos_fijos` y `compras_cuotas`.
+- **`gastos_fijos` (SCD2):** pre-valida solapamientos inclusivos case-insensitive (`EXCLUDE USING gist`) y aborta en `--dry-run` listando IDs y rangos conflictivos antes de tocar v2.
+- **`cotizaciones`:** migra `moneda = 'USD'` con `tipo IN ('mep', 'oficial')`, mapea `'bolsa' → 'mep'` (priorizando `'mep'` nativo si ambos existen en la misma fecha) y omite otros tipos/monedas detallándolos en el reporte.
+- **`configuracion`:** migra solo claves soportadas (`dolar_referencia`) vía `UPSERT` e informa las claves viejas ignoradas sin imprimir sus valores.
+- **`viaje_items`:** remapea `viaje_id`, valida monedas (`ARS/USD/EUR/BRL/CLP/UYU`) y normaliza a `NULL` cualquier `tipo_cambio_manual` heredado en ítems `ARS` (con aviso explícito).
+- **Textos y precisión:** limpia espacios, convierte textos opcionales vacíos (`gastos_variables.concepto`, `viajes.notas`) a `NULL` y redondea montos/tasas con `Decimal` (`ROUND_HALF_UP`) avisando si algún valor v1 tenía decimales extra.
+
+### Paso a paso recomendado (primero local o *branch* de Neon)
+1. Prepará la base destino **v2** limpia (local Docker o un *branch* de Neon con `bootstrap_pg.sql` + `uv run alembic upgrade head` + `uv run python scripts/create_owner.py`).
+2. Configurá `SOURCE_V1_DATABASE_URL` (apuntando a v1, con `?sslmode=require` en Neon) y `DATABASE_URL` (apuntando a v2) en tu `.env` local *(nunca subir a Git)*.
+3. Ejecutá primero el ensayo sin escritura (`--dry-run`, modo por defecto) para revisar advertencias, filas omitidas y posibles solapamientos SCD2:
+   ```bash
+   cd backend
+   uv run python scripts/migrate_v1_to_v2.py --dry-run
+   ```
+4. Cuando el `--dry-run` cierre con `0 blocking errors`, aplicá la migración con auditoría al centavo:
+   ```bash
+   uv run python scripts/migrate_v1_to_v2.py --apply
+   ```
+   *(Solo si necesitás repetir el ensayo en local o en un **branch** de prueba de Neon: `uv run python scripts/migrate_v1_to_v2.py --apply --reset-target`.)*
+5. Verificá los totales en la API/web (`/api/v1/analytics/summary`, Fijos y cuotas, Viajes) sobre el branch de prueba antes de ejecutar el mismo flujo contra tu base personal definitiva de Neon.
+6. Una vez migrada la base final, comentá o eliminá `SOURCE_V1_DATABASE_URL` de tu `.env`.
