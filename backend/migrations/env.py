@@ -22,6 +22,7 @@ from modules.investments import models as _investments_models  # noqa: F401
 from modules.movements import models as _movements_models  # noqa: F401
 from modules.rates import models as _rates_models  # noqa: F401
 from modules.settings import models as _settings_models  # noqa: F401
+from modules.trips import models as _trips_models  # noqa: F401
 
 config = context.config
 

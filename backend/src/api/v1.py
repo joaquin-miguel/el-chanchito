@@ -14,6 +14,7 @@ from modules.investments.router import investments_router
 from modules.movements.router import movements_router
 from modules.rates.router import rates_router
 from modules.settings.router import settings_router
+from modules.trips.router import trips_router
 
 API_V1_PREFIX = "/api/v1"
 
@@ -36,6 +37,7 @@ def build_api_v1_router() -> APIRouter:
     protected_router.include_router(movements_router)
     protected_router.include_router(rates_router)
     protected_router.include_router(settings_router)
+    protected_router.include_router(trips_router)
     v1_router.include_router(protected_router)
 
     return v1_router

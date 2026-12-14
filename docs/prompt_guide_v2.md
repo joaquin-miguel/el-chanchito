@@ -131,19 +131,16 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
   > **Objetivo:** crear el módulo completamente aislado `backend/src/modules/trips/` (`viajes`, `viaje_items`, `domain.py` con conversión multimoneda y cálculo de ahorro mensual necesario cruzado con la capacidad de ahorro actual) y su espejo `frontend/src/features/trips/`. Incluir **2 tests semilla AAA** sobre `domain.py`.
   > **Criterio de aceptación:** el módulo se suma sin tocar código interno de `movements` ni `installments`, validando que la arquitectura modular escala limpio.
 
-- **T4.2 · Módulo `history` (histórico de totales del Excel)**
-  > **Objetivo:** crear `backend/src/modules/history/` con `historico_gastos_mensuales`, endpoint de carga/importación y unirlo en `analytics` para mostrar la serie histórica completa con promedio móvil (con toggle para incluir o excluir el histórico de Excel).
-  > **Criterio de aceptación:** los totales históricos aparecen en la curva de evolución sin alterar el desglose por categoría.
 
-- **T4.3 · Experiencia móvil con PWA instalable**
+- **T4.2 · Experiencia móvil con PWA instalable**
   > **Objetivo:** configurar `vite-plugin-pwa` (manifest, íconos, nombre, tema, comportamiento standalone) y pulir la vista móvil (botones grandes, teclado numérico en monto, carga de un gasto en menos de 5 segundos).
   > **Criterio de aceptación:** puedo instalar la app en la pantalla de inicio del celular y cargar un gasto real en segundos.
 
-- **T4.4 · Módulo `telegram` (carga rápida y `/saldo`)**
+- **T4.3 · Módulo `telegram` (carga rápida y `/saldo`)**
   > **Objetivo:** crear `backend/src/modules/telegram/` con `parser.py` puro (`2500 comida café`, `+500000 sueldo`, `85000 compras 6c zapatillas`, `/saldo`), botones cuando falta categoría, soporte de webhook (nube 24/7 con `X-Telegram-Bot-Api-Secret-Token`) y long-polling (local), restringido a `TELEGRAM_ALLOWED_CHAT_ID`, llamando directamente a los `service` internos. Incluir **3 tests semilla AAA** sobre el parser puro.
   > **Criterio de aceptación:** un mensaje desde mi Telegram guarda el gasto en Postgres, responde con el saldo restante y rechaza cualquier otro `chat_id`.
 
-- **T4.5 · Migración de datos personales `v1 → v2` (pendiente antes de pasar a producción)**
+- **T4.4 · Migración de datos personales `v1 → v2` (pendiente antes de pasar a producción)**
   > **Objetivo:** a partir del esquema vacío de v1 (`pg_dump --schema-only`, sin compartir datos reales), construir un script local de migración que importe los registros históricos de la base personal de Neon al nuevo esquema `negocio` de v2.
   > **Criterio de aceptación:** probado primero con backup local + una rama (*branch*) de Neon, verificando que todos los totales y saldos coinciden al centavo antes de tocar la base personal principal.
 
