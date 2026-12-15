@@ -33,7 +33,10 @@ target_metadata = Base.metadata
 
 def get_migrations_url() -> str:
     """Load the owner database URL directly (bypasses INI `%` interpolation bugs)."""
-    return get_settings().migrations_database_url
+    url = get_settings().migrations_database_url
+    if url is None:
+        raise RuntimeError("MIGRATIONS_DATABASE_URL must be set to run Alembic migrations.")
+    return url
 
 
 def include_name(

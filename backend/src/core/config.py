@@ -43,7 +43,7 @@ class Settings(BaseSettings):
     app_env: Literal["development", "staging", "production"] = DEFAULT_APP_ENV
     tz: str = DEFAULT_TIMEZONE
     database_url: str
-    migrations_database_url: str
+    migrations_database_url: str | None = None
     cors_origins: str = DEFAULT_CORS_ORIGINS
     jwt_secret_key: str
     access_token_expire_minutes: int = DEFAULT_ACCESS_TOKEN_EXPIRE_MINUTES
@@ -58,7 +58,7 @@ class Settings(BaseSettings):
     telegram_api_base_url: str = DEFAULT_TELEGRAM_API_BASE_URL
     telegram_timeout_seconds: int = DEFAULT_TELEGRAM_TIMEOUT_SECONDS
 
-    @field_validator("database_url", "migrations_database_url")
+    @field_validator("database_url")
     @classmethod
     def validate_non_empty_url(cls, value: str) -> str:
         """Reject empty connection strings early at startup instead of failing mid-request."""
@@ -66,6 +66,15 @@ class Settings(BaseSettings):
         if not cleaned:
             raise ValueError("Database URL must not be empty.")
         return cleaned
+
+    @field_validator("migrations_database_url", mode="before")
+    @classmethod
+    def normalize_optional_migrations_url(cls, value: object) -> object:
+        """Allow omitting `MIGRATIONS_DATABASE_URL` in runtime API containers (least privilege)."""
+        if isinstance(value, str):
+            cleaned = value.strip()
+            return cleaned or None
+        return value
 
     @field_validator("jwt_secret_key")
     @classmethod
@@ -178,7 +187,11 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:
-        """Reject placeholder secrets and non-HTTPS upstream API URLs in production."""
+        """Reject insecure cookies, placeholder secrets, and non-HTTPS upstream URLs in prod."""
+        if self.app_env == "production" and not self.cookie_secure:
+            raise ValueError(
+                "COOKIE_SECURE must be true in production to protect refresh cookies over HTTPS."
+            )
         if self.app_env == "production" and self.jwt_secret_key.lower().startswith(
             PLACEHOLDER_SECRET_PREFIX
         ):

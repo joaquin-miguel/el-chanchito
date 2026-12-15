@@ -6,27 +6,124 @@ services:
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-el_chanchito}
       POSTGRES_USER: ${POSTGRES_USER:-chanchito_owner}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
+      # Default to empty so Neon-only runs (`--no-deps api web`) don't fail Compose parsing;
+      # Postgres and init_local_db.sh still refuse to boot `db` if passwords are missing.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       APP_DB_USER: ${APP_DB_USER:-chanchito_app}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
       PGTZ: ${TZ:-America/Argentina/Buenos_Aires}
     # Enforce server-level timezone in addition to OS TZ so every session defaults to ART.
     command: ["postgres", "-c", "timezone=America/Argentina/Buenos_Aires"]
-    ports:
-      # Bind only to loopback so the local database is never exposed to the LAN.
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18+ stores versioned PGDATA under /var/lib/postgresql/<major>/docker.
       - pg_data:/var/lib/postgresql
       - ./backend/scripts/bootstrap_pg.sql:/opt/chanchito/bootstrap_pg.sql:ro
       - ./backend/scripts/init_local_db.sh:/docker-entrypoint-initdb.d/01-bootstrap-pg.sh:ro
+    networks:
+      - backend_net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-chanchito_owner} -d $${POSTGRES_DB:-el_chanchito}"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  api:
+    image: el-chanchito-api:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: el-chanchito-api
+    restart: unless-stopped
+    # Explicit runtime allowlist (never `env_file: .env`): keeps owner credentials
+    # (MIGRATIONS_DATABASE_URL, POSTGRES_PASSWORD) strictly out of the running API container.
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      PORT: 8000
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:8080}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-15}
+      REFRESH_TOKEN_EXPIRE_DAYS: ${REFRESH_TOKEN_EXPIRE_DAYS:-30}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1,::1,172.16.0.0/12}
+      DOLARAPI_BASE_URL: ${DOLARAPI_BASE_URL:-https://dolarapi.com/v1}
+      DOLARAPI_TIMEOUT_SECONDS: ${DOLARAPI_TIMEOUT_SECONDS:-5}
+      RATES_CACHE_TTL_SECONDS: ${RATES_CACHE_TTL_SECONDS:-300}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET: ${TELEGRAM_WEBHOOK_SECRET:-}
+      TELEGRAM_ALLOWED_CHAT_ID: ${TELEGRAM_ALLOWED_CHAT_ID:-}
+      TELEGRAM_API_BASE_URL: ${TELEGRAM_API_BASE_URL:-https://api.telegram.org}
+      TELEGRAM_TIMEOUT_SECONDS: ${TELEGRAM_TIMEOUT_SECONDS:-10}
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend_net
+      - edge_net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # On-demand Alembic runner: invoked explicitly via `docker compose --profile tools run --rm migrate`
+  # so the owner role (MIGRATIONS_DATABASE_URL) only lives for the duration of the migration.
+  migrate:
+    image: el-chanchito-api:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    profiles: ["tools"]
+    restart: "no"
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      MIGRATIONS_DATABASE_URL: ${MIGRATIONS_DATABASE_URL:-}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - backend_net
+      - edge_net
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: el-chanchito-web
+    restart: unless-stopped
+    environment:
+      PORT: 8080
+      API_UPSTREAM: ${API_UPSTREAM:-http://api:8000}
+    ports:
+      # Single local HTTP entrypoint bound to loopback; reverse proxies/TLS attach in front.
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - edge_net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/index.html || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+networks:
+  # Isolated database network between PostgreSQL and FastAPI (no internet access, no host port).
+  backend_net:
+    internal: true
+  # Edge network for Nginx <-> FastAPI and outbound HTTPS (Neon, DolarAPI, Telegram).
+  edge_net:
 
 volumes:
   pg_data:

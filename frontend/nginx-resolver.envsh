@@ -1,0 +1,21 @@
+#!/bin/sh
+# Sourced by Nginx's docker-entrypoint.sh before 20-envsubst-on-templates.sh.
+# Normalizes API_UPSTREAM, derives Host/SNI values, and detects the container DNS resolver
+# from /etc/resolv.conf so Nginx re-resolves upstream IPs dynamically.
+
+API_UPSTREAM="${API_UPSTREAM:-http://api:8000}"
+API_UPSTREAM="${API_UPSTREAM%/}"
+
+API_UPSTREAM_NO_SCHEME="${API_UPSTREAM#*://}"
+API_UPSTREAM_HOST="${API_UPSTREAM_NO_SCHEME%%/*}"
+API_UPSTREAM_SNI="${API_UPSTREAM_HOST%%:*}"
+
+if [ -z "${NGINX_DNS_RESOLVER:-}" ]; then
+    NS="$(awk '/^nameserver[[:space:]]+/ { print $2; exit }' /etc/resolv.conf 2>/dev/null || true)"
+    case "$NS" in
+        *:*) NGINX_DNS_RESOLVER="[$NS]" ;;
+        *)   NGINX_DNS_RESOLVER="${NS:-127.0.0.11}" ;;
+    esac
+fi
+
+export API_UPSTREAM API_UPSTREAM_HOST API_UPSTREAM_SNI NGINX_DNS_RESOLVER
