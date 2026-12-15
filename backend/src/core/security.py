@@ -33,6 +33,7 @@ REFRESH_TOKEN_BYTES = 48
 
 DEFAULT_LOGIN_MAX_ATTEMPTS = 5
 DEFAULT_LOGIN_WINDOW_SECONDS = 60.0
+DEFAULT_LOGIN_MAX_TRACKED_KEYS = 10_000
 
 _PASSWORD_HASHER = PasswordHasher(
     time_cost=ARGON2_TIME_COST,
@@ -178,25 +179,40 @@ def decode_access_token(token: str, *, secret_key: str) -> AccessTokenPayload:
 
 
 class SlidingWindowRateLimiter:
-    """Thread-safe in-memory sliding-window rate limiter keyed by client IP."""
+    """Thread-safe bounded in-memory sliding-window rate limiter keyed by client IP."""
 
     def __init__(
         self,
         *,
         max_attempts: int = DEFAULT_LOGIN_MAX_ATTEMPTS,
         window_seconds: float = DEFAULT_LOGIN_WINDOW_SECONDS,
+        max_keys: int = DEFAULT_LOGIN_MAX_TRACKED_KEYS,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        if max_attempts <= 0:
+            raise ValueError("max_attempts must be positive.")
+        if window_seconds <= 0:
+            raise ValueError("window_seconds must be positive.")
+        if max_keys <= 0:
+            raise ValueError("max_keys must be positive.")
         self._max_attempts = max_attempts
         self._window_seconds = window_seconds
+        self._max_keys = max_keys
         self._clock = clock
         self._lock = threading.Lock()
         self._attempts: dict[str, deque[float]] = {}
+        self._last_sweep: float | None = None
+
+    @property
+    def tracked_keys_count(self) -> int:
+        """Return the number of client keys currently retained in memory."""
+        with self._lock:
+            return len(self._attempts)
 
     def _prune(self, key: str, now: float) -> deque[float]:
         bucket = self._attempts.get(key)
         if bucket is None:
-            return deque()
+            return deque(maxlen=self._max_attempts)
         cutoff = now - self._window_seconds
         while bucket and bucket[0] <= cutoff:
             bucket.popleft()
@@ -204,10 +220,46 @@ class SlidingWindowRateLimiter:
             self._attempts.pop(key, None)
         return bucket
 
+    def _prune_expired_keys(self, now: float) -> None:
+        """Drop every tracked key whose most recent failure has already expired."""
+        cutoff = now - self._window_seconds
+        expired_keys = [
+            tracked_key
+            for tracked_key, bucket in self._attempts.items()
+            if not bucket or bucket[-1] <= cutoff
+        ]
+        for tracked_key in expired_keys:
+            self._attempts.pop(tracked_key, None)
+        self._last_sweep = now
+
+    def _needs_periodic_sweep(self, now: float) -> bool:
+        return self._last_sweep is None or (now - self._last_sweep) >= self._window_seconds
+
+    def _select_eviction_key(self) -> str:
+        """Prefer evicting the oldest non-blocked key before dropping an actively locked-out IP."""
+        for tracked_key, bucket in self._attempts.items():
+            if len(bucket) < self._max_attempts:
+                return tracked_key
+        return next(iter(self._attempts))
+
+    def _maybe_sweep_and_enforce_capacity(self, key: str, now: float) -> None:
+        """Sweep stale entries periodically and cap memory under high-cardinality IP floods."""
+        at_capacity = key not in self._attempts and len(self._attempts) >= self._max_keys
+
+        if self._needs_periodic_sweep(now) or at_capacity:
+            self._prune_expired_keys(now)
+
+        # Keep memory bounded while protecting actively locked-out IPs from flood eviction.
+        while key not in self._attempts and len(self._attempts) >= self._max_keys:
+            evicted_key = self._select_eviction_key()
+            self._attempts.pop(evicted_key, None)
+
     def check_allowed(self, key: str) -> None:
         """Raise `TooManyRequestsError` if `key` has reached the failed-attempt threshold."""
         now = self._clock()
         with self._lock:
+            if self._attempts and self._needs_periodic_sweep(now):
+                self._prune_expired_keys(now)
             bucket = self._prune(key, now)
             if len(bucket) >= self._max_attempts:
                 retry_after = max(1, math.ceil(self._window_seconds - (now - bucket[0])))
@@ -221,8 +273,11 @@ class SlidingWindowRateLimiter:
         """Record a failed attempt timestamp for `key` within the active sliding window."""
         now = self._clock()
         with self._lock:
+            self._maybe_sweep_and_enforce_capacity(key, now)
             bucket = self._prune(key, now)
             bucket.append(now)
+            # Re-insert so dict order reflects recency of activity for deterministic LRU eviction.
+            self._attempts.pop(key, None)
             self._attempts[key] = bucket
 
     def reset(self, key: str) -> None:
@@ -234,3 +289,4 @@ class SlidingWindowRateLimiter:
         """Reset all rate-limiter buckets (primarily for test isolation)."""
         with self._lock:
             self._attempts.clear()
+            self._last_sweep = None

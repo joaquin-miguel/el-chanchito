@@ -1,0 +1,10 @@
+# Opt-in override for local host development (`uv run` + `npm run dev` outside Docker).
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
+services:
+  db:
+    ports:
+      # Bind only to loopback so the local database is never exposed to the LAN.
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    networks:
+      - backend_net
+      - edge_net

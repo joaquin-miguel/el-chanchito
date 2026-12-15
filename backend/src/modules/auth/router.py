@@ -26,7 +26,11 @@ protected_auth_router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _extract_client_ip(request: Request) -> str:
-    """Return the direct peer IP (never trusting spoofable X-Forwarded-For headers)."""
+    """Return the client IP resolved by uvicorn's ProxyHeadersMiddleware.
+
+    Application code never reads raw `X-Forwarded-For` directly; forwarded client IPs are only
+    accepted when the connecting peer belongs to uvicorn's `--forwarded-allow-ips` proxy allowlist.
+    """
     if request.client is None or not request.client.host:
         return UNKNOWN_CLIENT_IP
     return request.client.host

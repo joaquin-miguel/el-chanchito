@@ -10,7 +10,7 @@ El sistema separa estrictamente dos conexiones:
 
 | Variable en `.env` | Rol típico | Uso permitido | Permisos en `negocio` |
 | --- | --- | --- | --- |
-| `MIGRATIONS_DATABASE_URL` | `chanchito_owner` (local) / `neondb_owner` (Neon) | Solo `bootstrap_pg.sql` y migraciones **Alembic** | Dueño completo (DDL + DML) |
+| `MIGRATIONS_DATABASE_URL` | `chanchito_owner` (local) / `neondb_owner` (Neon) | Solo `bootstrap_pg.sql` y migraciones **Alembic** *(opcional en runtime de la API)* | Dueño completo (DDL + DML) |
 | `DATABASE_URL` | `chanchito_app` | API FastAPI en tiempo de ejecución | Solo `SELECT, INSERT, UPDATE, DELETE` + secuencias (`USAGE, SELECT`). **Cero DDL** |
 
 **Por qué importa:** si un error en la API expusiera una consulta inesperada, el rol `chanchito_app` no puede crear, alterar ni borrar tablas ni esquemas. Además, `bootstrap_pg.sql` configura `ALTER DEFAULT PRIVILEGES` para que toda tabla nueva creada por Alembic herede automáticamente esos permisos DML.
@@ -23,14 +23,14 @@ El sistema separa estrictamente dos conexiones:
    ```bash
    cp .env.example .env
    ```
-   Editá `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` y las dos URLs locales en `.env` para que coincidan las contraseñas.
+   Editá `POSTGRES_PASSWORD`, `APP_DB_PASSWORD` y las dos URLs en `.env` para que coincidan las contraseñas (para desarrollo desde el host con `uv run`, usá `@localhost:5432`; para stack completo en Docker dejá `@db:5432`).
 
-2. Levantá el contenedor de PostgreSQL 18.7:
+2. Levantá el contenedor de PostgreSQL 18.7 exponiendo `127.0.0.1:5432` **solo para desarrollo desde el host** (`docker-compose.yml` no expone Postgres por defecto; `docker-compose.dev.yml` habilita el puerto en loopback):
    ```bash
-   docker compose up -d db
+   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
    docker compose ps
    ```
-   Esperá a que el estado figure como `healthy`.
+   Esperá a que el estado figure como `healthy`. *(Si vas a levantar todo el stack en Docker — `db` + `api` + `web` — usá directamente `docker compose up --build` según la [sección 12](#12-stack-completo-con-docker-compose-db--api--web).)*
 
    > **Nota sobre PostgreSQL 18+:** la imagen oficial `postgres:18.7-alpine` monta el volumen persistente en `/var/lib/postgresql` (no `/var/lib/postgresql/data`). En el primer arranque con volumen vacío, `backend/scripts/init_local_db.sh` ejecuta automáticamente `backend/scripts/bootstrap_pg.sql`.
 
@@ -156,10 +156,10 @@ Variables de entorno requeridas en `.env` (plantilla en `.env.example`):
 - `JWT_SECRET_KEY`: secreto HMAC para firmar Access JWT (`HS256`), mínimo **32 caracteres**. En `APP_ENV=production` se rechaza arrancar si empieza con `change_me`.
 - `ACCESS_TOKEN_EXPIRE_MINUTES`: vigencia del Access JWT (por defecto `15`).
 - `REFRESH_TOKEN_EXPIRE_DAYS`: vigencia del Refresh Token (por defecto `30`).
-- `COOKIE_SECURE`: `false` en desarrollo local (`http://127.0.0.1`), `true` en producción (HTTPS).
+- `COOKIE_SECURE`: `false` en desarrollo local (`http://127.0.0.1`), `true` **obligatorio** en `APP_ENV=production` (la API rechaza arrancar si `COOKIE_SECURE=false` en producción).
 
 Endpoints disponibles:
-- `POST /api/v1/auth/login` *(público, rate limit 5 intentos fallidos / 60s por IP → `429`)*: devuelve `access_token` (`Bearer`) y setea la cookie `HttpOnly` `chanchito_refresh_token` (`SameSite=Lax`, `Path=/api/v1/auth`).
+- `POST /api/v1/auth/login` *(público, rate limit 5 intentos fallidos / 60s por IP con limpieza periódica y tope en memoria → `429`)*: devuelve `access_token` (`Bearer`) y setea la cookie `HttpOnly` `chanchito_refresh_token` (`SameSite=Lax`, `Path=/api/v1/auth`). Detrás de Nginx/proxy confiable, `uvicorn` preserva la IP real del cliente usando `--proxy-headers` y `FORWARDED_ALLOW_IPS`.
 - `POST /api/v1/auth/refresh` *(público, lee la cookie `HttpOnly`)*: rota la sesión en `refresh_sessions` y entrega un nuevo Access JWT + nueva cookie. Reusar un token ya revocado invalida todas las sesiones activas y responde `401`.
 - `POST /api/v1/auth/logout` *(público, lee la cookie `HttpOnly`)*: revoca la sesión actual, borra la cookie y responde `204`.
 - `GET /api/v1/auth/me` *(protegido por la dependencia única de `/api/v1`)*: devuelve el perfil del dueño autenticado (`401` si falta o venció el `Bearer` JWT).
@@ -360,3 +360,148 @@ El script `backend/scripts/migrate_v1_to_v2.py` (respaldado por el motor puro `b
    *(Solo si necesitás repetir el ensayo en local o en un **branch** de prueba de Neon: `uv run python scripts/migrate_v1_to_v2.py --apply --reset-target`.)*
 5. Verificá los totales en la API/web (`/api/v1/analytics/summary`, Fijos y cuotas, Viajes) sobre el branch de prueba antes de ejecutar el mismo flujo contra tu base personal definitiva de Neon.
 6. Una vez migrada la base final, comentá o eliminá `SOURCE_V1_DATABASE_URL` de tu `.env`.
+
+---
+
+## 12. Stack completo con Docker Compose (`db` + `api` + `web`)
+
+`docker-compose.yml` unifica los tres servicios productivos en dos redes aisladas:
+- `backend_net` *(interna, sin salida a internet ni puertos publicados)*: conecta solo `db` ↔ `api`.
+- `edge_net`: conecta `web` (Nginx no-root) ↔ `api` (FastAPI/uvicorn no-root con 1 worker) y permite tráfico saliente HTTPS (`Neon`, `DolarAPI`, `Telegram`).
+- **Único puerto expuesto:** `127.0.0.1:${WEB_PORT:-8080}:8080` en `web`. Postgres (`5432`) y FastAPI (`8000`) nunca quedan expuestos al host.
+
+### Variables relevantes en `.env`
+- `WEB_PORT`: puerto local donde escucha Nginx (por defecto `8080`).
+- `FORWARDED_ALLOW_IPS`: IPs/CIDR de proxies confiables para `uvicorn --proxy-headers` (por defecto `127.0.0.1,::1,172.16.0.0/12` en Compose).
+- **Mínimo privilegio en contenedores:** `api` recibe únicamente una lista explícita de variables de runtime (sin `env_file: .env`, nunca recibe `MIGRATIONS_DATABASE_URL` ni `POSTGRES_PASSWORD`). Para correr migraciones Alembic dentro de Docker existe el servicio efímero `migrate` bajo el perfil `tools`.
+- **Nota HTTP local vs `APP_ENV=production`:** para probar localmente en `http://127.0.0.1:8080` sin TLS, mantené `APP_ENV=development` y `COOKIE_SECURE=false` en `.env`. En `APP_ENV=production` la API exige `COOKIE_SECURE=true` (requiere HTTPS).
+
+### Modo A · Todo local en Docker (`db` + `api` + `web`)
+1. Copiá `.env.example` a `.env` y editá `POSTGRES_PASSWORD`, `APP_DB_PASSWORD`, `JWT_SECRET_KEY` y las contraseñas en `DATABASE_URL` / `MIGRATIONS_DATABASE_URL` *(por defecto ya apuntan a `@db:5432`)*.
+2. Construí y levantá el stack completo:
+   ```bash
+   docker compose up --build -d
+   docker compose ps
+   ```
+3. Aplicá migraciones (con el runner efímero `migrate`) y creá el dueño único (primera vez sobre volumen vacío):
+   ```bash
+   docker compose --profile tools run --rm migrate
+   docker compose exec api python scripts/create_owner.py --username tu_usuario
+   ```
+4. Abrí `http://127.0.0.1:8080` en el navegador.
+
+### Modo B · `api` + `web` en Docker conectados a Neon (sin levantar Postgres local)
+Con `DATABASE_URL` apuntando a Neon (`?sslmode=require`) y sin necesidad de definir `POSTGRES_PASSWORD`/`APP_DB_PASSWORD`:
+```bash
+docker compose up --build --no-deps -d api web
+```
+*(Si también querés aplicar migraciones de Neon vía Docker: `docker compose --profile tools run --rm --no-deps migrate`.)*
+
+### Verificación rápida de Nginx, PWA y contenedores no-root
+```bash
+# Confirmar ejecución no-root y que api no recibe credenciales owner
+docker compose exec api id    # uid=10001(appuser)
+docker compose exec web id    # uid=101(nginx)
+docker compose exec api sh -c 'env | grep -E "MIGRATIONS_DATABASE_URL|POSTGRES_PASSWORD" || echo "OK: sin credenciales owner"'
+
+# Confirmar healthcheck proxeado con Cache-Control: no-store
+curl -i http://127.0.0.1:8080/health
+
+# Confirmar Cache-Control: no-cache + cabeceras de seguridad en PWA y SPA
+curl -I http://127.0.0.1:8080/index.html
+curl -I http://127.0.0.1:8080/sw.js
+curl -I http://127.0.0.1:8080/registerSW.js
+curl -I http://127.0.0.1:8080/manifest.webmanifest
+```
+
+---
+
+## 13. Despliegue en la nube con Render + Neon (Demo y Personal)
+
+Esta guía despliega dos instancias completamente independientes — **Demo** y **Personal (producción)** — usando **Render** (Web Services con los mismos `Dockerfile` de `backend/` y `frontend/`) y **Neon** (una base/proyecto PostgreSQL para cada entorno).
+
+### Por qué usar `web` Docker (Nginx) y no *Render Static Site*
+`*.onrender.com` pertenece a la *Public Suffix List* (dos subdominios `*.onrender.com` son **cross-site**) y los *Static Sites* de Render no soportan *reverse proxy* hacia URLs externas. Usando `frontend/Dockerfile` como Web Service Nginx, el navegador siempre habla con un único origen (`https://<tu-web>.onrender.com`), Nginx reenvía `/api/*` y `/health` hacia `https://<tu-api>.onrender.com`, y la cookie `HttpOnly; Secure; SameSite=Lax` funciona sin problemas en Chrome, Safari y PWA móvil sin comprar dominio propio.
+
+> **Notas sobre el plan Free de Render:**
+> 1. Los Web Services gratuitos se duermen tras 15 minutos sin tráfico (~30–60 s al despertar), comparten 750 horas/mes y no incluyen Shell interactivo. Como PostgreSQL vive en **Neon**, las migraciones y la gestión del dueño se ejecutan desde tu PC por TLS — y así **nunca** almacenás la contraseña `neondb_owner` (`MIGRATIONS_DATABASE_URL`) en Render.
+> 2. **IP real y rate limiting en plan Free vs pago:** en plan Free no existe red privada entrante, por lo que `web` llama a `api` por su URL pública HTTPS (`https://<tu-api>.onrender.com`) desde la IP pública de egress de Render. Con `FORWARDED_ALLOW_IPS` acotado a redes privadas (`10.0.0.0/8,172.16.0.0/12`), `uvicorn` verá esa IP de egress de `web` como origen (todos los intentos vía `web` comparten el mismo bucket de rate limit en Demo, y en Personal sos el único usuario). En un plan pago de Render podés apuntar `API_UPSTREAM` a la dirección interna privada (`http://<api-private-host>:10000`) para conservar la IP individual de cada cliente sin doble salto público.
+
+### Paso 1 · Preparar las dos bases en Neon (desde tu PC)
+Repetí el flujo de la [sección 3](#3-opción-b--postgresql-en-neon-bases-demo-y-personal) una vez para tu base **Demo** y otra para tu base **Personal**:
+1. Creá el rol `chanchito_app` en Neon Console y ejecutá `backend/scripts/bootstrap_pg.sql` como `neondb_owner`.
+2. Desde tu PC, apuntando `.env` a esa base de Neon (`DATABASE_URL` con `-pooler` + `MIGRATIONS_DATABASE_URL` directo, ambos con `?sslmode=require`):
+   ```bash
+   cd backend
+   uv run python scripts/check_db.py
+   uv run alembic upgrade head
+   uv run python scripts/create_owner.py --username <usuario_demo_o_personal>
+   ```
+   *(Para migrar tu histórico real a la base Personal antes de usarla, seguí la [sección 11](#11-migración-de-datos-personales-v1--v2-migrate_v1_to_v2py).)*
+
+### Paso 2 · Crear el servicio `api` en Render (repetir para Demo y Personal)
+En el **Render Dashboard** → **New +** → **Web Service** → conectá tu repositorio de GitHub:
+
+| Campo en Render | Demo | Personal (Producción) |
+| --- | --- | --- |
+| **Name** | `el-chanchito-demo-api` | `el-chanchito-api` |
+| **Branch** | `main` | `main` |
+| **Root Directory** | `backend` | `backend` |
+| **Runtime** | `Docker` *(detecta `backend/Dockerfile`)* | `Docker` |
+| **Health Check Path** | `/health` | `/health` |
+
+**Variables de entorno en `api`** *(generar un `JWT_SECRET_KEY` distinto por entorno con `openssl rand -hex 32`; **no** cargar `MIGRATIONS_DATABASE_URL`)*:
+
+| Variable | Demo | Personal (Producción) |
+| --- | --- | --- |
+| `APP_ENV` | `production` | `production` |
+| `COOKIE_SECURE` | `true` | `true` |
+| `TZ` | `America/Argentina/Buenos_Aires` | `America/Argentina/Buenos_Aires` |
+| `DATABASE_URL` | URL `-pooler` de Neon **demo** (`chanchito_app`, `?sslmode=require`) | URL `-pooler` de Neon **personal** (`chanchito_app`, `?sslmode=require`) |
+| `JWT_SECRET_KEY` | `<secreto aleatorio >= 32 chars>` | `<otro secreto aleatorio >= 32 chars>` |
+| `CORS_ORIGINS` | `https://el-chanchito-demo-web.onrender.com` | `https://el-chanchito-web.onrender.com` |
+| `FORWARDED_ALLOW_IPS` | `10.0.0.0/8,172.16.0.0/12` *(ajustar si tu proxy difiere)* | `10.0.0.0/8,172.16.0.0/12` |
+| `TELEGRAM_BOT_TOKEN` | *(omitir en demo)* | Token de `@BotFather` *(opcional)* |
+| `TELEGRAM_WEBHOOK_SECRET` | *(omitir en demo)* | `openssl rand -hex 24` *(opcional)* |
+| `TELEGRAM_ALLOWED_CHAT_ID` | *(omitir en demo)* | Tu `chat_id` numérico *(opcional)* |
+
+Esperá a que el deploy quede en **Live** y verificá que `https://<tu-api>.onrender.com/health` responda `{"status":"ok","database":"ok"}` y que `/docs` devuelva `404`.
+
+### Paso 3 · Crear el servicio `web` en Render (repetir para Demo y Personal)
+En el **Render Dashboard** → **New +** → **Web Service** → mismo repositorio de GitHub:
+
+| Campo en Render | Demo | Personal (Producción) |
+| --- | --- | --- |
+| **Name** | `el-chanchito-demo-web` | `el-chanchito-web` |
+| **Branch** | `main` | `main` |
+| **Root Directory** | `frontend` | `frontend` |
+| **Runtime** | `Docker` *(detecta `frontend/Dockerfile`)* | `Docker` |
+| **Health Check Path** | `/index.html` *(independiente del cold-start de `api`)* | `/index.html` |
+
+**Variable de entorno en `web`** *(importante: **sin `/` final**; Render inyecta `PORT` automáticamente)*:
+
+| Variable | Demo | Personal (Producción) |
+| --- | --- | --- |
+| `API_UPSTREAM` | `https://el-chanchito-demo-api.onrender.com` | `https://el-chanchito-api.onrender.com` |
+
+*(Si Render asigna un sufijo distinto a las URLs de tus servicios, actualizá `API_UPSTREAM` en `web` y `CORS_ORIGINS` en `api` para que coincidan exactamente.)*
+
+### Paso 4 · Activar webhook de Telegram en Personal (opcional)
+Una vez que `el-chanchito-web` y `el-chanchito-api` estén en **Live**, registrá el webhook contra la URL HTTPS de Personal:
+```bash
+curl -X POST "https://api.telegram.org/bot<TU_TOKEN>/setWebhook" \
+  -H "Content-Type: application/json" \
+  -d '{"url":"https://el-chanchito-web.onrender.com/api/v1/telegram/webhook","secret_token":"<TU_TELEGRAM_WEBHOOK_SECRET>","allowed_updates":["message","callback_query"]}'
+```
+
+### Paso 5 · Verificación en URL (Demo y Personal)
+1. Abrí `https://el-chanchito-demo-web.onrender.com` (y luego `https://el-chanchito-web.onrender.com`). *(Si estaban dormidos en plan Free, la primera carga puede demorar ~30–60 s mientras despiertan `web` y `api`.)*
+2. Iniciá sesión con el dueño correspondiente y recargá la página (`F5`) → la sesión debe mantenerse activa vía `POST /api/v1/auth/refresh`.
+3. En DevTools → **Application → Cookies**, confirmá que `chanchito_refresh_token` tiene `HttpOnly`, `Secure`, `SameSite=Lax` y `Path=/api/v1/auth`.
+4. Verificá `https://<tu-web>.onrender.com/health` (`200`) y `https://<tu-api>.onrender.com/docs` (`404`, OpenAPI deshabilitado en producción).
+5. Desde el celular, instalá la PWA en la pantalla de inicio y probá cargar un gasto de prueba en Demo.
+
+### Flujo para futuras actualizaciones de esquema (Alembic)
+Cuando un nuevo release incluya una migración de Alembic:
+1. Antes o al momento de mergear a `main`, corré desde tu PC `uv run alembic upgrade head` apuntando primero a Neon **Demo** y luego a Neon **Personal** (con `.env.demo` / `.env.personal`).
+2. Render reconstruirá y redesplegará automáticamente los contenedores Docker desde `main`.

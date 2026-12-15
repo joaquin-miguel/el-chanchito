@@ -8,13 +8,29 @@ Gestor de finanzas personales open-source, self-hosted y de **un solo dueño por
 - **Backend:** Python 3.15+ (`uv`), FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono + `psycopg` 3), Alembic, Argon2id (`argon2-cffi`), `ruff`, `mypy --strict`, `pytest`.
 - **Frontend:** React + TypeScript + Vite (PWA instalable con `vite-plugin-pwa`), Tailwind CSS, shadcn/ui, TanStack Query, React Router, Recharts y cliente tipado generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`).
 
-## Arranque rápido (local)
+## Arranque rápido (Docker completo · 1 comando)
 
-### 1. Configurar variables de entorno y PostgreSQL
+Para levantar PostgreSQL 18.7, FastAPI y Nginx/React en un único puerto local (`http://127.0.0.1:8080`, sin exponer Postgres ni la API):
+
 ```bash
 cp .env.example .env
-# Editá las contraseñas en .env antes de levantar la base
-docker compose up -d db
+# Editá contraseñas y JWT_SECRET_KEY en .env (por defecto apunta a @db:5432)
+docker compose up --build -d
+docker compose --profile tools run --rm migrate
+docker compose exec api python scripts/create_owner.py --username tu_usuario
+```
+
+- Aplicación web + proxy `/api`: `http://127.0.0.1:8080` (configurable vía `WEB_PORT`).
+- Si usás **Neon** en vez de Postgres local: `docker compose up --build --no-deps -d api web`.
+- Para desplegar **Demo y Personal en Render + Neon**, seguí la guía paso a paso en [docs/operacion.md](docs/operacion.md#13-despliegue-en-la-nube-con-render--neon-demo-y-personal).
+
+## Arranque en desarrollo local (host con hot-reload)
+
+### 1. Configurar variables de entorno y PostgreSQL (puerto `5432` solo en dev)
+```bash
+cp .env.example .env
+# Editá contraseñas y cambiá `@db:5432` por `@localhost:5432` en DATABASE_URL / MIGRATIONS_DATABASE_URL
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
 ```
 
 ### 2. Instalar dependencias del backend y verificar la base
@@ -71,6 +87,6 @@ npm run build
 ## Documentación del proyecto
 
 - [docs/architecture_v2.md](docs/architecture_v2.md): arquitectura modular, modelo de datos y reglas de negocio.
-- [docs/operacion.md](docs/operacion.md): operación de PostgreSQL local/Neon, mínimo privilegio, migraciones y gestión del dueño.
+- [docs/operacion.md](docs/operacion.md): operación de PostgreSQL local/Neon, mínimo privilegio, migraciones, Docker Compose productivo y despliegue en Render + Neon.
 - [docs/prompt_guide_v2.md](docs/prompt_guide_v2.md): hoja de ruta de tickets por fase.
 - [AGENTS.md](AGENTS.md): reglas obligatorias de código, arquitectura, testing y documentación viva.
