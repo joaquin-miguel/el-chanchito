@@ -10,4 +10,7 @@ htmlcov/
 .env
 .env.*
 tests/
+scripts/seed_demo.py
+scripts/migrate_v1_to_v2.py
+scripts/v1_migration.py
 .git/

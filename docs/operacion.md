@@ -438,6 +438,19 @@ Repetí el flujo de la [sección 3](#3-opción-b--postgresql-en-neon-bases-demo-
    uv run python scripts/create_owner.py --username <usuario_demo_o_personal>
    ```
    *(Para migrar tu histórico real a la base Personal antes de usarla, seguí la [sección 11](#11-migración-de-datos-personales-v1--v2-migrate_v1_to_v2py).)*
+3. **Solo en la base Demo · poblar 8 meses de datos sintéticos (`seed_demo.py`):** con `.env` apuntando a Neon **Demo** (`APP_ENV=development`, nunca `production`; confirmá el `host/db` en `--dry-run`):
+   ```bash
+   cd backend
+   uv run python scripts/seed_demo.py --dry-run
+   uv run python scripts/seed_demo.py --apply
+   ```
+   - Usa `DATABASE_URL` (`chanchito_app`, solo DML) en una transacción atómica, rechaza correr si `APP_ENV=production` y **aborta automáticamente** si detecta datos previos en tablas transaccionales o `cotizaciones`.
+   - Una vez aplicado, los datos quedan **fijos (freezados)** en Neon Demo; Render nunca ejecuta el seed.
+   - Para refrescar la Demo más adelante con los últimos 8 meses actualizados (conserva `owner_account`, `refresh_sessions`, `categorias` y `alembic_version`; resetea `configuracion` a `mep` + `40/40/20` y pide confirmar escribiendo `RESET DEMO`):
+     ```bash
+     uv run python scripts/seed_demo.py --apply --reset --confirm-reset-demo
+     ```
+   - **Frecuencia recomendada:** una vez al mes (entre los días 5 y 15, o antes de compartir la Demo) para que el mes actual en `Inicio` siempre muestre ingresos y gastos variables recientes.
 
 ### Paso 2 · Crear el servicio `api` en Render (repetir para Demo y Personal)
 En el **Render Dashboard** → **New +** → **Web Service** → conectá tu repositorio de GitHub:
