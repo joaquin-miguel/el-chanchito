@@ -64,17 +64,19 @@ npm run dev
 ```
 - Aplicación web local: `http://localhost:5173` (el proxy de Vite reenvía `/api` a `http://127.0.0.1:8000`).
 
-## Verificación de calidad
+## Verificación de calidad e Integración Continua (CI)
+
+El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) ejecuta automáticamente esta misma batería en cada Pull Request y push a `main` (con un servicio PostgreSQL `18.7` inicializado con mínimo privilegio y Node `22`). Para correr los mismos chequeos en local:
 
 ### Backend
 ```bash
 cd backend
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src tests scripts/create_owner.py
+uv run mypy src tests scripts
 uv run pytest -v
-uv run alembic check
 ```
+*(Con tu `.env` apuntando a tu PostgreSQL **local** de desarrollo, también podés validar esquema y mínimo privilegio con `uv run python scripts/check_db.py`, `uv run alembic upgrade head` y `uv run alembic check`; evitá correr `upgrade head` sin confirmar antes contra qué base apunta `.env`.)*
 
 ### Frontend
 ```bash
@@ -87,6 +89,6 @@ npm run build
 ## Documentación del proyecto
 
 - [docs/architecture_v2.md](docs/architecture_v2.md): arquitectura modular, modelo de datos y reglas de negocio.
-- [docs/operacion.md](docs/operacion.md): operación de PostgreSQL local/Neon, mínimo privilegio, migraciones, Docker Compose productivo y despliegue en Render + Neon.
+- [docs/operacion.md](docs/operacion.md): operación de PostgreSQL local/Neon, mínimo privilegio, migraciones, Docker Compose productivo, despliegue en Render + Neon y CI en GitHub Actions.
 - [docs/prompt_guide_v2.md](docs/prompt_guide_v2.md): hoja de ruta de tickets por fase.
 - [AGENTS.md](AGENTS.md): reglas obligatorias de código, arquitectura, testing y documentación viva.

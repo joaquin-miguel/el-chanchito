@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least-privilege GITHUB_TOKEN: CI only reads repository contents.
+permissions:
+  contents: read
+
+# Cancel superseded runs on PR branches while letting `main` builds finish.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  backend:
+    name: Backend (PostgreSQL 18.7)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_DB: el_chanchito_ci
+          POSTGRES_USER: chanchito_owner
+          POSTGRES_PASSWORD: ci_owner_password
+          TZ: America/Argentina/Buenos_Aires
+          PGTZ: America/Argentina/Buenos_Aires
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U chanchito_owner -d el_chanchito_ci"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+
+    # Least-privilege runtime environment only; MIGRATIONS_DATABASE_URL is scoped strictly
+    # to the owner bootstrap/migration steps below so runtime checks and pytest never see it.
+    env:
+      APP_ENV: development
+      TZ: America/Argentina/Buenos_Aires
+      DATABASE_URL: postgresql+psycopg://chanchito_app:ci_app_password@127.0.0.1:5432/el_chanchito_ci
+      JWT_SECRET_KEY: ci-synthetic-jwt-secret-key-at-least-32-chars
+      COOKIE_SECURE: "false"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          # Keep uv version aligned with backend/Dockerfile.
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Install Python and backend dependencies
+        run: |
+          uv python install
+          uv sync --frozen
+
+      - name: Lint (ruff check)
+        run: uv run ruff check .
+
+      - name: Check formatting (ruff format)
+        run: uv run ruff format --check .
+
+      - name: Type-check (mypy --strict)
+        run: uv run mypy src tests scripts
+
+      - name: Bootstrap PostgreSQL (schema & least-privilege role)
+        env:
+          MIGRATIONS_DATABASE_URL: postgresql+psycopg://chanchito_owner:ci_owner_password@127.0.0.1:5432/el_chanchito_ci
+          APP_DB_USER: chanchito_app
+          APP_DB_PASSWORD: ci_app_password
+        run: uv run python scripts/ci_db.py bootstrap
+
+      - name: Verify PostgreSQL bootstrap and least privilege
+        env:
+          MIGRATIONS_DATABASE_URL: postgresql+psycopg://chanchito_owner:ci_owner_password@127.0.0.1:5432/el_chanchito_ci
+        run: uv run python scripts/check_db.py
+
+      - name: Apply Alembic migrations
+        env:
+          MIGRATIONS_DATABASE_URL: postgresql+psycopg://chanchito_owner:ci_owner_password@127.0.0.1:5432/el_chanchito_ci
+        run: uv run alembic upgrade head
+
+      - name: Check Alembic schema drift
+        env:
+          MIGRATIONS_DATABASE_URL: postgresql+psycopg://chanchito_owner:ci_owner_password@127.0.0.1:5432/el_chanchito_ci
+        run: uv run alembic check
+
+      - name: Smoke-check migrated schema and /health as app role
+        run: uv run python scripts/ci_db.py smoke-check
+
+      - name: Run pytest suite
+        run: uv run pytest -v
+
+  frontend:
+    name: Frontend (Node 22)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          # Keep Node.js major version aligned with frontend/Dockerfile.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build production bundle
+        run: npm run build
