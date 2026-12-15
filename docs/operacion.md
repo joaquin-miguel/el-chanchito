@@ -518,3 +518,26 @@ curl -X POST "https://api.telegram.org/bot<TU_TOKEN>/setWebhook" \
 Cuando un nuevo release incluya una migración de Alembic:
 1. Antes o al momento de mergear a `main`, corré desde tu PC `uv run alembic upgrade head` apuntando primero a Neon **Demo** y luego a Neon **Personal** (con `.env.demo` / `.env.personal`).
 2. Render reconstruirá y redesplegará automáticamente los contenedores Docker desde `main`.
+
+---
+
+## 14. Integración Continua (GitHub Actions)
+
+El repositorio incluye [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), que se dispara en cada **Pull Request** y en cada **push a `main`**, con `permissions: contents: read` (mínimo privilegio) y `concurrency` para cancelar corridas superadas en ramas de PR sin interrumpir builds de `main`.
+
+### Qué valida cada job (en paralelo)
+
+1. **`Backend (PostgreSQL 18.7)`:**
+   - Levanta un servicio `postgres:18.7-alpine` con healthcheck `pg_isready`, instala `uv 0.13.7` y Python `3.15` (desde `backend/.python-version` + `uv sync --frozen`, en paridad con `backend/Dockerfile`).
+   - Ejecuta `uv run ruff check .`, `uv run ruff format --check .` y `uv run mypy src tests scripts`.
+   - Inicializa la base efímera de CI mediante `uv run python scripts/ci_db.py bootstrap` (`ALTER DATABASE ... SET timezone` + `backend/scripts/bootstrap_pg.sql` creando `btree_gist`, `negocio` y el rol `chanchito_app` sin DDL con credenciales sintéticas).
+   - `MIGRATIONS_DATABASE_URL` se acota **únicamente** a los 4 pasos owner (`ci_db.py bootstrap`, `scripts/check_db.py`, `alembic upgrade head` y `alembic check`); los pasos posteriores corren estrictamente sin credenciales de dueño.
+   - Valida el esquema migrado en tiempo de ejecución como `chanchito_app` con `uv run python scripts/ci_db.py smoke-check` (`GET /health` → `200`, 10 filas sembradas en `negocio.categorias` y consulta sobre la vista `negocio.v_cuotas_mensuales` con `security_invoker = true`) y cierra con `uv run pytest -v`.
+
+2. **`Frontend (Node 22)`:**
+   - Instala dependencias limpias con `npm ci` (en paridad con `frontend/Dockerfile`) y corre `npm run typecheck`, `npm run lint` y `npm run build`.
+
+### Recomendación en GitHub (Branch Protection)
+En **Settings → Branches → Branch protection rules** sobre `main`, podés marcar como checks obligatorios antes de mergear:
+- `Backend (PostgreSQL 18.7)`
+- `Frontend (Node 22)`
