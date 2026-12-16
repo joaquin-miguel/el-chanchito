@@ -22,6 +22,7 @@ from sqlalchemy.exc import SQLAlchemyError  # noqa: E402
 from core.db import get_session_factory  # noqa: E402
 from core.errors import DomainError  # noqa: E402
 from modules.auth.service import (  # noqa: E402
+    MIN_DEMO_PASSWORD_LENGTH,
     MIN_PASSWORD_LENGTH,
     create_owner,
     rotate_owner_password,
@@ -45,6 +46,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Rotate the password of the existing owner and revoke all active refresh sessions.",
     )
+    parser.add_argument(
+        "--allow-weak-demo-password",
+        action="store_true",
+        help=(
+            f"Allow a shorter password (min {MIN_DEMO_PASSWORD_LENGTH} chars, e.g. 'demo') "
+            "for disposable Demo databases only (forbidden when APP_ENV=production)."
+        ),
+    )
     return parser
 
 
@@ -55,9 +64,9 @@ def prompt_username(provided: str | None) -> str:
     return input("Owner username: ")
 
 
-def prompt_confirmed_password(*, prompt_label: str) -> str:
+def prompt_confirmed_password(*, prompt_label: str, min_length: int) -> str:
     """Prompt securely for a password twice using getpass (never passed via CLI args)."""
-    first = getpass.getpass(f"{prompt_label} (min {MIN_PASSWORD_LENGTH} chars): ")
+    first = getpass.getpass(f"{prompt_label} (min {min_length} chars): ")
     second = getpass.getpass("Confirm password: ")
     if first != second:
         raise ValueError("Passwords do not match.")
@@ -67,15 +76,21 @@ def prompt_confirmed_password(*, prompt_label: str) -> str:
 def run_cli(argv: Sequence[str] | None = None) -> int:
     """Execute the create or rotate-password workflow via `modules.auth.service`."""
     args = build_parser().parse_args(argv)
+    allow_weak_demo = bool(args.allow_weak_demo_password)
+    min_length = MIN_DEMO_PASSWORD_LENGTH if allow_weak_demo else MIN_PASSWORD_LENGTH
     session_factory = get_session_factory()
 
     if args.rotate_password:
-        new_password = prompt_confirmed_password(prompt_label="New owner password")
+        new_password = prompt_confirmed_password(
+            prompt_label="New owner password",
+            min_length=min_length,
+        )
         with session_factory() as session:
             result = rotate_owner_password(
                 session,
                 new_password=new_password,
                 username=args.username,
+                allow_weak_demo_password=allow_weak_demo,
             )
         print(
             f"[OK] Password rotated for owner '{result.owner.username}'. "
@@ -84,9 +99,14 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
         return 0
 
     username = prompt_username(args.username)
-    password = prompt_confirmed_password(prompt_label="Owner password")
+    password = prompt_confirmed_password(prompt_label="Owner password", min_length=min_length)
     with session_factory() as session:
-        owner = create_owner(session, username=username, plain_password=password)
+        owner = create_owner(
+            session,
+            username=username,
+            plain_password=password,
+            allow_weak_demo_password=allow_weak_demo,
+        )
 
     print(
         f"[OK] Created single owner account '{owner.username}' "

@@ -1,0 +1,62 @@
+name: Demo Auto-Refresh
+
+on:
+  # Run on the 1st of every month at 06:00 UTC (03:00 America/Argentina/Buenos_Aires).
+  schedule:
+    - cron: "0 6 1 * *"
+  # Also allow manual refreshes from the GitHub Actions tab before sharing the Demo.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a database reset mid-transaction.
+concurrency:
+  group: demo-auto-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-demo:
+    name: Refresh Neon Demo Database
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Verify DEMO_DATABASE_URL secret is configured
+        working-directory: .
+        env:
+          DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+        run: |
+          if [ -z "${DEMO_DATABASE_URL}" ]; then
+            echo "::error::Missing repository secret DEMO_DATABASE_URL (Neon Demo chanchito_app URL)."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Install Python and runtime dependencies
+        run: |
+          uv python install
+          uv sync --frozen --no-dev
+
+      - name: Reset and re-seed 8-month synthetic Demo dataset
+        env:
+          # seed_demo.py intentionally blocks APP_ENV=production and uses least-privilege DML only.
+          APP_ENV: development
+          TZ: America/Argentina/Buenos_Aires
+          DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+          JWT_SECRET_KEY: demo-refresh-synthetic-secret-key-at-least-32-chars
+          COOKIE_SECURE: "false"
+          ALLOW_NON_INTERACTIVE_DEMO_RESET: "true"
+        run: uv run python scripts/seed_demo.py --apply --reset --confirm-reset-demo --non-interactive

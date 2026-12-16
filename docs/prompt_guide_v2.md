@@ -171,8 +171,8 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [x] **(T5.1 / T5.3 · `core/security.py`)** Acotar el tamaño máximo en memoria o hacer limpieza periódica de claves viejas en `SlidingWindowRateLimiter` antes de exponer la instancia a internet.
 - [x] **(T5.1 · `modules/auth/router.py` + Nginx)** Configurar `uvicorn` con `--proxy-headers` y `--forwarded-allow-ips` acotado a la red del proxy Nginx para que `request.client.host` conserve la IP real del cliente en rate limiting y auditoría.
 - [x] **(T5.1 · Nginx + PWA)** Servir `sw.js`, `registerSW.js`, `manifest.webmanifest` e `index.html` con `Cache-Control: no-cache` (y caché larga `immutable` solo en `/assets/*`) para que los dispositivos reciban actualizaciones del Service Worker sin quedar atascados en versiones viejas.
-- [ ] **(T5.2 / T5.3 · UI Login Demo)** Mostrar en la pantalla de Login un recuadro con usuario y contraseña públicos de la **Demo** activado **exclusivamente** por variable de entorno de demo (nunca visible en la instancia Personal ni hardcodeado en producción).
-- [ ] **(T5.2 / T5.3 · Demo auto-refresh)** Programar un workflow cron en **GitHub Actions** (`schedule`, gratis) que ejecute el reset/re-seed periódico de la base Neon **Demo** (cada semana o cada mes) leyendo `DEMO_DATABASE_URL` desde GitHub Secrets, sin tocar el `.env` local ni depender de Render Cron Jobs pagos.
+- [x] **(T5.2 / T5.3 · UI Login Demo)** Mostrar en la pantalla de Login un recuadro con usuario y contraseña públicos de la **Demo** activado **exclusivamente** por variable de entorno de demo (nunca visible en la instancia Personal ni hardcodeado en producción).
+- [x] **(T5.2 / T5.3 · Demo auto-refresh)** Programar un workflow cron en **GitHub Actions** (`schedule`, gratis) que ejecute el reset/re-seed periódico de la base Neon **Demo** (cada semana o cada mes) leyendo `DEMO_DATABASE_URL` desde GitHub Secrets, sin tocar el `.env` local ni depender de Render Cron Jobs pagos.
 
 ---
 

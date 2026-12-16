@@ -6,6 +6,19 @@ import { runSingleFlightRefresh } from "@/features/auth/auth-store";
 export type LoginCredentials = components["schemas"]["LoginRequest"];
 export type AccessTokenPayload = components["schemas"]["AccessTokenResponse"];
 export type OwnerProfile = components["schemas"]["OwnerProfileResponse"];
+export type DemoLoginHint = components["schemas"]["DemoLoginHintResponse"];
+
+export async function fetchDemoLoginHint(): Promise<DemoLoginHint> {
+  try {
+    const { data, error } = await apiClient.GET("/api/v1/auth/demo-hint");
+    if (error || !data) {
+      return { enabled: false };
+    }
+    return data;
+  } catch {
+    return { enabled: false };
+  }
+}
 
 export async function loginOwner(credentials: LoginCredentials): Promise<AccessTokenPayload> {
   const { data, error, response } = await apiClient.POST("/api/v1/auth/login", {

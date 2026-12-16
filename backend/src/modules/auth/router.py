@@ -13,7 +13,12 @@ from core.errors import UnauthorizedError
 from core.security import SlidingWindowRateLimiter
 from modules.auth import service
 from modules.auth.dependencies import AuthenticatedOwner, get_login_rate_limiter
-from modules.auth.schemas import AccessTokenResponse, LoginRequest, OwnerProfileResponse
+from modules.auth.schemas import (
+    AccessTokenResponse,
+    DemoLoginHintResponse,
+    LoginRequest,
+    OwnerProfileResponse,
+)
 
 REFRESH_COOKIE_NAME = "chanchito_refresh_token"
 # Restrict cookie path strictly to `/api/v1/auth` so normal API requests never carry it.
@@ -59,6 +64,23 @@ def _clear_refresh_cookie(response: Response) -> None:
         httponly=True,
         secure=settings.cookie_secure,
         samesite=REFRESH_COOKIE_SAMESITE,
+    )
+
+
+@public_auth_router.get(
+    "/demo-hint",
+    response_model=DemoLoginHintResponse,
+    summary="Return public Demo login credentials only when explicitly enabled via env vars",
+)
+def demo_hint(response: Response) -> DemoLoginHintResponse:
+    response.headers["Cache-Control"] = "no-store"
+    settings = get_settings()
+    if not settings.demo_login_banner_enabled:
+        return DemoLoginHintResponse(enabled=False)
+    return DemoLoginHintResponse(
+        enabled=True,
+        username=settings.demo_login_username,
+        password=settings.demo_login_password,
     )
 
 

@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, Loader2, PiggyBank } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { AlertCircle, Info, Loader2, PiggyBank } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
+import { fetchDemoLoginHint } from "@/features/auth/api";
 import { useAuth } from "@/features/auth/auth-context";
 import { AuthLoadingScreen } from "@/features/auth/ProtectedRoute";
 import { ApiError } from "@/shared/api/errors";
@@ -63,6 +65,19 @@ export function LoginPage() {
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data: demoHint } = useQuery({
+    queryKey: ["auth", "demo-hint"],
+    queryFn: fetchDemoLoginHint,
+    enabled: status === "unauthenticated",
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
+  });
+
+  const activeDemoCredentials =
+    demoHint?.enabled && demoHint.username && demoHint.password
+      ? { username: demoHint.username, password: demoHint.password }
+      : null;
 
   if (status === "loading") {
     return <AuthLoadingScreen />;
@@ -169,8 +184,55 @@ export function LoginPage() {
           </CardContent>
         </Card>
 
+        {activeDemoCredentials && (
+          <div
+            role="note"
+            className="space-y-3 rounded-xl border border-primary/25 bg-accent/60 p-4 text-sm"
+          >
+            <div className="flex items-start gap-2.5">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+              <div className="space-y-1">
+                <p className="font-medium text-foreground">Acceso a la instancia Demo</p>
+                <p className="text-xs text-muted-foreground">
+                  Explorá la app con 8 meses de datos sintéticos usando estas credenciales públicas:
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 rounded-lg bg-background/80 px-3 py-2 text-xs">
+              <div>
+                <span className="text-muted-foreground">Usuario: </span>
+                <code className="font-mono font-semibold text-foreground">
+                  {activeDemoCredentials.username}
+                </code>
+              </div>
+              <div>
+                <span className="text-muted-foreground">Contraseña: </span>
+                <code className="font-mono font-semibold text-foreground">
+                  {activeDemoCredentials.password}
+                </code>
+              </div>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={isSubmitting}
+              onClick={() => {
+                setUsername(activeDemoCredentials.username);
+                setPassword(activeDemoCredentials.password);
+                setErrorMessage(null);
+              }}
+            >
+              Completar credenciales de demo
+            </Button>
+          </div>
+        )}
+
         <p className="text-center text-xs text-muted-foreground">
-          Instancia privada de uso personal
+          {activeDemoCredentials
+            ? "Instancia de demostración con datos sintéticos"
+            : "Instancia privada de uso personal"}
         </p>
       </div>
     </div>

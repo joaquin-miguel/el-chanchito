@@ -20,6 +20,7 @@ Usage (from `backend/`):
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -713,6 +714,14 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Explicit second safety lock confirming target DATABASE_URL is a disposable demo DB.",
     )
+    parser.add_argument(
+        "--non-interactive",
+        action="store_true",
+        help=(
+            "Skip TTY confirmation during --reset for CI/cron jobs "
+            "(requires ALLOW_NON_INTERACTIVE_DEMO_RESET=true in environment)."
+        ),
+    )
     return parser
 
 
@@ -733,6 +742,9 @@ def _print_summary(dataset: DemoDataset, *, target_label: str, mode_label: str) 
     )
 
 
+NON_INTERACTIVE_RESET_ENV_VAR = "ALLOW_NON_INTERACTIVE_DEMO_RESET"
+
+
 def _require_interactive_reset_confirmation(target_label: str) -> None:
     print(f"[WARNING] You are about to DELETE all demo financial rows on: {target_label}")
     confirmation = input("Type 'RESET DEMO' to continue: ").strip()
@@ -746,9 +758,14 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
     apply_mode = bool(args.apply)
     reset_mode = bool(args.reset)
     confirm_reset = bool(args.confirm_reset_demo)
+    non_interactive = bool(args.non_interactive)
 
     if confirm_reset and not reset_mode:
         raise SeedDemoError("--confirm-reset-demo can only be used together with --reset.")
+    if non_interactive and not (apply_mode and reset_mode and confirm_reset):
+        raise SeedDemoError(
+            "--non-interactive requires --apply --reset --confirm-reset-demo together."
+        )
     if reset_mode and not confirm_reset:
         raise SeedDemoError(
             "Refusing to reset without --confirm-reset-demo. "
@@ -756,6 +773,13 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
         )
     if reset_mode and not apply_mode:
         raise SeedDemoError("--reset can only be combined with --apply.")
+    if (
+        non_interactive
+        and os.environ.get(NON_INTERACTIVE_RESET_ENV_VAR, "").strip().lower() != "true"
+    ):
+        raise SeedDemoError(
+            f"Refusing non-interactive reset without {NON_INTERACTIVE_RESET_ENV_VAR}=true."
+        )
 
     settings = get_settings()
     if settings.app_env == "production":
@@ -790,7 +814,8 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
             return 0
 
         if reset_mode:
-            _require_interactive_reset_confirmation(target_label)
+            if not non_interactive:
+                _require_interactive_reset_confirmation(target_label)
             _reset_demo_tables(session)
 
         _insert_dataset(session, dataset, category_ids, timestamp=now_art())
