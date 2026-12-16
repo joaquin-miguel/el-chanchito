@@ -2,8 +2,17 @@
 
 from __future__ import annotations
 
+import logging
+from typing import TYPE_CHECKING
+
 from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
+from starlette.background import BackgroundTask
+
+if TYPE_CHECKING:
+    from core.alerts import TelegramAlertService
+
+logger = logging.getLogger(__name__)
 
 
 class DomainError(Exception):
@@ -98,8 +107,12 @@ def require_not_none[T](value: T | None, *, field_name: str) -> T:
     return value
 
 
-def register_error_handlers(app: FastAPI) -> None:
-    """Attach a uniform JSON handler for all `DomainError` subclasses."""
+def register_error_handlers(
+    app: FastAPI,
+    *,
+    alert_service: TelegramAlertService | None = None,
+) -> None:
+    """Attach uniform JSON handlers for `DomainError` subclasses and unhandled 500 errors."""
 
     @app.exception_handler(DomainError)
     async def handle_domain_error(_request: Request, exc: DomainError) -> JSONResponse:
@@ -107,4 +120,38 @@ def register_error_handlers(app: FastAPI) -> None:
             status_code=exc.status_code,
             content={"detail": exc.message, "code": exc.code},
             headers=exc.headers,
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        exception_type = type(exc).__name__
+        logger.exception(
+            "Unhandled server error on %s %s (%s)",
+            request.method,
+            request.url.path,
+            exception_type,
+        )
+        notifier = alert_service
+        if notifier is None:
+            # Lazy import keeps `core.errors` acyclic (`core.alerts -> core.clock -> core.errors`).
+            from core.alerts import get_alert_service
+
+            notifier = get_alert_service()
+        background = (
+            BackgroundTask(
+                notifier.notify_unhandled_5xx,
+                method=request.method,
+                path=request.url.path,
+                exception_type=exception_type,
+            )
+            if notifier.is_configured
+            else None
+        )
+        return JSONResponse(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            content={
+                "detail": "Internal server error.",
+                "code": "internal_server_error",
+            },
+            background=background,
         )
