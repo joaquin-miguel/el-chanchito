@@ -23,6 +23,7 @@ DEFAULT_DOLARAPI_TIMEOUT_SECONDS = 5
 DEFAULT_RATES_CACHE_TTL_SECONDS = 300
 DEFAULT_TELEGRAM_API_BASE_URL = "https://api.telegram.org"
 DEFAULT_TELEGRAM_TIMEOUT_SECONDS = 10
+DEFAULT_TELEGRAM_ALERT_COOLDOWN_SECONDS = 300
 MIN_JWT_SECRET_LENGTH = 32
 MIN_TELEGRAM_WEBHOOK_SECRET_LENGTH = 16
 MAX_TELEGRAM_WEBHOOK_SECRET_LENGTH = 256
@@ -57,6 +58,8 @@ class Settings(BaseSettings):
     telegram_allowed_chat_id: int | None = None
     telegram_api_base_url: str = DEFAULT_TELEGRAM_API_BASE_URL
     telegram_timeout_seconds: int = DEFAULT_TELEGRAM_TIMEOUT_SECONDS
+    telegram_alerts_enabled: bool = False
+    telegram_alert_cooldown_seconds: int = DEFAULT_TELEGRAM_ALERT_COOLDOWN_SECONDS
 
     @field_validator("database_url")
     @classmethod
@@ -183,6 +186,14 @@ class Settings(BaseSettings):
         """Ensure outbound Telegram HTTP timeout is strictly positive."""
         if value <= 0:
             raise ValueError("TELEGRAM_TIMEOUT_SECONDS must be positive.")
+        return value
+
+    @field_validator("telegram_alert_cooldown_seconds")
+    @classmethod
+    def validate_telegram_alert_cooldown(cls, value: int) -> int:
+        """Allow zero (disabled) or positive cooldown seconds between identical alerts."""
+        if value < 0:
+            raise ValueError("TELEGRAM_ALERT_COOLDOWN_SECONDS cannot be negative.")
         return value
 
     @model_validator(mode="after")

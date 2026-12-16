@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from api.v1 import build_api_v1_router
+from core.alerts import TelegramAlertService
 from core.config import get_settings
 from core.db import check_db_connection
 from core.errors import register_error_handlers
@@ -22,7 +23,7 @@ class HealthResponse(BaseModel):
     database: Literal["ok", "unavailable"]
 
 
-def create_app() -> FastAPI:
+def create_app(*, alert_service: TelegramAlertService | None = None) -> FastAPI:
     """Build and configure the FastAPI application instance."""
     settings = get_settings()
     expose_api_docs = settings.app_env != "production"
@@ -44,7 +45,7 @@ def create_app() -> FastAPI:
         allow_headers=["*"],
     )
 
-    register_error_handlers(application)
+    register_error_handlers(application, alert_service=alert_service)
 
     @application.get(
         "/health",

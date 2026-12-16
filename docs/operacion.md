@@ -477,6 +477,7 @@ En el **Render Dashboard** → **New +** → **Web Service** → conectá tu rep
 | `TELEGRAM_BOT_TOKEN` | *(omitir en demo)* | Token de `@BotFather` *(opcional)* |
 | `TELEGRAM_WEBHOOK_SECRET` | *(omitir en demo)* | `openssl rand -hex 24` *(opcional)* |
 | `TELEGRAM_ALLOWED_CHAT_ID` | *(omitir en demo)* | Tu `chat_id` numérico *(opcional)* |
+| `TELEGRAM_ALERTS_ENABLED` | *(omitir / `false`)* | `true` *(alertas `5xx` por Telegram, opcional)* |
 
 Esperá a que el deploy quede en **Live** y verificá que `https://<tu-api>.onrender.com/health` responda `{"status":"ok","database":"ok"}` y que `/docs` devuelva `404`.
 
@@ -537,7 +538,79 @@ El repositorio incluye [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 2. **`Frontend (Node 22)`:**
    - Instala dependencias limpias con `npm ci` (en paridad con `frontend/Dockerfile`) y corre `npm run typecheck`, `npm run lint` y `npm run build`.
 
-### Recomendación en GitHub (Branch Protection)
-En **Settings → Branches → Branch protection rules** sobre `main`, podés marcar como checks obligatorios antes de mergear:
+### Recomendación en GitHub (Rulesets)
+En **Settings → Rules → Rulesets → New branch ruleset** (apuntando a *Include default branch*, con *Required approvals* en `0` si sos dueño único), marcá como checks obligatorios antes de mergear:
 - `Backend (PostgreSQL 18.7)`
 - `Frontend (Node 22)`
+
+---
+
+## 15. Backups automáticos, prueba de restauración y alertas por Telegram
+
+### 1. Ejecutar un backup manual con retención de 7 copias (`backup_db.py`)
+El CLI `backend/scripts/backup_db.py` vuelca únicamente el esquema `negocio` en formato custom de PostgreSQL 18 (`--format=custom --compress=9 --no-owner --no-privileges`), usando `MIGRATIONS_DATABASE_URL` (conexión directa, no `-pooler` en Neon):
+
+```bash
+cd backend
+uv run python scripts/backup_db.py backup
+```
+
+- **Detección automática de cliente:** usa `pg_dump`/`pg_restore` 18+ locales si están instalados; si no, ejecuta automáticamente `docker run --rm --network host postgres:18.7-alpine` pasando `PGPASSWORD` únicamente por variable de entorno (nunca en argumentos visibles en `ps`) y preservando todos los parámetros de conexión (como `sslmode` y `options` de Neon).
+- **Seguridad e integridad:** escribe de forma atómica en `backups/el_chanchito_YYYYMMDD_HHMMSS_ART.dump` con permisos `0600` (`backups/` y `*.dump` están excluidos en `.gitignore`), valida la tabla de contenidos con `pg_restore --list` y **solo después** poda los dumps viejos conservando los últimos **7** (`--keep 7`).
+- **Nota para Docker local:** para correr `backup_db.py` desde el host contra tu Postgres de Docker, levantalo con `docker-compose.dev.yml` y asegurate de que `MIGRATIONS_DATABASE_URL` apunte a `@localhost:5432` (no `@db:5432`).
+
+### 2. Automatizar backups diarios (ejemplo `cron` en Linux / VPS)
+Para correr un backup diario a las 03:00 ART apuntando a tu perfil `.env` (con `TELEGRAM_ALERTS_ENABLED=true` para recibir aviso en Telegram si falla):
+
+```cron
+0 3 * * * cd /ruta/a/el-chanchito/backend && uv run python scripts/backup_db.py backup >> /ruta/a/el-chanchito/backups/backup.log 2>&1
+```
+
+### 3. Prueba reproducible de restauración en una base vacía
+Un backup que nunca se restauró no cuenta como respaldo. Para validar un `.dump` sin tocar tus bases reales:
+
+1. Levantá un PostgreSQL `18.7` temporal y vacío en un puerto libre (ej. `55432`):
+   ```bash
+   docker run -d --name chanchito-restore-test \
+     -p 127.0.0.1:55432:5432 \
+     -e POSTGRES_DB=el_chanchito_restore \
+     -e POSTGRES_USER=chanchito_owner \
+     -e POSTGRES_PASSWORD=restore_owner_pass \
+     -e TZ=America/Argentina/Buenos_Aires \
+     -e PGTZ=America/Argentina/Buenos_Aires \
+     postgres:18.7-alpine -c timezone=America/Argentina/Buenos_Aires
+   ```
+2. Inicializá el esquema vacío y el rol de mínimo privilegio con `bootstrap_pg.sql`:
+   ```bash
+   cd backend
+   MIGRATIONS_DATABASE_URL="postgresql+psycopg://chanchito_owner:restore_owner_pass@127.0.0.1:55432/el_chanchito_restore" \
+   APP_DB_USER=chanchito_app \
+   APP_DB_PASSWORD=restore_app_pass \
+   uv run python scripts/ci_db.py bootstrap
+   ```
+3. Restaurá el backup dentro de una única transacción atómica (el script exige `--confirm-restore`, verifica que `negocio` esté vacío y omite `CREATE SCHEMA negocio` del TOC para preservar `ALTER DEFAULT PRIVILEGES`):
+   ```bash
+   RESTORE_TEST_DATABASE_URL="postgresql+psycopg://chanchito_owner:restore_owner_pass@127.0.0.1:55432/el_chanchito_restore" \
+   uv run python scripts/backup_db.py restore ../backups/el_chanchito_<TIMESTAMP>_ART.dump \
+     --target-url-env RESTORE_TEST_DATABASE_URL \
+     --confirm-restore
+   ```
+4. Confirmá los conteos de filas impresos al final y que el rol `chanchito_app` heredó correctamente los permisos DML (sin DDL) y sin drift de Alembic:
+   ```bash
+   DATABASE_URL="postgresql+psycopg://chanchito_app:restore_app_pass@127.0.0.1:55432/el_chanchito_restore" \
+   MIGRATIONS_DATABASE_URL="postgresql+psycopg://chanchito_owner:restore_owner_pass@127.0.0.1:55432/el_chanchito_restore" \
+   uv run python scripts/check_db.py
+
+   DATABASE_URL="postgresql+psycopg://chanchito_app:restore_app_pass@127.0.0.1:55432/el_chanchito_restore" \
+   MIGRATIONS_DATABASE_URL="postgresql+psycopg://chanchito_owner:restore_owner_pass@127.0.0.1:55432/el_chanchito_restore" \
+   uv run alembic check
+   ```
+5. Eliminá el contenedor efímero al terminar:
+   ```bash
+   docker rm -f chanchito-restore-test
+   ```
+
+### 4. Alertas mínimas por Telegram (`5xx` en la API y backup fallido)
+- **Activación opt-in:** definí `TELEGRAM_ALERTS_ENABLED=true` (junto con `TELEGRAM_BOT_TOKEN` y `TELEGRAM_ALLOWED_CHAT_ID`) en tu instancia **Personal** (en Render o Docker Compose) y en el entorno que corre `backup_db.py`. Dejalo en `false` en desarrollo local y en **Demo**.
+- **Anti-spam (`TELEGRAM_ALERT_COOLDOWN_SECONDS=300`):** el servicio `core/alerts.py` deduplica alertas idénticas por firma `(ruta, excepción)` o `(etapa_backup)` durante 5 minutos con memoria acotada.
+- **Privacidad y resiliencia:** las alertas `5xx` se envían en segundo plano (`BackgroundTask`) tras responder `500 {"detail": "Internal server error.", "code": "internal_server_error"}` y solo incluyen entorno, método, ruta sin *query string*, tipo de excepción y hora ART (nunca tokens, cookies, DSNs ni payloads). En `backup_db.py`, cualquier URL con credenciales se redacta automáticamente antes de enviar.
