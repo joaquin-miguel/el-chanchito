@@ -60,6 +60,9 @@ class Settings(BaseSettings):
     telegram_timeout_seconds: int = DEFAULT_TELEGRAM_TIMEOUT_SECONDS
     telegram_alerts_enabled: bool = False
     telegram_alert_cooldown_seconds: int = DEFAULT_TELEGRAM_ALERT_COOLDOWN_SECONDS
+    demo_login_banner_enabled: bool = False
+    demo_login_username: str | None = None
+    demo_login_password: str | None = None
 
     @field_validator("database_url")
     @classmethod
@@ -123,10 +126,16 @@ class Settings(BaseSettings):
             raise ValueError("RATES_CACHE_TTL_SECONDS cannot be negative.")
         return value
 
-    @field_validator("telegram_bot_token", "telegram_webhook_secret", mode="before")
+    @field_validator(
+        "telegram_bot_token",
+        "telegram_webhook_secret",
+        "demo_login_username",
+        "demo_login_password",
+        mode="before",
+    )
     @classmethod
-    def normalize_optional_telegram_secret(cls, value: object) -> object:
-        """Treat blank `.env` values as `None` so Telegram stays cleanly optional."""
+    def normalize_optional_text_fields(cls, value: object) -> object:
+        """Treat blank `.env` values as `None` so optional credentials stay cleanly unset."""
         if isinstance(value, str):
             cleaned = value.strip()
             return cleaned or None
@@ -195,6 +204,18 @@ class Settings(BaseSettings):
         if value < 0:
             raise ValueError("TELEGRAM_ALERT_COOLDOWN_SECONDS cannot be negative.")
         return value
+
+    @model_validator(mode="after")
+    def validate_demo_login_banner(self) -> Settings:
+        """Require both demo credentials whenever the public Demo login banner is opted in."""
+        if self.demo_login_banner_enabled and (
+            self.demo_login_username is None or self.demo_login_password is None
+        ):
+            raise ValueError(
+                "DEMO_LOGIN_USERNAME and DEMO_LOGIN_PASSWORD must be set when "
+                "DEMO_LOGIN_BANNER_ENABLED=true."
+            )
+        return self
 
     @model_validator(mode="after")
     def validate_production_secrets(self) -> Settings:

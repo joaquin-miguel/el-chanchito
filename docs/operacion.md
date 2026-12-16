@@ -437,7 +437,7 @@ Repetí el flujo de la [sección 3](#3-opción-b--postgresql-en-neon-bases-demo-
    uv run alembic upgrade head
    uv run python scripts/create_owner.py --username <usuario_demo_o_personal>
    ```
-   *(Para migrar tu histórico real a la base Personal antes de usarla, seguí la [sección 11](#11-migración-de-datos-personales-v1--v2-migrate_v1_to_v2py).)*
+   *(Para usar `demo` / `demo` exclusivamente en la base Demo desde tu `.env.demo` con `APP_ENV=development`, agregá `--allow-weak-demo-password` al crear o rotar: `uv run python scripts/create_owner.py --rotate-password --username demo --allow-weak-demo-password`. Para migrar tu histórico real a la base Personal antes de usarla, seguí la [sección 11](#11-migración-de-datos-personales-v1--v2-migrate_v1_to_v2py).)*
 3. **Solo en la base Demo · poblar 8 meses de datos sintéticos (`seed_demo.py`):** con `.env` apuntando a Neon **Demo** (`APP_ENV=development`, nunca `production`; confirmá el `host/db` en `--dry-run`):
    ```bash
    cd backend
@@ -450,7 +450,7 @@ Repetí el flujo de la [sección 3](#3-opción-b--postgresql-en-neon-bases-demo-
      ```bash
      uv run python scripts/seed_demo.py --apply --reset --confirm-reset-demo
      ```
-   - **Frecuencia recomendada:** una vez al mes (entre los días 5 y 15, o antes de compartir la Demo) para que el mes actual en `Inicio` siempre muestre ingresos y gastos variables recientes.
+   - **Auto-refresh quincenal gratis en GitHub Actions ([`.github/workflows/demo-refresh.yml`](../.github/workflows/demo-refresh.yml)):** corre automáticamente los **días 1 y 15 de cada mes a las 03:00 ART** (cambia de mes al inicio y puebla la actividad de mitad de mes; también se puede disparar a mano desde **Actions → Demo Auto-Refresh → Run workflow**). Para habilitarlo, creá en GitHub (**Settings → Secrets and variables → Actions → New repository secret**) el secreto `DEMO_DATABASE_URL` con la URL `DATABASE_URL` (`chanchito_app`, solo DML, `?sslmode=require`) de tu base Neon **Demo** (acepta tanto `postgresql+psycopg://` como `postgresql://`).
 
 ### Paso 2 · Crear el servicio `api` en Render (repetir para Demo y Personal)
 En el **Render Dashboard** → **New +** → **Web Service** → conectá tu repositorio de GitHub:
@@ -478,6 +478,9 @@ En el **Render Dashboard** → **New +** → **Web Service** → conectá tu rep
 | `TELEGRAM_WEBHOOK_SECRET` | *(omitir en demo)* | `openssl rand -hex 24` *(opcional)* |
 | `TELEGRAM_ALLOWED_CHAT_ID` | *(omitir en demo)* | Tu `chat_id` numérico *(opcional)* |
 | `TELEGRAM_ALERTS_ENABLED` | *(omitir / `false`)* | `true` *(alertas `5xx` por Telegram, opcional)* |
+| `DEMO_LOGIN_BANNER_ENABLED` | `true` *(muestra recuadro Demo en `/login`)* | *(omitir / `false` — nunca activar en Personal)* |
+| `DEMO_LOGIN_USERNAME` | `demo` | *(omitir en Personal)* |
+| `DEMO_LOGIN_PASSWORD` | `demo` | *(omitir en Personal)* |
 
 Esperá a que el deploy quede en **Live** y verificá que `https://<tu-api>.onrender.com/health` responda `{"status":"ok","database":"ok"}` y que `/docs` devuelva `404`.
 

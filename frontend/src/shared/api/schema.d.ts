@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/demo-hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Return public Demo login credentials only when explicitly enabled via env vars */
+        get: operations["demo_hint_api_v1_auth_demo_hint_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -583,6 +600,21 @@ export interface components {
             id_categoria: number;
             /** Nombre */
             nombre: string;
+        };
+        /**
+         * DemoLoginHintResponse
+         * @description Optional public Demo credentials returned only when `DEMO_LOGIN_BANNER_ENABLED=true`.
+         */
+        DemoLoginHintResponse: {
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled: boolean;
+            /** Username */
+            username?: string | null;
+            /** Password */
+            password?: string | null;
         };
         /**
          * FixedExpenseCreateRequest
@@ -1628,6 +1660,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthResponse"];
+                };
+            };
+        };
+    };
+    demo_hint_api_v1_auth_demo_hint_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoLoginHintResponse"];
                 };
             };
         };

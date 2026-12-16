@@ -1,0 +1,67 @@
+name: Demo Auto-Refresh
+
+on:
+  # Run on the 1st and 15th of each month at 06:00 UTC (03:00 America/Argentina/Buenos_Aires):
+  # day 1 rolls over to the new month and day 15 populates mid-month activity and USD income.
+  schedule:
+    - cron: "0 6 1,15 * *"
+  # Also allow manual refreshes from the GitHub Actions tab before sharing the Demo.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a database reset mid-transaction.
+concurrency:
+  group: demo-auto-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-demo:
+    name: Refresh Neon Demo Database
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+
+    steps:
+      - name: Verify DEMO_DATABASE_URL secret is configured
+        working-directory: .
+        env:
+          DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+        run: |
+          if [ -z "${DEMO_DATABASE_URL}" ]; then
+            echo "::error::Missing repository secret DEMO_DATABASE_URL (Neon Demo chanchito_app URL)."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Install Python and runtime dependencies
+        run: |
+          uv python install
+          uv sync --frozen --no-dev
+
+      - name: Reset and re-seed 8-month synthetic Demo dataset
+        env:
+          # seed_demo.py intentionally blocks APP_ENV=production and uses least-privilege DML only.
+          APP_ENV: development
+          TZ: America/Argentina/Buenos_Aires
+          DEMO_DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+          JWT_SECRET_KEY: demo-refresh-synthetic-secret-key-at-least-32-chars
+          COOKIE_SECURE: "false"
+          ALLOW_NON_INTERACTIVE_DEMO_RESET: "true"
+        run: |
+          # Normalize plain Neon `postgres(ql)://` URLs to SQLAlchemy's `postgresql+psycopg://`.
+          db_url="${DEMO_DATABASE_URL/#postgres:\/\//postgresql+psycopg://}"
+          db_url="${db_url/#postgresql:\/\//postgresql+psycopg://}"
+          DATABASE_URL="${db_url}" uv run python scripts/seed_demo.py --apply --reset --confirm-reset-demo --non-interactive

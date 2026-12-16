@@ -43,3 +43,11 @@ class OwnerProfileResponse(BaseModel):
     def normalize_timestamps_to_art(cls, value: datetime) -> datetime:
         """Always emit API timestamps in Argentina time (ART) rather than raw DB session TZ."""
         return ensure_aware_art(value)
+
+
+class DemoLoginHintResponse(BaseModel):
+    """Optional public Demo credentials returned only when `DEMO_LOGIN_BANNER_ENABLED=true`."""
+
+    enabled: bool = False
+    username: str | None = None
+    password: str | None = None

@@ -33,6 +33,7 @@ from modules.auth.models import (
 
 MIN_USERNAME_LENGTH = 3
 MIN_PASSWORD_LENGTH = 8
+MIN_DEMO_PASSWORD_LENGTH = 4
 SECONDS_PER_MINUTE = 60
 SECONDS_PER_DAY = 86_400
 USERNAME_PATTERN = re.compile(r"^[a-z0-9._-]+$")
@@ -72,11 +73,24 @@ def normalize_and_validate_username(raw_username: str) -> str:
     return username
 
 
-def validate_password_policy(plain_password: str) -> None:
-    """Enforce minimum password length and reject whitespace-only passwords."""
-    if len(plain_password) < MIN_PASSWORD_LENGTH or not plain_password.strip():
+def validate_password_policy(
+    plain_password: str,
+    *,
+    allow_weak_demo_password: bool = False,
+) -> None:
+    """Enforce minimum password length (8 chars by default; 4 chars only for non-prod Demo)."""
+    min_length = MIN_PASSWORD_LENGTH
+    if allow_weak_demo_password:
+        if get_settings().app_env == "production":
+            raise ValidationDomainError(
+                "Weak demo passwords are forbidden when APP_ENV=production.",
+                code="demo_password_forbidden_in_production",
+            )
+        min_length = MIN_DEMO_PASSWORD_LENGTH
+
+    if len(plain_password) < min_length or not plain_password.strip():
         raise ValidationDomainError(
-            f"Password must be at least {MIN_PASSWORD_LENGTH} characters and not blank.",
+            f"Password must be at least {min_length} characters and not blank.",
             code="weak_password",
         )
 
@@ -132,10 +146,19 @@ def _issue_session_tokens(
     return tokens, refresh_session
 
 
-def create_owner(session: Session, *, username: str, plain_password: str) -> OwnerAccount:
+def create_owner(
+    session: Session,
+    *,
+    username: str,
+    plain_password: str,
+    allow_weak_demo_password: bool = False,
+) -> OwnerAccount:
     """Initialize the single owner account; rejects creation if an owner already exists."""
     normalized_username = normalize_and_validate_username(username)
-    validate_password_policy(plain_password)
+    validate_password_policy(
+        plain_password,
+        allow_weak_demo_password=allow_weak_demo_password,
+    )
 
     if repository.get_owner(session) is not None:
         raise ConflictError(
@@ -170,9 +193,13 @@ def rotate_owner_password(
     *,
     new_password: str,
     username: str | None = None,
+    allow_weak_demo_password: bool = False,
 ) -> PasswordRotationResult:
     """Rotate the owner's Argon2id hash and revoke all active refresh sessions atomically."""
-    validate_password_policy(new_password)
+    validate_password_policy(
+        new_password,
+        allow_weak_demo_password=allow_weak_demo_password,
+    )
 
     owner = repository.get_owner(session)
     if owner is None:
