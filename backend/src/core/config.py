@@ -134,7 +134,7 @@ class Settings(BaseSettings):
         mode="before",
     )
     @classmethod
-    def normalize_optional_telegram_secret(cls, value: object) -> object:
+    def normalize_optional_text_fields(cls, value: object) -> object:
         """Treat blank `.env` values as `None` so optional credentials stay cleanly unset."""
         if isinstance(value, str):
             cleaned = value.strip()

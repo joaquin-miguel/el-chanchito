@@ -71,7 +71,7 @@ export function LoginPage() {
     queryFn: fetchDemoLoginHint,
     enabled: status === "unauthenticated",
     staleTime: Number.POSITIVE_INFINITY,
-    retry: false,
+    retry: 2,
   });
 
   const activeDemoCredentials =

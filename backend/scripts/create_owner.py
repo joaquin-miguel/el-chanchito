@@ -17,8 +17,10 @@ BACKEND_SRC = Path(__file__).resolve().parents[1] / "src"
 if str(BACKEND_SRC) not in sys.path:
     sys.path.insert(0, str(BACKEND_SRC))
 
+from sqlalchemy.engine import make_url  # noqa: E402
 from sqlalchemy.exc import SQLAlchemyError  # noqa: E402
 
+from core.config import get_settings  # noqa: E402
 from core.db import get_session_factory  # noqa: E402
 from core.errors import DomainError  # noqa: E402
 from modules.auth.service import (  # noqa: E402
@@ -73,11 +75,30 @@ def prompt_confirmed_password(*, prompt_label: str, min_length: int) -> str:
     return first
 
 
+def _describe_target_db(database_url: str) -> str:
+    """Return a password-free `user@host:port/database` label so operators verify the target DB."""
+    url = make_url(database_url)
+    user = url.username or "unknown"
+    host = url.host or "localhost"
+    port = f":{url.port}" if url.port else ""
+    database = url.database or "unknown"
+    return f"{user}@{host}{port}/{database}"
+
+
 def run_cli(argv: Sequence[str] | None = None) -> int:
     """Execute the create or rotate-password workflow via `modules.auth.service`."""
     args = build_parser().parse_args(argv)
     allow_weak_demo = bool(args.allow_weak_demo_password)
     min_length = MIN_DEMO_PASSWORD_LENGTH if allow_weak_demo else MIN_PASSWORD_LENGTH
+
+    if allow_weak_demo:
+        if not args.username or not args.username.strip():
+            raise ValueError(
+                "--allow-weak-demo-password requires --username to avoid modifying the wrong DB."
+            )
+        target_label = _describe_target_db(get_settings().database_url)
+        print(f"[WARNING] Weak demo password mode enabled on target DB: {target_label}")
+
     session_factory = get_session_factory()
 
     if args.rotate_password:

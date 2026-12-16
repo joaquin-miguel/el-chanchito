@@ -9,15 +9,11 @@ export type OwnerProfile = components["schemas"]["OwnerProfileResponse"];
 export type DemoLoginHint = components["schemas"]["DemoLoginHintResponse"];
 
 export async function fetchDemoLoginHint(): Promise<DemoLoginHint> {
-  try {
-    const { data, error } = await apiClient.GET("/api/v1/auth/demo-hint");
-    if (error || !data) {
-      return { enabled: false };
-    }
-    return data;
-  } catch {
-    return { enabled: false };
+  const { data, error, response } = await apiClient.GET("/api/v1/auth/demo-hint");
+  if (error || !data) {
+    throw buildApiError(error, response);
   }
+  return data;
 }
 
 export async function loginOwner(credentials: LoginCredentials): Promise<AccessTokenPayload> {

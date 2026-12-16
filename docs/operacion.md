@@ -450,7 +450,7 @@ Repetí el flujo de la [sección 3](#3-opción-b--postgresql-en-neon-bases-demo-
      ```bash
      uv run python scripts/seed_demo.py --apply --reset --confirm-reset-demo
      ```
-   - **Auto-refresh mensual gratis en GitHub Actions ([`.github/workflows/demo-refresh.yml`](../.github/workflows/demo-refresh.yml)):** corre automáticamente el **día 1 de cada mes a las 03:00 ART** (y también se puede disparar a mano desde **Actions → Demo Auto-Refresh → Run workflow**). Para habilitarlo, creá en GitHub (**Settings → Secrets and variables → Actions → New repository secret**) el secreto `DEMO_DATABASE_URL` con la URL `DATABASE_URL` (`chanchito_app`, solo DML) de tu base Neon **Demo**.
+   - **Auto-refresh quincenal gratis en GitHub Actions ([`.github/workflows/demo-refresh.yml`](../.github/workflows/demo-refresh.yml)):** corre automáticamente los **días 1 y 15 de cada mes a las 03:00 ART** (cambia de mes al inicio y puebla la actividad de mitad de mes; también se puede disparar a mano desde **Actions → Demo Auto-Refresh → Run workflow**). Para habilitarlo, creá en GitHub (**Settings → Secrets and variables → Actions → New repository secret**) el secreto `DEMO_DATABASE_URL` con la URL `DATABASE_URL` (`chanchito_app`, solo DML, `?sslmode=require`) de tu base Neon **Demo** (acepta tanto `postgresql+psycopg://` como `postgresql://`).
 
 ### Paso 2 · Crear el servicio `api` en Render (repetir para Demo y Personal)
 En el **Render Dashboard** → **New +** → **Web Service** → conectá tu repositorio de GitHub:
