@@ -30,7 +30,7 @@ def create_app(*, alert_service: TelegramAlertService | None = None) -> FastAPI:
 
     application = FastAPI(
         title="el-chanchito API",
-        version="0.1.0",
+        version="1.0.0",
         docs_url="/docs" if expose_api_docs else None,
         redoc_url="/redoc" if expose_api_docs else None,
         openapi_url="/openapi.json" if expose_api_docs else None,

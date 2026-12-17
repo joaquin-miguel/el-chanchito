@@ -172,7 +172,32 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [x] **(T5.1 · `modules/auth/router.py` + Nginx)** Configurar `uvicorn` con `--proxy-headers` y `--forwarded-allow-ips` acotado a la red del proxy Nginx para que `request.client.host` conserve la IP real del cliente en rate limiting y auditoría.
 - [x] **(T5.1 · Nginx + PWA)** Servir `sw.js`, `registerSW.js`, `manifest.webmanifest` e `index.html` con `Cache-Control: no-cache` (y caché larga `immutable` solo en `/assets/*`) para que los dispositivos reciban actualizaciones del Service Worker sin quedar atascados en versiones viejas.
 - [x] **(T5.2 / T5.3 · UI Login Demo)** Mostrar en la pantalla de Login un recuadro con usuario y contraseña públicos de la **Demo** activado **exclusivamente** por variable de entorno de demo (nunca visible en la instancia Personal ni hardcodeado en producción).
-- [x] **(T5.2 / T5.3 · Demo auto-refresh)** Programar un workflow cron en **GitHub Actions** (`schedule`, gratis) que ejecute el reset/re-seed periódico de la base Neon **Demo** (cada semana o cada mes) leyendo `DEMO_DATABASE_URL` desde GitHub Secrets, sin tocar el `.env` local ni depender de Render Cron Jobs pagos.
+- [x] **(T5.2 / T5.3 · Demo auto-refresh)** Programar un workflow cron en **GitHub Actions** (`schedule`, gratis) que ejecute el reset/re-seed periódico de la base Neon **Demo** (días 1 y 15 de cada mes) leyendo `DEMO_DATABASE_URL` desde GitHub Secrets, sin tocar el `.env` local ni depender de Render Cron Jobs pagos.
+
+### Pendientes y mejoras post-`v1.0.0` *(backlog priorizado, paso a paso)*
+
+#### Infraestructura y Demo
+- [ ] **(Demo keep-alive · horario laboral)** Agregar endpoint liviano `/live` (sin consultar PostgreSQL para no gastar CU-hours de Neon) proxeado por Nginx y configurar un cron externo gratis (ej. `cron-job.org`) cada 14 min **solo lun–vie 09:00–19:00 ART** (~440–450 h/mes entre `demo-web` y `demo-api`, dejando ~300 h/mes para la instancia Personal dentro de las 750 h/mes de Render Free) para evitar cold-starts largos a recruiters.
+
+#### Identidad visual, UX/UI y rendimiento frontend
+- [ ] **(Paleta "rosa chanchito" + PWA)** Reemplazar el verde actual por una paleta **rose/blush** cálida y sobria con neutros claros (manteniendo verde/rojo solo como semántica sutil de ingresos/egresos/balance con contraste WCAG AA) y actualizar `theme_color` + íconos PWA (`favicon.svg`, `192`, `512`, `maskable`, `apple-touch-icon`).
+- [ ] **(UX/UI general)** Pulir pantallas, espaciados y flujos de carga según lo que vaya surgiendo del uso diario en PC y celular.
+- [ ] **(Modo privacidad · "ojito")** Agregar toggle en Inicio/Movimientos para ocultar montos al abrir la app en público.
+- [ ] **(Modo oscuro)** Sumar soporte opcional de *dark mode* configurable desde `Configuración`.
+- [ ] **(Rendimiento frontend)** Aplicar `lazy()` al resto de las rutas que hoy se empaquetan de forma eager (`FixedExpensesPage`, `MovementsPage`, `TripsPage`, `SettingsPage`; `AnalyticsPage` ya es lazy), evaluar *vendor chunking* para bajar el bundle inicial (~558 kB) y mejorar caché entre deploys, y subir `gzip_comp_level` a `5` en `frontend/nginx.conf`.
+
+#### Bot de Telegram
+- [ ] **(Mensajes de Telegram)** Revisar y mejorar la redacción, tono y formato de las respuestas del bot.
+- [ ] **(Comando `/deshacer`)** Permitir revertir el último movimiento cargado por error desde el celular mediante botón inline de confirmación.
+
+#### Funcionalidades de producto
+- [ ] **(Medios de pago / tarjetas)** Permitir etiquetar gastos y compras en cuotas con medio de pago (ej. Visa, Mastercard, Mercado Pago, Efectivo) para consultar cuánto viene en el resumen de cada tarjeta por mes.
+- [ ] **(Presupuestos mensuales por categoría)** Definir topes mensuales por categoría y mostrar barra de progreso en `Inicio` / `Análisis`.
+- [ ] **(ABM completo de categorías)** Permitir editar/renombrar y desactivar categorías sin romper el histórico de movimientos.
+
+#### Operación y técnica
+- [ ] **(Drift OpenAPI ↔ TypeScript en CI)** Agregar un check en `.github/workflows/ci.yml` que falle si cambian los schemas de FastAPI sin regenerar `frontend/src/shared/api/schema.d.ts`.
+- [ ] **(Backup automático cifrado en la nube)** Complementar `backup_db.py` subiendo el `.dump` cifrado (ej. GPG) a un almacenamiento gratuito externo (Cloudflare R2 o Google Drive).
 
 ---
 
