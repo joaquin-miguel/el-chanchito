@@ -88,7 +88,7 @@ export function IncomesList({
                     </span>
                   </td>
                   <td className="max-w-xs truncate px-4 py-3 text-foreground">{income.concepto}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-primary">
+                  <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-income">
                     {formatMoney(income.monto, income.moneda)}
                   </td>
                   <td className="whitespace-nowrap px-4 py-2 text-right">
@@ -139,7 +139,7 @@ export function IncomesList({
                   </div>
                   <p className="truncate text-sm font-medium text-foreground">{income.concepto}</p>
                 </div>
-                <span className="shrink-0 text-base font-semibold tabular-nums text-primary">
+                <span className="shrink-0 text-base font-semibold tabular-nums text-income">
                   {formatMoney(income.monto, income.moneda)}
                 </span>
               </div>

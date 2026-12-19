@@ -169,7 +169,7 @@ export function SettingsPage() {
                     className={cn(
                       "flex flex-col items-start gap-1 rounded-lg border p-4 text-left transition-colors",
                       selected
-                        ? "border-primary bg-accent/60"
+                        ? "border-primary bg-accent/50"
                         : "border-border hover:bg-secondary/60",
                     )}
                   >
@@ -292,7 +292,7 @@ export function SettingsPage() {
                   role={allRulesValid && !isSumExact ? "alert" : undefined}
                   className={cn(
                     "text-sm font-medium tabular-nums",
-                    !allRulesValid || !isSumExact ? "text-expense" : "text-primary",
+                    !allRulesValid || !isSumExact ? "text-expense" : "text-income",
                   )}
                 >
                   {!allRulesValid
@@ -304,7 +304,7 @@ export function SettingsPage() {
 
                 <div className="flex items-center gap-3">
                   {savedFeedback && !hasRuleChanges && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-income">
                       <Check className="h-3.5 w-3.5" aria-hidden="true" />
                       Guardado
                     </span>
@@ -360,7 +360,7 @@ export function SettingsPage() {
           {hasFallback && (
             <div
               role="status"
-              className="flex items-start gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200"
+              className="flex items-start gap-2 rounded-md border border-warning/35 bg-warning/10 px-3 py-2 text-sm text-warning"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               DolarAPI no respondió. Se muestra el último snapshot guardado en la base.
@@ -386,7 +386,7 @@ export function SettingsPage() {
                   className={cn(
                     "space-y-3 rounded-lg border p-4",
                     quote.tipo === activeReference
-                      ? "border-primary/50 bg-accent/30"
+                      ? "border-primary/40 bg-accent/50"
                       : "border-border",
                   )}
                 >
@@ -396,7 +396,7 @@ export function SettingsPage() {
                       className={cn(
                         "rounded-full px-2 py-0.5 text-[11px] font-medium",
                         quote.is_fallback
-                          ? "bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                          ? "bg-warning/15 text-warning"
                           : "bg-secondary text-muted-foreground",
                       )}
                     >

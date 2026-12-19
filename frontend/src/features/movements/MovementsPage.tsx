@@ -337,7 +337,7 @@ export function MovementsPage() {
                 {(incomeTotals.hasArs || !incomeTotals.hasUsd) && (
                   <div className="text-left sm:text-right">
                     <p className="text-xs text-muted-foreground">Total ARS</p>
-                    <p className="text-lg font-semibold tabular-nums text-foreground">
+                    <p className="text-lg font-semibold tabular-nums text-income">
                       {formatCents(incomeTotals.arsCents, "ARS")}
                     </p>
                   </div>
@@ -345,7 +345,7 @@ export function MovementsPage() {
                 {incomeTotals.hasUsd && (
                   <div className="text-left sm:text-right">
                     <p className="text-xs text-muted-foreground">Total USD</p>
-                    <p className="text-lg font-semibold tabular-nums text-primary">
+                    <p className="text-lg font-semibold tabular-nums text-income">
                       {formatCents(incomeTotals.usdCents, "USD")}
                     </p>
                   </div>

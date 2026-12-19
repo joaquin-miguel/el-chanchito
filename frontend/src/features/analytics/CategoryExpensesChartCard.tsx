@@ -3,6 +3,7 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -30,6 +31,16 @@ export type CategoryScope = "month" | "year";
 const SCOPE_OPTIONS = [
   { value: "month" as const, label: "Mes" },
   { value: "year" as const, label: "Año" },
+];
+
+// Ordered darkest-to-lightest so ranked spending bars fade from charcoal through warm gray to soft rose.
+const CATEGORY_CHART_COLORS: readonly string[] = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
 ];
 
 interface CategoryExpensesChartCardProps {
@@ -182,7 +193,14 @@ export function CategoryExpensesChartCard({
                   );
                 }}
               />
-              <Bar dataKey="value" fill="var(--primary)" radius={[0, 4, 4, 0]} maxBarSize={18} />
+              <Bar dataKey="value" radius={[0, 4, 4, 0]} maxBarSize={18}>
+                {chartData.map((entry, index) => (
+                  <Cell
+                    key={entry.categoriaId}
+                    fill={CATEGORY_CHART_COLORS[Math.min(index, CATEGORY_CHART_COLORS.length - 1)]}
+                  />
+                ))}
+              </Bar>
             </BarChart>
           </ResponsiveContainer>
         </div>

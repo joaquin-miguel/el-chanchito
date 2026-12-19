@@ -26,7 +26,7 @@ const CURRENCY_OPTIONS = [
 ];
 
 const KPI_TONE_CLASS: Record<KpiTone, string | undefined> = {
-  positive: "text-primary",
+  positive: "text-income",
   negative: "text-expense",
   neutral: undefined,
   muted: "text-muted-foreground",

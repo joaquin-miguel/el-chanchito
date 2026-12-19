@@ -433,7 +433,7 @@ export function DashboardPage() {
           value={kpiUnavailable || !incomeDisplay ? "—" : incomeDisplay.value}
           hint={summaryQuery.isError ? "Error al cargar" : (incomeDisplay?.hint ?? "Cargando…")}
           icon={TrendingUp}
-          valueClassName={kpiUnavailable ? "text-muted-foreground" : "text-primary"}
+          valueClassName={kpiUnavailable ? "text-muted-foreground" : "text-income"}
         />
         <KpiCard
           label="Gasto fijo"
@@ -494,7 +494,7 @@ export function DashboardPage() {
             thresholds?.savingsNegative
               ? "bg-expense/15 text-expense"
               : thresholds?.savingsMetGoal
-                ? "bg-primary/15 text-primary"
+                ? "bg-income/15 text-income"
                 : undefined
           }
           valueClassName={
@@ -503,7 +503,7 @@ export function DashboardPage() {
               : thresholds?.savingsNegative
                 ? "text-expense"
                 : thresholds?.savingsMetGoal
-                  ? "text-primary"
+                  ? "text-income"
                   : undefined
           }
           className={

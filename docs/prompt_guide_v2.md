@@ -180,7 +180,9 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [x] **(Demo keep-alive · horario laboral)** Agregar endpoint liviano `/live` (sin consultar PostgreSQL para no gastar CU-hours de Neon) proxeado por Nginx y configurar un cron externo gratis (ej. `cron-job.org`) cada 12 min **solo lun–vie 09:00–19:00 ART** (~448 h/mes entre `demo-web` y `demo-api`, dejando ~302 h/mes para la instancia Personal dentro de las 750 h/mes de Render Free) para evitar cold-starts largos a recruiters.
 
 #### Identidad visual, UX/UI y rendimiento frontend
-- [ ] **(Paleta "rosa chanchito" + PWA)** Reemplazar el verde actual por una paleta **rose/blush** cálida y sobria con neutros claros (manteniendo verde/rojo solo como semántica sutil de ingresos/egresos/balance con contraste WCAG AA) y actualizar `theme_color` + íconos PWA (`favicon.svg`, `192`, `512`, `maskable`, `apple-touch-icon`).
+- [x] **(Paleta "rosa chanchito" + PWA)** Reemplazar el verde actual por una paleta **rosa cálido pastel (`#ffe0eb` + tinta `#72113f`) combinada con carbón editorial (`#1f1a1c`)** en botones y barras de categorías, semántica separada (`--income` / `--expense` / `--warning`, WCAG AA/AAA) y actualización de `theme_color` + íconos PWA (`favicon.svg`, `192`, `512`, `maskable`, `apple-touch-icon`).
+- [ ] **(Tipografía con personalidad)** Reemplazar `system-ui` genérica por una dupla editorial para producto de datos (ej. *Plus Jakarta Sans* / *Space Grotesk* en títulos + *IBM Plex Sans* / *DM Sans* con `tabular-nums` en montos) para despegarse del look genérico.
+- [ ] **(Footer en Demo)** Mostrar en la instancia Demo un footer discreto `© 2026 Joaquin Miguel · Privacidad · Uso libre sin fines comerciales`.
 - [ ] **(UX/UI general)** Pulir pantallas, espaciados y flujos de carga según lo que vaya surgiendo del uso diario en PC y celular.
 - [ ] **(Modo privacidad · "ojito")** Agregar toggle en Inicio/Movimientos para ocultar montos al abrir la app en público.
 - [ ] **(Modo oscuro)** Sumar soporte opcional de *dark mode* configurable desde `Configuración`.
@@ -190,19 +192,21 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [ ] **(Mensajes de Telegram)** Revisar y mejorar la redacción, tono y formato de las respuestas del bot.
 - [ ] **(Comando `/deshacer`)** Permitir revertir el último movimiento cargado por error desde el celular mediante botón inline de confirmación.
 
-#### Funcionalidades de producto
-- [ ] **(Medios de pago / tarjetas)** Permitir etiquetar gastos y compras en cuotas con medio de pago (ej. Visa, Mastercard, Mercado Pago, Efectivo) para consultar cuánto viene en el resumen de cada tarjeta por mes.
-- [ ] **(Presupuestos mensuales por categoría)** Definir topes mensuales por categoría y mostrar barra de progreso en `Inicio` / `Análisis`.
+#### Funcionalidades de producto *(foco principal: análisis de datos)*
+- [ ] **(Análisis · bug evolución mensual + filtro cruzado BI)** *(Prioridad alta)* (1) Fijar la ventana `6m/12m/24m` de evolución mensual para que hacer click en un mes resalte ese mes y actualice KPIs/categorías **sin recortar** los meses posteriores; (2) al hacer click en una categoría del gráfico de gastos, resaltarla atenuando el resto y aplicar filtro cruzado dinámico (`categoria_id` opcional) sobre todo el tablero de Análisis.
+- [ ] **(Módulo de tarjetas / medios de pago con resúmenes visuales)** Reordenar o sumar un módulo dedicado para tarjetas y medios de pago (Visa, Mastercard, Mercado Pago, Efectivo) con resumen mensual por tarjeta (fijos + variables + cuotas) y proyección de resúmenes futuros.
+- [ ] **(Tope de gasto mensual y presupuestos por categoría)** Definir tope de gasto global mensual (para obligarse a ahorrar) y topes por categoría, con línea de referencia en gráficos, proyección de cierre de mes y barra de progreso en `Inicio` / `Análisis`.
 - [ ] **(ABM completo de categorías)** Permitir editar/renombrar y desactivar categorías sin romper el histórico de movimientos.
 
 #### Operación y técnica
 - [ ] **(Drift OpenAPI ↔ TypeScript en CI)** Agregar un check en `.github/workflows/ci.yml` que falle si cambian los schemas de FastAPI sin regenerar `frontend/src/shared/api/schema.d.ts`.
-- [ ] **(Backup automático cifrado en la nube)** Complementar `backup_db.py` subiendo el `.dump` cifrado (ej. GPG) a un almacenamiento gratuito externo (Cloudflare R2 o Google Drive).
+- [ ] **(Backup automático cifrado en la nube · Google Drive / R2)** Complementar `backup_db.py` subiendo el `.dump` cifrado (ej. GPG) a Google Drive o Cloudflare R2 mediante `rclone` en el cron (sin meter OAuth de Google dentro de FastAPI).
 
-#### Ideas para discutir
+#### Ideas para discutir / backlog largo
 - [ ] **(Gráfico chanchito)** Mejorar el diseño y la visualización del gráfico del chanchito.
 - [ ] **(Inicio · barras ingresos vs egresos)** Sumar en `Inicio` un gráfico visual de barras comparando ingresos y egresos del mes.
-- [ ] **(Análisis · filtro cruzado por categoría)** Conectar el gráfico de gastos por categoría con el de evolución mensual: al tocar/seleccionar una categoría, filtrar también la evolución mensual por esa categoría *(definir luego si `GET /api/v1/analytics/evolution` recibe `categoria_id` opcional mostrando solo egresos de esa categoría)*.
+- [ ] **(Carga asistida / importación de resúmenes)** A futuro, evaluar importación de resúmenes CSV/PDF de tarjeta o Mercado Pago (descartando scraping bancario frágil por ausencia de Open Banking personal en Argentina).
+- *(Descartado por foco: sección de promociones bancarias estilo `cuidaelmango.com`, para no dispersar el foco en análisis de datos personales.)*
 
 ---
 

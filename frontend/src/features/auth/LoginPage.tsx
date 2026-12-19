@@ -113,7 +113,7 @@ export function LoginPage() {
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-primary shadow-xs">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-accent-foreground shadow-xs">
             <PiggyBank className="h-6 w-6" aria-hidden="true" />
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">el-chanchito</h1>
@@ -187,7 +187,7 @@ export function LoginPage() {
         {activeDemoCredentials && (
           <div
             role="note"
-            className="space-y-3 rounded-xl border border-primary/25 bg-accent/60 p-4 text-sm"
+            className="space-y-3 rounded-xl border border-accent-foreground/15 bg-accent/50 p-4 text-sm"
           >
             <div className="flex items-start gap-2.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
