@@ -204,6 +204,13 @@ npm run api:gen
 ```
 Esto regenera `frontend/src/shared/api/schema.d.ts` desde `http://127.0.0.1:8000/openapi.json`.
 
+Si preferís regenerar o verificar el contrato **sin levantar Uvicorn ni PostgreSQL** (mismo flujo que usa CI):
+```bash
+uv --directory backend run python scripts/export_openapi.py --output /tmp/openapi.json
+npm --prefix frontend exec --no -- openapi-typescript /tmp/openapi.json -o src/shared/api/schema.d.ts
+git status --porcelain -- frontend/src/shared/api/schema.d.ts
+```
+
 ### Verificación de calidad del frontend
 ```bash
 cd frontend
@@ -557,10 +564,15 @@ El repositorio incluye [`.github/workflows/ci.yml`](../.github/workflows/ci.yml)
 2. **`Frontend (Node 22)`:**
    - Instala dependencias limpias con `npm ci` (en paridad con `frontend/Dockerfile`) y corre `npm run typecheck`, `npm run lint` y `npm run build`.
 
+3. **`OpenAPI ↔ TypeScript Drift`:**
+   - Corre en paralelo sin necesidad de PostgreSQL (`uv sync --frozen --no-dev` + `npm ci`).
+   - Exporta el esquema OpenAPI en memoria mediante `backend/scripts/export_openapi.py`, regenera `frontend/src/shared/api/schema.d.ts` con `openapi-typescript` y falla con `git diff --exit-code` si algún schema o endpoint de FastAPI cambió sin actualizar el cliente tipado del frontend.
+
 ### Recomendación en GitHub (Rulesets)
 En **Settings → Rules → Rulesets → New branch ruleset** (apuntando a *Include default branch*, con *Required approvals* en `0` si sos dueño único), marcá como checks obligatorios antes de mergear:
 - `Backend (PostgreSQL 18.7)`
 - `Frontend (Node 22)`
+- `OpenAPI ↔ TypeScript Drift`
 
 ---
 

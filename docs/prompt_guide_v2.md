@@ -199,7 +199,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [ ] **(ABM completo de categorías)** Permitir editar/renombrar y desactivar categorías sin romper el histórico de movimientos.
 
 #### Operación y técnica
-- [ ] **(Drift OpenAPI ↔ TypeScript en CI)** Agregar un check en `.github/workflows/ci.yml` que falle si cambian los schemas de FastAPI sin regenerar `frontend/src/shared/api/schema.d.ts`.
+- [x] **(Drift OpenAPI ↔ TypeScript en CI)** Agregar un check en `.github/workflows/ci.yml` que falle si cambian los schemas de FastAPI sin regenerar `frontend/src/shared/api/schema.d.ts` (job paralelo `openapi-drift` + `backend/scripts/export_openapi.py` sin levantar Uvicorn ni PostgreSQL).
 - [ ] **(Backup automático cifrado en la nube · Google Drive / R2)** Complementar `backup_db.py` subiendo el `.dump` cifrado (ej. GPG) a Google Drive o Cloudflare R2 mediante `rclone` en el cron (sin meter OAuth de Google dentro de FastAPI).
 
 #### Ideas para discutir / backlog largo
