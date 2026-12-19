@@ -15,6 +15,7 @@ import {
   getAccessToken,
   setAccessToken,
 } from "@/features/auth/auth-store";
+import { DEMO_HINT_QUERY_KEY } from "@/features/auth/useDemoHint";
 import { configureApiAuthHandlers } from "@/shared/api/client";
 
 interface AuthProviderProps {
@@ -28,7 +29,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   const clearLocalSession = useCallback(() => {
     clearAccessToken();
+    // Wipe all private financial caches on logout while preserving immutable public instance mode.
+    const cachedDemoHint = queryClient.getQueryData(DEMO_HINT_QUERY_KEY);
     queryClient.clear();
+    if (cachedDemoHint !== undefined) {
+      queryClient.setQueryData(DEMO_HINT_QUERY_KEY, cachedDemoHint);
+    }
     setUser(null);
     setStatus("unauthenticated");
   }, [queryClient]);

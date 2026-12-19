@@ -1,12 +1,12 @@
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, Info, Loader2 } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
-import { fetchDemoLoginHint } from "@/features/auth/api";
 import { useAuth } from "@/features/auth/auth-context";
 import { AuthLoadingScreen } from "@/features/auth/ProtectedRoute";
+import { useDemoHint } from "@/features/auth/useDemoHint";
 import { ApiError } from "@/shared/api/errors";
+import { DemoFooter } from "@/shared/components/DemoFooter";
 import { Button } from "@/shared/components/ui/button";
 import {
   Card,
@@ -66,16 +66,13 @@ export function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const { data: demoHint } = useQuery({
-    queryKey: ["auth", "demo-hint"],
-    queryFn: fetchDemoLoginHint,
+  const { data: demoHint } = useDemoHint({
     enabled: status === "unauthenticated",
-    staleTime: Number.POSITIVE_INFINITY,
-    retry: 2,
   });
 
+  const isDemoInstance = demoHint?.enabled === true;
   const activeDemoCredentials =
-    demoHint?.enabled && demoHint.username && demoHint.password
+    isDemoInstance && demoHint.username && demoHint.password
       ? { username: demoHint.username, password: demoHint.password }
       : null;
 
@@ -232,12 +229,17 @@ export function LoginPage() {
           </div>
         )}
 
-        <p className="text-center text-xs text-muted-foreground">
-          {activeDemoCredentials
-            ? "Instancia de demostración con datos sintéticos"
-            : "Instancia privada de uso personal"}
+        <p className="min-h-4 text-center text-xs text-muted-foreground">
+          {demoHint
+            ? activeDemoCredentials
+              ? "Instancia de demostración con datos sintéticos"
+              : "Instancia privada de uso personal"
+            : null}
         </p>
       </div>
+      {isDemoInstance && (
+        <DemoFooter className="mt-6 w-full max-w-sm border-t border-border/70 pt-4" />
+      )}
     </div>
   );
 }

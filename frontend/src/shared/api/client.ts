@@ -9,6 +9,7 @@ const PUBLIC_AUTH_PATHS: ReadonlySet<string> = new Set([
   "/api/v1/auth/login",
   "/api/v1/auth/refresh",
   "/api/v1/auth/logout",
+  "/api/v1/auth/demo-hint",
 ]);
 
 export interface ApiAuthHandlers {
