@@ -1,1 +1,3 @@
-export { TripsPage } from "@/features/trips/TripsPage";
+// Intentionally omits `TripsPage` (lazy-loaded in `app/router.tsx`) so future
+// shared hooks/types can be exported here without pulling the page into the main chunk.
+export {};

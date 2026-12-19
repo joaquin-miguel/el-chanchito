@@ -186,7 +186,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [ ] **(UX/UI general)** Pulir pantallas, espaciados y flujos de carga según lo que vaya surgiendo del uso diario en PC y celular.
 - [ ] **(Modo privacidad · "ojito")** Agregar toggle en Inicio/Movimientos para ocultar montos al abrir la app en público.
 - [ ] **(Modo oscuro)** Sumar soporte opcional de *dark mode* configurable desde `Configuración`.
-- [ ] **(Rendimiento frontend)** Aplicar `lazy()` al resto de las rutas que hoy se empaquetan de forma eager (`FixedExpensesPage`, `MovementsPage`, `TripsPage`, `SettingsPage`; `AnalyticsPage` ya es lazy), evaluar *vendor chunking* para bajar el bundle inicial (~558 kB) y mejorar caché entre deploys, y subir `gzip_comp_level` a `5` en `frontend/nginx.conf`.
+- [x] **(Rendimiento frontend)** Aplicar `lazy()` al resto de las rutas que hoy se empaquetan de forma eager (`FixedExpensesPage`, `MovementsPage`, `TripsPage`, `SettingsPage`; `AnalyticsPage` ya es lazy), separar *vendor chunks* estables con Rolldown (`vendor-react`, `vendor-query`, `vendor-ui` y `vendor-charts` lazy para Recharts, bajando `index.js` de ~561 kB a ~90 kB y `AnalyticsPage` de ~471 kB a ~24 kB), sumar `ErrorBoundary` por ruta ante fallos de chunks y subir `gzip_comp_level` a `5` en `frontend/nginx.conf`.
 
 #### Bot de Telegram
 - [ ] **(Mensajes de Telegram)** Revisar y mejorar la redacción, tono y formato de las respuestas del bot.

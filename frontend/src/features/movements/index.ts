@@ -1,3 +1,5 @@
+// Intentionally omits `MovementsPage` (lazy-loaded in `app/router.tsx`) so other features can
+// import hooks, types, and shared helpers without pulling the full page into the main chunk.
 export type {
   ExpenseListParams,
   Income,
@@ -11,7 +13,6 @@ export type {
   VariableExpenseUpdate,
 } from "@/features/movements/api";
 export { DateRangeWarning } from "@/features/movements/DateRangeWarning";
-export { MovementsPage } from "@/features/movements/MovementsPage";
 export {
   movementKeys,
   useCreateExpenseMutation,
