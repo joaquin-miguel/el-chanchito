@@ -83,6 +83,7 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [
             /^\/api(\/|$)/,
             /^\/health$/,
+            /^\/live$/,
             /^\/docs/,
             /^\/redoc/,
             /^\/openapi\.json$/,
@@ -91,7 +92,9 @@ export default defineConfig(({ mode }) => {
           runtimeCaching: [
             {
               urlPattern: ({ url }) =>
-                url.pathname.startsWith("/api/") || url.pathname === "/health",
+                url.pathname.startsWith("/api/") ||
+                url.pathname === "/health" ||
+                url.pathname === "/live",
               handler: "NetworkOnly",
             },
           ],

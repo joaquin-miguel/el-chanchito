@@ -177,7 +177,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 ### Pendientes y mejoras post-`v1.0.0` *(backlog priorizado, paso a paso)*
 
 #### Infraestructura y Demo
-- [ ] **(Demo keep-alive · horario laboral)** Agregar endpoint liviano `/live` (sin consultar PostgreSQL para no gastar CU-hours de Neon) proxeado por Nginx y configurar un cron externo gratis (ej. `cron-job.org`) cada 14 min **solo lun–vie 09:00–19:00 ART** (~440–450 h/mes entre `demo-web` y `demo-api`, dejando ~300 h/mes para la instancia Personal dentro de las 750 h/mes de Render Free) para evitar cold-starts largos a recruiters.
+- [x] **(Demo keep-alive · horario laboral)** Agregar endpoint liviano `/live` (sin consultar PostgreSQL para no gastar CU-hours de Neon) proxeado por Nginx y configurar un cron externo gratis (ej. `cron-job.org`) cada 12 min **solo lun–vie 09:00–19:00 ART** (~448 h/mes entre `demo-web` y `demo-api`, dejando ~302 h/mes para la instancia Personal dentro de las 750 h/mes de Render Free) para evitar cold-starts largos a recruiters.
 
 #### Identidad visual, UX/UI y rendimiento frontend
 - [ ] **(Paleta "rosa chanchito" + PWA)** Reemplazar el verde actual por una paleta **rose/blush** cálida y sobria con neutros claros (manteniendo verde/rojo solo como semántica sutil de ingresos/egresos/balance con contraste WCAG AA) y actualizar `theme_color` + íconos PWA (`favicon.svg`, `192`, `512`, `maskable`, `apple-touch-icon`).
@@ -198,6 +198,11 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 #### Operación y técnica
 - [ ] **(Drift OpenAPI ↔ TypeScript en CI)** Agregar un check en `.github/workflows/ci.yml` que falle si cambian los schemas de FastAPI sin regenerar `frontend/src/shared/api/schema.d.ts`.
 - [ ] **(Backup automático cifrado en la nube)** Complementar `backup_db.py` subiendo el `.dump` cifrado (ej. GPG) a un almacenamiento gratuito externo (Cloudflare R2 o Google Drive).
+
+#### Ideas para discutir
+- [ ] **(Gráfico chanchito)** Mejorar el diseño y la visualización del gráfico del chanchito.
+- [ ] **(Inicio · barras ingresos vs egresos)** Sumar en `Inicio` un gráfico visual de barras comparando ingresos y egresos del mes.
+- [ ] **(Análisis · filtro cruzado por categoría)** Conectar el gráfico de gastos por categoría con el de evolución mensual: al tocar/seleccionar una categoría, filtrar también la evolución mensual por esa categoría *(definir luego si `GET /api/v1/analytics/evolution` recibe `categoria_id` opcional mostrando solo egresos de esa categoría)*.
 
 ---
 
