@@ -11,7 +11,8 @@ import {
 } from "lucide-react";
 import { NavLink, Outlet } from "react-router-dom";
 
-import { useAuth } from "@/features/auth";
+import { useAuth, useDemoHint } from "@/features/auth";
+import { DemoFooter } from "@/shared/components/DemoFooter";
 import { Button } from "@/shared/components/ui/button";
 import { cn } from "@/shared/lib/utils";
 
@@ -37,7 +38,9 @@ const MOBILE_BOTTOM_NAV_ITEMS = NAV_ITEMS.filter((item) => item.showInMobileBott
 
 export function AppLayout() {
   const { user, logout } = useAuth();
+  const { data: demoHint } = useDemoHint();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const isDemoInstance = demoHint?.enabled === true;
 
   async function handleLogout(): Promise<void> {
     setIsLoggingOut(true);
@@ -59,7 +62,7 @@ export function AppLayout() {
             aria-hidden="true"
             className="h-9 w-9 shrink-0 object-contain"
           />
-          <span className="text-base font-semibold tracking-tight text-foreground">
+          <span className="font-display text-base font-semibold tracking-tight text-foreground">
             el-chanchito
           </span>
         </div>
@@ -116,7 +119,7 @@ export function AppLayout() {
               aria-hidden="true"
               className="h-8 w-8 shrink-0 object-contain"
             />
-            <span className="text-sm font-semibold tracking-tight text-foreground">
+            <span className="font-display text-sm font-semibold tracking-tight text-foreground">
               el-chanchito
             </span>
           </div>
@@ -156,9 +159,12 @@ export function AppLayout() {
       </header>
 
       {/* Main page content */}
-      <main className="flex-1 py-6 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 md:py-8 md:pb-8">
-        <div className="mx-auto w-full max-w-5xl">
-          <Outlet />
+      <main className="flex flex-1 flex-col py-6 pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(6.5rem+env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 md:py-8 md:pb-8">
+        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col">
+          <div className="flex-1">
+            <Outlet />
+          </div>
+          {isDemoInstance && <DemoFooter className="mt-10 border-t border-border/70 pt-4" />}
         </div>
       </main>
 

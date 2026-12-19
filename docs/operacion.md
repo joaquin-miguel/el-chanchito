@@ -478,7 +478,7 @@ En el **Render Dashboard** → **New +** → **Web Service** → conectá tu rep
 | `TELEGRAM_WEBHOOK_SECRET` | *(omitir en demo)* | `openssl rand -hex 24` *(opcional)* |
 | `TELEGRAM_ALLOWED_CHAT_ID` | *(omitir en demo)* | Tu `chat_id` numérico *(opcional)* |
 | `TELEGRAM_ALERTS_ENABLED` | *(omitir / `false`)* | `true` *(alertas `5xx` por Telegram, opcional)* |
-| `DEMO_LOGIN_BANNER_ENABLED` | `true` *(muestra recuadro Demo en `/login`)* | *(omitir / `false` — nunca activar en Personal)* |
+| `DEMO_LOGIN_BANNER_ENABLED` | `true` *(muestra recuadro Demo en `/login` y footer Demo en la app)* | *(omitir / `false` — nunca activar en Personal)* |
 | `DEMO_LOGIN_USERNAME` | `demo` | *(omitir en Personal)* |
 | `DEMO_LOGIN_PASSWORD` | `demo` | *(omitir en Personal)* |
 

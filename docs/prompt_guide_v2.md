@@ -181,8 +181,8 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 
 #### Identidad visual, UX/UI y rendimiento frontend
 - [x] **(Paleta "rosa chanchito" + PWA)** Reemplazar el verde actual por una paleta **rosa cálido pastel (`#ffe0eb` + tinta `#72113f`) combinada con carbón editorial (`#1f1a1c`)** en botones y barras de categorías, semántica separada (`--income` / `--expense` / `--warning`, WCAG AA/AAA) y actualización de `theme_color` + íconos PWA (`favicon.svg`, `192`, `512`, `maskable`, `apple-touch-icon`).
-- [ ] **(Tipografía con personalidad)** Reemplazar `system-ui` genérica por una dupla editorial para producto de datos (ej. *Plus Jakarta Sans* / *Space Grotesk* en títulos + *IBM Plex Sans* / *DM Sans* con `tabular-nums` en montos) para despegarse del look genérico.
-- [ ] **(Footer en Demo)** Mostrar en la instancia Demo un footer discreto `© 2026 Joaquin Miguel · Privacidad · Uso libre sin fines comerciales`.
+- [x] **(Tipografía con personalidad)** Reemplazar `system-ui` genérica por una dupla editorial para producto de datos (*Plus Jakarta Sans* variable en títulos + *DM Sans* variable con `tabular-nums` en cuerpo y montos, self-hosted vía `@fontsource-variable` y precacheadas por PWA) para despegarse del look genérico.
+- [x] **(Footer en Demo)** Mostrar en la instancia Demo un footer discreto `© 2026 Joaquin Miguel · Privacidad · Uso libre sin fines comerciales` (activado vía `GET /api/v1/auth/demo-hint`, con modal informativo de Privacidad y sin renderizarse en la instancia Personal).
 - [ ] **(UX/UI general)** Pulir pantallas, espaciados y flujos de carga según lo que vaya surgiendo del uso diario en PC y celular.
 - [ ] **(Modo privacidad · "ojito")** Agregar toggle en Inicio/Movimientos para ocultar montos al abrir la app en público.
 - [ ] **(Modo oscuro)** Sumar soporte opcional de *dark mode* configurable desde `Configuración`.
