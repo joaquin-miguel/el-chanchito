@@ -16,6 +16,7 @@ class MonthlySummaryResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     mes: date
+    categoria_id: int | None = None
     dolar_referencia: DollarRateType
     cotizacion_usd: Decimal | None
     ingresos_ars: Decimal
@@ -60,6 +61,7 @@ class MonthlyEvolutionResponse(BaseModel):
     start_month: date
     end_month: date
     months: int
+    categoria_id: int | None = None
     dolar_referencia: DollarRateType
     items: list[MonthlyEvolutionPointResponse]
 

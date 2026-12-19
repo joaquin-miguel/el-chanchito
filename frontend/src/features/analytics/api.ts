@@ -13,8 +13,13 @@ export interface MonthFilterParams {
   month?: number;
 }
 
+export interface SummaryParams extends MonthFilterParams {
+  categoriaId?: number;
+}
+
 export interface EvolutionParams extends MonthFilterParams {
   months: number;
+  categoriaId?: number;
 }
 
 export interface CategoryBreakdownParams {
@@ -23,13 +28,14 @@ export interface CategoryBreakdownParams {
 }
 
 export async function fetchAnalyticsSummary(
-  params: MonthFilterParams = {},
+  params: SummaryParams = {},
 ): Promise<MonthlySummary> {
   const { data, error, response } = await apiClient.GET("/api/v1/analytics/summary", {
     params: {
       query: {
         ...(params.year !== undefined ? { year: params.year } : {}),
         ...(params.month !== undefined ? { month: params.month } : {}),
+        ...(params.categoriaId !== undefined ? { categoria_id: params.categoriaId } : {}),
       },
     },
   });
@@ -47,6 +53,7 @@ export async function fetchAnalyticsEvolution(params: EvolutionParams): Promise<
         months: params.months,
         ...(params.year !== undefined ? { year: params.year } : {}),
         ...(params.month !== undefined ? { month: params.month } : {}),
+        ...(params.categoriaId !== undefined ? { categoria_id: params.categoriaId } : {}),
       },
     },
   });

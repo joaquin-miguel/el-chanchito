@@ -6,18 +6,18 @@ import {
   fetchAnalyticsSummary,
   type CategoryBreakdownParams,
   type EvolutionParams,
-  type MonthFilterParams,
+  type SummaryParams,
 } from "@/features/analytics/api";
 
 export const analyticsKeys = {
   all: ["analytics"] as const,
-  summary: (params: MonthFilterParams) => [...analyticsKeys.all, "summary", params] as const,
+  summary: (params: SummaryParams) => [...analyticsKeys.all, "summary", params] as const,
   evolution: (params: EvolutionParams) => [...analyticsKeys.all, "evolution", params] as const,
   categories: (params: CategoryBreakdownParams) =>
     [...analyticsKeys.all, "categories", params] as const,
 };
 
-export function useAnalyticsSummaryQuery(params: MonthFilterParams) {
+export function useAnalyticsSummaryQuery(params: SummaryParams) {
   return useQuery({
     queryKey: analyticsKeys.summary(params),
     queryFn: () => fetchAnalyticsSummary(params),

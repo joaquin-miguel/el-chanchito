@@ -23,6 +23,11 @@ from modules.analytics.service import (
 
 MIN_FILTER_MONTH = 1
 MAX_FILTER_MONTH = 12
+MIN_CATEGORY_ID = 1
+CATEGORY_FILTER_DESCRIPTION = (
+    "Optional expense category filter for BI cross-filtering. When set, only expenses for "
+    "this category are aggregated and incomes stay 0.00 (so net surplus/savings equals -expenses)."
+)
 
 analytics_router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -36,9 +41,13 @@ def get_monthly_summary(
     db: Annotated[Session, Depends(get_db)],
     year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
+    categoria_id: Annotated[
+        int | None,
+        Query(ge=MIN_CATEGORY_ID, description=CATEGORY_FILTER_DESCRIPTION),
+    ] = None,
 ) -> MonthlySummaryResponse:
     return MonthlySummaryResponse.model_validate(
-        service.get_monthly_summary(db, year=year, month=month)
+        service.get_monthly_summary(db, year=year, month=month, categoria_id=categoria_id)
     )
 
 
@@ -55,9 +64,19 @@ def get_monthly_evolution(
     ] = DEFAULT_EVOLUTION_MONTHS,
     year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
+    categoria_id: Annotated[
+        int | None,
+        Query(ge=MIN_CATEGORY_ID, description=CATEGORY_FILTER_DESCRIPTION),
+    ] = None,
 ) -> MonthlyEvolutionResponse:
     return MonthlyEvolutionResponse.model_validate(
-        service.get_monthly_evolution(db, months=months, year=year, month=month)
+        service.get_monthly_evolution(
+            db,
+            months=months,
+            year=year,
+            month=month,
+            categoria_id=categoria_id,
+        )
     )
 
 

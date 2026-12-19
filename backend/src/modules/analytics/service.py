@@ -14,12 +14,13 @@ from core.money import ZERO_AMOUNT, DollarRateType, round_half_up, to_money
 from core.months import add_months, first_day_of_month, resolve_month_bounds
 from modules.analytics import repository
 from modules.analytics.repository import CategoryExpenseRow, MonthlyFlowRow
+from modules.categories import service as categories_service
 from modules.rates import service as rates_service
 from modules.settings import service as settings_service
 
 MIN_EVOLUTION_MONTHS = 1
 MAX_EVOLUTION_MONTHS = 60
-DEFAULT_EVOLUTION_MONTHS = 12
+DEFAULT_EVOLUTION_MONTHS = 6
 
 FIRST_MONTH_OF_YEAR = 1
 LAST_MONTH_OF_YEAR = 12
@@ -32,6 +33,7 @@ class MonthlySummary:
     """Live cashflow breakdown for a single month in native currencies and ARS/USD equivalents."""
 
     mes: date
+    categoria_id: int | None
     dolar_referencia: DollarRateType
     cotizacion_usd: Decimal | None
     ingresos_ars: Decimal
@@ -74,6 +76,7 @@ class MonthlyEvolution:
     start_month: date
     end_month: date
     months: int
+    categoria_id: int | None
     dolar_referencia: DollarRateType
     items: list[MonthlyEvolutionPoint]
 
@@ -148,6 +151,22 @@ def _validate_month_window(
             code=code,
         )
     return months
+
+
+def _validate_optional_category_id(
+    session: Session,
+    categoria_id: int | None,
+) -> int | None:
+    """Validate an optional positive `categoria_id` through `categories.service`."""
+    if categoria_id is None:
+        return None
+    if isinstance(categoria_id, bool) or not isinstance(categoria_id, int) or categoria_id < 1:
+        raise ValidationDomainError(
+            "Parameter 'categoria_id' must be a positive integer.",
+            code="invalid_category_id",
+        )
+    categories_service.ensure_category_exists(session, category_id=categoria_id)
+    return categoria_id
 
 
 def _resolve_month_start(year: int | None, month: int | None, *, current_month: date) -> date:
@@ -267,14 +286,17 @@ def get_monthly_summary(
     *,
     year: int | None = None,
     month: int | None = None,
+    categoria_id: int | None = None,
 ) -> MonthlySummary:
     """Return the live financial summary for one calendar month (defaults to current ART month).
 
     Current/future months use the live/cached reference USD rate; past months honestly use only
-    their own calendar month's closing snapshot (or `None` when none was recorded).
+    their own calendar month's closing snapshot (or `None` when none was recorded). When
+    `categoria_id` is set, only expenses for that category are aggregated and incomes stay `0.00`.
     """
     current_month = first_day_of_month(clock.today_art())
     target_month = _resolve_month_start(year, month, current_month=current_month)
+    validated_category_id = _validate_optional_category_id(session, categoria_id)
     rate_type: DollarRateType = settings_service.get_reference_dollar(session)
 
     # Resolve live rate before running analytics SQL to avoid holding read queries across HTTP I/O.
@@ -288,6 +310,7 @@ def get_monthly_summary(
         start_month=target_month,
         end_month=target_month,
         rate_type=rate_type,
+        categoria_id=validated_category_id,
     )
     if not rows:
         raise RuntimeError(f"Analytics flow query returned no row for {target_month.isoformat()}.")
@@ -298,6 +321,7 @@ def get_monthly_summary(
 
     return MonthlySummary(
         mes=target_month,
+        categoria_id=validated_category_id,
         dolar_referencia=rate_type,
         cotizacion_usd=effective_rate,
         ingresos_ars=row.ingresos_ars,
@@ -324,8 +348,13 @@ def get_monthly_evolution(
     months: int = DEFAULT_EVOLUTION_MONTHS,
     year: int | None = None,
     month: int | None = None,
+    categoria_id: int | None = None,
 ) -> MonthlyEvolution:
-    """Return a contiguous monthly ARS/USD savings series ending at `(year, month)`."""
+    """Return a contiguous monthly ARS/USD series ending at `(year, month)`.
+
+    When `categoria_id` is set, only expenses for that category are aggregated and incomes are
+    omitted (`0.00`).
+    """
     validated_months = _validate_month_window(
         months,
         min_value=MIN_EVOLUTION_MONTHS,
@@ -341,6 +370,7 @@ def get_monthly_evolution(
             code="invalid_month_filter",
         )
 
+    validated_category_id = _validate_optional_category_id(session, categoria_id)
     rate_type: DollarRateType = settings_service.get_reference_dollar(session)
     live_rate = (
         _get_current_rate_or_none(session, rate_type=rate_type)
@@ -352,6 +382,7 @@ def get_monthly_evolution(
         start_month=start_month,
         end_month=end_month,
         rate_type=rate_type,
+        categoria_id=validated_category_id,
     )
 
     items: list[MonthlyEvolutionPoint] = []
@@ -379,6 +410,7 @@ def get_monthly_evolution(
         start_month=start_month,
         end_month=end_month,
         months=validated_months,
+        categoria_id=validated_category_id,
         dolar_referencia=rate_type,
         items=items,
     )
