@@ -13,9 +13,9 @@ export function DateRangeWarning({ visible }: DateRangeWarningProps) {
   return (
     <div
       role="status"
-      className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+      className="flex items-start gap-2 rounded-md border border-warning/35 bg-warning/10 px-3 py-2 text-xs text-warning"
     >
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
       <span>
         La fecha elegida está a más de 1 año de hoy. Podés guardar igual si es un registro
         histórico o futuro.

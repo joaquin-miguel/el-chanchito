@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="el-chanchito">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#05865e" />
-      <stop offset="100%" stop-color="#006d4c" />
+      <stop offset="0%" stop-color="#ffe0eb" />
+      <stop offset="100%" stop-color="#f5b8cf" />
     </linearGradient>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)" />
   <g
     transform="translate(256 256) scale(13.5) translate(-12 -11.5)"
     fill="none"
-    stroke="#f9fafb"
+    stroke="#72113f"
     stroke-width="2"
     stroke-linecap="round"
     stroke-linejoin="round"

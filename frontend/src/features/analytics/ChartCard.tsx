@@ -111,7 +111,7 @@ export function ChartCard({
 export interface TooltipRow {
   label: string;
   value: string;
-  tone?: "primary" | "expense" | "strong" | "muted";
+  tone?: "primary" | "income" | "expense" | "strong" | "muted";
   divider?: boolean;
 }
 
@@ -124,6 +124,7 @@ interface ChartTooltipBoxProps {
 
 const TONE_CLASS: Record<NonNullable<TooltipRow["tone"]>, string> = {
   primary: "font-medium text-primary",
+  income: "font-medium text-income",
   expense: "font-medium text-expense",
   strong: "font-semibold text-foreground",
   muted: "text-[11px] text-muted-foreground",

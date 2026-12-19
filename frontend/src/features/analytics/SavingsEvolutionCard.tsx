@@ -86,7 +86,7 @@ function buildEvolutionTooltipRows(
     {
       label: isConsolidated ? "Ingresos (ARS eq.)" : "Ingresos ARS",
       value: formatCents(datum.ingresosArsCents, "ARS"),
-      tone: "primary",
+      tone: "income",
     },
     {
       label: isConsolidated ? "Egresos (ARS eq.)" : "Egresos ARS",
@@ -241,7 +241,7 @@ export function SavingsEvolutionCard({
                     {chartData.map((entry) => (
                       <Cell
                         key={`in-${entry.mes}`}
-                        fill="var(--primary)"
+                        fill="var(--income)"
                         fillOpacity={entry.mes === selectedMonthIso ? 1 : 0.72}
                       />
                     ))}
@@ -281,7 +281,7 @@ export function SavingsEvolutionCard({
                   {chartData.map((entry) => (
                     <Cell
                       key={`usd-${entry.mes}`}
-                      fill={(entry.ahorro ?? 0) < 0 ? "var(--expense)" : "var(--primary)"}
+                      fill={(entry.ahorro ?? 0) < 0 ? "var(--expense)" : "var(--income)"}
                       fillOpacity={entry.mes === selectedMonthIso ? 1 : 0.75}
                     />
                   ))}
@@ -295,7 +295,7 @@ export function SavingsEvolutionCard({
           {currency === "ARS" ? (
             <div className="flex flex-wrap items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs bg-primary" /> Ingresos
+                <span className="h-2.5 w-2.5 rounded-xs bg-income" /> Ingresos
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-xs bg-expense" /> Egresos
@@ -307,7 +307,7 @@ export function SavingsEvolutionCard({
           ) : (
             <div className="flex flex-wrap items-center gap-4">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-xs bg-primary" /> Superávit USD
+                <span className="h-2.5 w-2.5 rounded-xs bg-income" /> Superávit USD
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 rounded-xs bg-expense" /> Déficit USD

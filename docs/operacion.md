@@ -221,7 +221,7 @@ npm run preview
 ```
 Abrí `http://localhost:4173` (con FastAPI corriendo en `http://127.0.0.1:8000`; `vite preview` también aplica el proxy `/api` → `VITE_DEV_API_TARGET`):
 1. En Chrome/Edge DevTools → pestaña **Application**:
-   - **Manifest:** confirmar nombre `el-chanchito — Finanzas personales`, `display: standalone`, `theme_color: #007a55`, los 3 íconos (`192`, `512`, `maskable`) y el acceso directo `/?quick=1`.
+   - **Manifest:** confirmar nombre `el-chanchito — Finanzas personales`, `display: standalone`, `theme_color: #ffe0eb`, los 3 íconos (`192`, `512`, `maskable`) y el acceso directo `/?quick=1`.
    - **Service Workers:** confirmar `sw.js` en estado `activated and is running`.
    - **Cache Storage:** verificar que solo existen assets estáticos del bundle (`workbox-precache-*`) y **ninguna** respuesta de `/api/*` (el SW aplica `NetworkOnly` y `navigateFallbackDenylist` sobre `/api/*`, `/health`, `/docs`, `/redoc` y `/openapi.json` para no persistir datos financieros ni cookies/tokens).
 2. En el navegador de escritorio o celular (vía HTTPS en producción o túnel local): usar **Instalar aplicación** / **Agregar a pantalla de inicio** y validar apertura en modo `standalone` y carga rápida de un gasto desde `Inicio`.

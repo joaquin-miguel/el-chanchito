@@ -54,7 +54,7 @@ export function AppLayout() {
       {/* Desktop sidebar */}
       <aside className="hidden md:flex md:w-60 md:shrink-0 md:flex-col md:border-r md:border-border md:bg-card">
         <div className="flex h-16 items-center gap-2.5 border-b border-border px-5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-primary">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent text-accent-foreground">
             <PiggyBank className="h-5 w-5" aria-hidden="true" />
           </div>
           <span className="text-base font-semibold tracking-tight text-foreground">
@@ -108,7 +108,7 @@ export function AppLayout() {
       <header className="sticky top-0 z-20 border-b border-border bg-card/95 pt-[env(safe-area-inset-top)] backdrop-blur md:hidden">
         <div className="flex h-14 items-center justify-between pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))]">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-foreground">
               <PiggyBank className="h-4 w-4" aria-hidden="true" />
             </div>
             <span className="text-sm font-semibold tracking-tight text-foreground">
@@ -127,7 +127,7 @@ export function AppLayout() {
                 cn(
                   "inline-flex h-11 w-11 items-center justify-center rounded-md transition-colors",
                   isActive
-                    ? "bg-accent text-primary"
+                    ? "bg-accent text-accent-foreground"
                     : "text-muted-foreground hover:bg-secondary hover:text-foreground",
                 )
               }

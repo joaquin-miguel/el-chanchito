@@ -6,9 +6,9 @@ import { VitePWA } from "vite-plugin-pwa";
 
 const DEFAULT_DEV_API_TARGET = "http://127.0.0.1:8000";
 const DEFAULT_DEV_SERVER_PORT = 5173;
-// Match --primary and --background OKLCH tokens in src/index.css.
-const PWA_THEME_COLOR = "#007a55";
-const PWA_BACKGROUND_COLOR = "#f9fafb";
+// Match --accent (#ffe0eb) and --background (#fdfafb) OKLCH tokens in src/index.css.
+const PWA_THEME_COLOR = "#ffe0eb";
+const PWA_BACKGROUND_COLOR = "#fdfafb";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");

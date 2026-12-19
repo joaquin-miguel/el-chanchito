@@ -57,8 +57,8 @@ type DeleteTarget =
   | { kind: "item"; item: TripItem };
 
 const STATUS_BADGE: Record<TripItemStatus, string> = {
-  pagado: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-  reservado: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
+  pagado: "bg-income/15 text-income",
+  reservado: "bg-warning/15 text-warning",
   estimado: "bg-secondary text-muted-foreground",
 };
 
@@ -118,10 +118,10 @@ function FeasibilityPill({ plan }: { plan: TripSavingsPlan }) {
     tone = "bg-secondary text-muted-foreground";
   } else if (plan.pendiente_ars !== null && parseAmountToCents(plan.pendiente_ars) === 0n) {
     label = "Pagado";
-    tone = "bg-emerald-500/15 text-emerald-700";
+    tone = "bg-income/15 text-income";
   } else if (plan.es_alcanzable) {
     label = "Alcanzable";
-    tone = "bg-emerald-500/15 text-emerald-700";
+    tone = "bg-income/15 text-income";
   }
   return (
     <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-medium", tone)}>{label}</span>
@@ -392,7 +392,7 @@ export function TripsPage() {
                         : "Sin valuación"
                     }
                     icon={CheckCircle2}
-                    valueClassName="text-primary"
+                    valueClassName="text-income"
                   />
                   <KpiCard
                     label="Pendiente"
@@ -419,7 +419,7 @@ export function TripsPage() {
                       plan.es_alcanzable === null
                         ? "text-muted-foreground"
                         : plan.es_alcanzable
-                          ? "text-primary"
+                          ? "text-income"
                           : "text-expense"
                     }
                   />
