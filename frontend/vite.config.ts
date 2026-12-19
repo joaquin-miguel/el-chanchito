@@ -28,7 +28,13 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       VitePWA({
         registerType: "autoUpdate",
-        includeAssets: ["favicon.svg", "apple-touch-icon.png"],
+        includeAssets: [
+          "favicon-32x32.png",
+          "favicon-64x64.png",
+          "favicon.png",
+          "apple-touch-icon.png",
+          "logo-chanchito.png",
+        ],
         manifest: {
           name: "el-chanchito — Finanzas personales",
           short_name: "el-chanchito",

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, Info, Loader2, PiggyBank } from "lucide-react";
+import { AlertCircle, Info, Loader2 } from "lucide-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { fetchDemoLoginHint } from "@/features/auth/api";
@@ -113,9 +113,12 @@ export function LoginPage() {
     <div className="flex min-h-dvh flex-col items-center justify-center bg-background px-4 pt-[max(2.5rem,env(safe-area-inset-top))] pb-[max(2.5rem,env(safe-area-inset-bottom))]">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-accent text-accent-foreground shadow-xs">
-            <PiggyBank className="h-6 w-6" aria-hidden="true" />
-          </div>
+          <img
+            src="/logo-chanchito.png"
+            alt=""
+            aria-hidden="true"
+            className="h-[72px] w-[72px] rounded-2xl object-cover shadow-xs"
+          />
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">el-chanchito</h1>
           <p className="text-sm text-muted-foreground">Finanzas personales</p>
         </div>
