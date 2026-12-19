@@ -518,6 +518,22 @@ curl -X POST "https://api.telegram.org/bot<TU_TOKEN>/setWebhook" \
 4. Verificá `https://<tu-web>.onrender.com/health` (`200`) y `https://<tu-api>.onrender.com/docs` (`404`, OpenAPI deshabilitado en producción).
 5. Desde el celular, instalá la PWA en la pantalla de inicio y probá cargar un gasto de prueba en Demo.
 
+### Mantener despierta la Demo en horario laboral (opcional · `cron-job.org`)
+La API expone dos sondas públicas sin autenticación:
+- `GET /health`: readiness completo (verifica PostgreSQL; devuelve `200` o `503`).
+- `GET` / `HEAD /live`: liveness liviano que responde `200 {"status": "ok"}` con `Cache-Control: no-store` **sin consultar PostgreSQL** (pensado para *keep-alive* externo sin despertar Neon).
+
+En el plan Free de Render las **750 h/mes** se comparten entre todos los servicios del workspace, y Neon Free otorga **100 CU-hours/mes** (~400 h a `0.25 CU`). Para evitar *cold-starts* largos a recruiters sin agotar la cuota de tu instancia Personal ni despertar Neon:
+
+1. Creá una cuenta gratuita en [cron-job.org](https://cron-job.org) → **Create cronjob**.
+2. **URL:** `https://el-chanchito-demo-web.onrender.com/live` *(Nginx proxea `/live` a `demo-api`, así que un solo ping mantiene despiertos ambos servicios sin tocar PostgreSQL)*.
+3. **Request method:** `GET` *(o `HEAD`)*.
+4. **Execution schedule (Custom / Cron):** `*/12 9-18 * * 1-5` con **Timezone:** `America/Argentina/Buenos_Aires` *(cada 12 min — deja 3 min de margen ante el corte de 15 min de Render — de lunes a viernes, de 09:00 a 18:48 ART; los servicios quedan despiertos hasta ~19:03 ART)*.
+   - **Consumo estimado en Render:** `~10.2 h × 22 días × 2 servicios ≈ 448 h/mes` *(quedan **~302 h/mes** libres para tu instancia Personal)*.
+   - **Consumo estimado en Neon:** **0 CU-hours** adicionales *(Neon solo despierta en `<1 s` cuando alguien abre/usa realmente la Demo)*.
+5. Verificá manualmente con `curl -i https://el-chanchito-demo-web.onrender.com/live` → debe responder `200 {"status":"ok"}` y `Cache-Control: no-store`.
+6. *(Recomendado)* Revisá la barra de uso en **Render Dashboard → Billing** durante la primera semana para confirmar el margen real.
+
 ### Flujo para futuras actualizaciones de esquema (Alembic)
 Cuando un nuevo release incluya una migración de Alembic:
 1. Antes o al momento de mergear a `main`, corré desde tu PC `uv run alembic upgrade head` apuntando primero a Neon **Demo** y luego a Neon **Personal** (con `.env.demo` / `.env.personal`).

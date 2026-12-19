@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -21,6 +21,12 @@ class HealthResponse(BaseModel):
 
     status: Literal["ok", "error"]
     database: Literal["ok", "unavailable"]
+
+
+class LivenessResponse(BaseModel):
+    """Lightweight liveness payload that never touches PostgreSQL (used by keep-alive pings)."""
+
+    status: Literal["ok"]
 
 
 def create_app(*, alert_service: TelegramAlertService | None = None) -> FastAPI:
@@ -64,6 +70,25 @@ def create_app(*, alert_service: TelegramAlertService | None = None) -> FastAPI:
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             content=payload.model_dump(),
         )
+
+    @application.get(
+        "/live",
+        response_model=LivenessResponse,
+        tags=["health"],
+        summary="Lightweight liveness probe without database access",
+    )
+    def live(response: Response) -> LivenessResponse:
+        # Intentionally skips PostgreSQL so external keep-alive pings do not consume Neon CU-hours.
+        response.headers["Cache-Control"] = "no-store"
+        return LivenessResponse(status="ok")
+
+    @application.head(
+        "/live",
+        status_code=status.HTTP_200_OK,
+        include_in_schema=False,
+    )
+    def live_head() -> Response:
+        return Response(status_code=status.HTTP_200_OK, headers={"Cache-Control": "no-store"})
 
     application.include_router(build_api_v1_router())
 
