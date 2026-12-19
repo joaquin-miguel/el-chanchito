@@ -89,22 +89,27 @@ _MONTHLY_FLOWS_SQL = text(
     f"""
     WITH {_MONTHS_CTE},
     ingresos_mes AS (
+        -- Incomes are uncategorized; omit them when scoping cashflow to a single expense category.
         SELECT
             date_trunc('month', i.fecha)::date AS mes,
             COALESCE(SUM(i.monto) FILTER (WHERE i.moneda = 'ARS'), 0) AS ingresos_ars,
             COALESCE(SUM(i.monto) FILTER (WHERE i.moneda = 'USD'), 0) AS ingresos_usd
         FROM negocio.ingresos AS i
-        WHERE i.fecha >= :start_month
+        WHERE CAST(:categoria_id AS integer) IS NULL
+          AND i.fecha >= :start_month
           AND i.fecha < :next_after_end
         GROUP BY 1
     ),
     {_EFFECTIVE_FIXED_EXPENSES_CTE},
     fijos_mes AS (
+        -- Filter after SCD2 deduplication so a category change never resurrects a superseded row.
         SELECT
             fe.mes,
             COALESCE(SUM(fe.monto) FILTER (WHERE fe.moneda = 'ARS'), 0) AS gastos_fijos_ars,
             COALESCE(SUM(fe.monto) FILTER (WHERE fe.moneda = 'USD'), 0) AS gastos_fijos_usd
         FROM fijos_efectivos AS fe
+        WHERE CAST(:categoria_id AS integer) IS NULL
+           OR fe.categoria_id = CAST(:categoria_id AS integer)
         GROUP BY fe.mes
     ),
     variables_mes AS (
@@ -114,6 +119,10 @@ _MONTHLY_FLOWS_SQL = text(
         FROM negocio.gastos_variables AS gv
         WHERE gv.fecha >= :start_month
           AND gv.fecha < :next_after_end
+          AND (
+              CAST(:categoria_id AS integer) IS NULL
+              OR gv.categoria_id = CAST(:categoria_id AS integer)
+          )
         GROUP BY 1
     ),
     cuotas_mes AS (
@@ -124,6 +133,10 @@ _MONTHLY_FLOWS_SQL = text(
         FROM negocio.v_cuotas_mensuales AS vc
         WHERE vc.mes >= :start_month
           AND vc.mes <= :end_month
+          AND (
+              CAST(:categoria_id AS integer) IS NULL
+              OR vc.categoria_id = CAST(:categoria_id AS integer)
+          )
         GROUP BY vc.mes
     )
     SELECT
@@ -274,6 +287,7 @@ def fetch_monthly_flows(
     start_month: date,
     end_month: date,
     rate_type: DollarRateType,
+    categoria_id: int | None = None,
 ) -> list[MonthlyFlowRow]:
     """Fetch contiguous monthly flows and strictly same-month closing USD rates."""
     rows = session.execute(
@@ -283,6 +297,7 @@ def fetch_monthly_flows(
             "end_month": end_month,
             "next_after_end": add_months(end_month, 1),
             "rate_type": rate_type,
+            "categoria_id": categoria_id,
         },
     ).mappings()
 

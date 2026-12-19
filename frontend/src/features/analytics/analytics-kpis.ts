@@ -16,10 +16,11 @@ export interface AnalyticsKpiValue {
 }
 
 export interface AnalyticsKpis {
-  accumulatedSavings: AnalyticsKpiValue | null;
+  accumulatedPrimary: AnalyticsKpiValue | null;
   committedRatio: AnalyticsKpiValue | null;
   expensesVsAverage: AnalyticsKpiValue | null;
   averageLivingCost: AnalyticsKpiValue | null;
+  averageExpenseCents: bigint | null;
 }
 
 const HIGH_COMMITMENT_THRESHOLD_PCT = 70n;
@@ -149,7 +150,42 @@ function buildAccumulatedSavingsKpi(
   };
 }
 
-function buildCommittedRatioKpi(summary: MonthlySummary): AnalyticsKpiValue {
+function buildAccumulatedCategorySpendKpi(
+  evolution: MonthlyEvolution,
+  stats: ExpenseWindowStats,
+  currency: CurrencyCode,
+  months: number,
+): AnalyticsKpiValue {
+  if (stats.rawExpenseCount === 0) {
+    return {
+      value: formatCents(0n, currency),
+      hint: `Sin gastos en ${months}m`,
+      tone: "muted",
+    };
+  }
+  if (stats.totalCents === null) {
+    return {
+      value: "Sin cotización",
+      hint: `Sin snapshots USD en ${months}m`,
+      tone: "muted",
+    };
+  }
+  const totalWindowMonths = evolution.items.length || months;
+  const coverageHint =
+    stats.valuedCount < stats.rawExpenseCount
+      ? `${stats.valuedCount}/${stats.rawExpenseCount}m val. de ${totalWindowMonths}m`
+      : `Con gasto en ${stats.rawExpenseCount} de ${totalWindowMonths}m`;
+  return {
+    value: formatCents(stats.totalCents, currency),
+    hint: coverageHint,
+    tone: "neutral",
+  };
+}
+
+function buildCommittedRatioKpi(
+  summary: MonthlySummary,
+  isCategoryFiltered: boolean,
+): AnalyticsKpiValue {
   const hasUnvaluedUsd =
     summary.cotizacion_usd === null &&
     (parseAmountToCents(summary.ingresos_usd) > 0n ||
@@ -174,10 +210,30 @@ function buildCommittedRatioKpi(summary: MonthlySummary): AnalyticsKpiValue {
     summary.cuotas_usd,
     summary.cotizacion_usd,
   );
+  const variableCents = parseAmountToCents(summary.gastos_variables_ars);
   const committedCents = fixedCents + installmentsCents;
 
   const incomeCents = parseAmountToCents(summary.total_ingresos_ars_eq ?? summary.ingresos_ars);
   const expenseCents = parseAmountToCents(summary.total_egresos_ars_eq ?? summary.total_egresos_ars);
+
+  if (isCategoryFiltered) {
+    if (expenseCents === 0n) {
+      return {
+        value: "—",
+        hint: "Sin gastos del rubro en este mes",
+        tone: "muted",
+      };
+    }
+    const totalPct = roundPercentage(committedCents, expenseCents);
+    const fixedPct = roundPercentage(fixedCents, expenseCents);
+    const installmentsPct = roundPercentage(installmentsCents, expenseCents);
+    const variablePct = roundPercentage(variableCents, expenseCents);
+    return {
+      value: `${totalPct}%`,
+      hint: `Fijos ${fixedPct}% · Cuotas ${installmentsPct}% · Var. ${variablePct}%`,
+      tone: "neutral",
+    };
+  }
 
   if (incomeCents === 0n && expenseCents === 0n) {
     return {
@@ -202,6 +258,7 @@ function buildCommittedRatioKpi(summary: MonthlySummary): AnalyticsKpiValue {
 }
 
 interface ExpenseWindowStats {
+  totalCents: bigint | null;
   avgCents: bigint | null;
   peakCents: bigint | null;
   valuedCount: number;
@@ -234,10 +291,11 @@ function computeAverageExpensesStats(
   }
 
   if (valuedCount === 0) {
-    return { avgCents: null, peakCents: null, valuedCount: 0, rawExpenseCount };
+    return { totalCents: null, avgCents: null, peakCents: null, valuedCount: 0, rawExpenseCount };
   }
 
   return {
+    totalCents,
     avgCents: divRoundHalfUp(totalCents, BigInt(valuedCount)),
     peakCents,
     valuedCount,
@@ -279,6 +337,7 @@ function buildExpensesVsAverageKpi(
   summary: MonthlySummary,
   stats: ExpenseWindowStats,
   currency: CurrencyCode,
+  isCategoryFiltered: boolean,
 ): AnalyticsKpiValue {
   const currentExpenseCents = getSummaryExpenseCents(summary, currency);
   if (currentExpenseCents === null) {
@@ -301,7 +360,7 @@ function buildExpensesVsAverageKpi(
   if (currentExpenseCents === 0n) {
     return {
       value: "—",
-      hint: "Sin egresos en este mes",
+      hint: isCategoryFiltered ? "Sin gastos del rubro en este mes" : "Sin egresos en este mes",
       tone: "muted",
     };
   }
@@ -334,18 +393,25 @@ export function buildAnalyticsKpis(
   evolution: MonthlyEvolution | undefined,
   currency: CurrencyCode,
   months: number,
+  isCategoryFiltered = false,
 ): AnalyticsKpis {
   const expenseStats = evolution ? computeAverageExpensesStats(evolution, currency) : null;
 
   return {
-    accumulatedSavings: evolution
-      ? buildAccumulatedSavingsKpi(evolution, currency, months)
-      : null,
-    committedRatio: summary ? buildCommittedRatioKpi(summary) : null,
+    accumulatedPrimary:
+      evolution && expenseStats
+        ? isCategoryFiltered
+          ? buildAccumulatedCategorySpendKpi(evolution, expenseStats, currency, months)
+          : buildAccumulatedSavingsKpi(evolution, currency, months)
+        : null,
+    committedRatio: summary ? buildCommittedRatioKpi(summary, isCategoryFiltered) : null,
     expensesVsAverage:
-      summary && expenseStats ? buildExpensesVsAverageKpi(summary, expenseStats, currency) : null,
+      summary && expenseStats
+        ? buildExpensesVsAverageKpi(summary, expenseStats, currency, isCategoryFiltered)
+        : null,
     averageLivingCost: expenseStats
       ? buildAverageLivingCostKpi(expenseStats, currency, months)
       : null,
+    averageExpenseCents: expenseStats?.avgCents ?? null,
   };
 }

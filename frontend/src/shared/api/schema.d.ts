@@ -1159,6 +1159,8 @@ export interface components {
             end_month: string;
             /** Months */
             months: number;
+            /** Categoria Id */
+            categoria_id?: number | null;
             /**
              * Dolar Referencia
              * @enum {string}
@@ -1177,6 +1179,8 @@ export interface components {
              * Format: date
              */
             mes: string;
+            /** Categoria Id */
+            categoria_id?: number | null;
             /**
              * Dolar Referencia
              * @enum {string}
@@ -1843,6 +1847,8 @@ export interface operations {
             query?: {
                 year?: number | null;
                 month?: number | null;
+                /** @description Optional expense category filter for BI cross-filtering. When set, only expenses for this category are aggregated and incomes stay 0.00 (so net surplus/savings equals -expenses). */
+                categoria_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -1876,6 +1882,8 @@ export interface operations {
                 months?: number;
                 year?: number | null;
                 month?: number | null;
+                /** @description Optional expense category filter for BI cross-filtering. When set, only expenses for this category are aggregated and incomes stay 0.00 (so net surplus/savings equals -expenses). */
+                categoria_id?: number | null;
             };
             header?: never;
             path?: never;

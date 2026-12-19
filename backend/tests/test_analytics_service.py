@@ -10,8 +10,10 @@ from sqlalchemy.orm import Session
 
 from core import clock
 from core.clock import ensure_aware_art
+from core.errors import NotFoundError
 from modules.analytics import repository, service
 from modules.analytics.repository import CategoryExpenseRow, MonthlyFlowRow
+from modules.categories import service as categories_service
 from modules.rates import service as rates_service
 from modules.rates.service import RateQuote
 from modules.settings import service as settings_service
@@ -222,3 +224,102 @@ def test_get_category_breakdown_current_year_uses_ytd_and_exact_percentages(
     assert breakdown.items[0].porcentaje == Decimal("66.67")
     assert breakdown.items[1].total_ars_eq == Decimal("100000.00")
     assert breakdown.items[1].porcentaje == Decimal("33.33")
+
+
+def test_get_monthly_evolution_with_categoria_id_validates_and_defaults_to_six_months(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange: fix ART date (Dec 2026), stub category existence check, and capture SQL filter args.
+    now = ensure_aware_art(datetime(2026, 12, 11, 18, 0, tzinfo=UTC))
+    monkeypatch.setattr(clock, "now_art", lambda: now)
+    monkeypatch.setattr(settings_service, "get_reference_dollar", lambda _s: "mep")
+    monkeypatch.setattr(
+        rates_service,
+        "get_current_rate",
+        lambda _s, **_kw: _fake_quote(Decimal("1200.0000"), now=now),
+    )
+
+    validated_ids: list[int] = []
+    captured_query: dict[str, object] = {}
+
+    def _fake_ensure_category(_session: Session, *, category_id: int) -> None:
+        validated_ids.append(category_id)
+
+    def _fake_flows(
+        _session: Session,
+        *,
+        start_month: date,
+        end_month: date,
+        rate_type: str,
+        categoria_id: int | None = None,
+    ) -> list[MonthlyFlowRow]:
+        captured_query.update(
+            {
+                "start_month": start_month,
+                "end_month": end_month,
+                "rate_type": rate_type,
+                "categoria_id": categoria_id,
+            }
+        )
+        return [
+            MonthlyFlowRow(
+                mes=date(2026, 12, 1),
+                ingresos_ars=Decimal("0.00"),
+                ingresos_usd=Decimal("0.00"),
+                gastos_fijos_ars=Decimal("40000.00"),
+                gastos_fijos_usd=Decimal("10.00"),
+                gastos_variables_ars=Decimal("80000.00"),
+                cuotas_ars=Decimal("20000.00"),
+                cuotas_usd=Decimal("0.00"),
+                cotizacion_usd=Decimal("1190.0000"),
+            )
+        ]
+
+    monkeypatch.setattr(categories_service, "ensure_category_exists", _fake_ensure_category)
+    monkeypatch.setattr(repository, "fetch_monthly_flows", _fake_flows)
+
+    # Act: request monthly evolution scoped to category 3 using the default window.
+    evolution = service.get_monthly_evolution(Session(), categoria_id=3)
+
+    # Assert: default window is 6 months (Jul..Dec 2026), category validated, and incomes stay 0.
+    assert validated_ids == [3]
+    assert captured_query == {
+        "start_month": date(2026, 7, 1),
+        "end_month": date(2026, 12, 1),
+        "rate_type": "mep",
+        "categoria_id": 3,
+    }
+    assert evolution.months == 6
+    assert evolution.categoria_id == 3
+    assert len(evolution.items) == 1
+    assert evolution.items[0].ingresos_ars == Decimal("0.00")
+    assert evolution.items[0].egresos_ars == Decimal("140000.00")
+    assert evolution.items[0].egresos_usd == Decimal("10.00")
+    # Documented contract: when incomes are omitted, net savings fields equal `-expenses`.
+    assert evolution.items[0].ahorro_ars == Decimal("-140000.00")
+    assert evolution.items[0].ahorro_usd == Decimal("-10.00")
+    assert evolution.items[0].ahorro_ars_eq == Decimal("-152000.00")
+    assert evolution.items[0].ahorro_usd_eq == Decimal("-126.67")
+
+
+def test_get_monthly_summary_rejects_unknown_categoria_id_before_fetching_rates(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange: simulate missing category and guard against calling external FX lookup.
+    now = ensure_aware_art(datetime(2026, 12, 11, 18, 0, tzinfo=UTC))
+    monkeypatch.setattr(clock, "now_art", lambda: now)
+
+    def _missing_category(_session: Session, *, category_id: int) -> None:
+        raise NotFoundError(f"Category {category_id} was not found.", code="category_not_found")
+
+    def _unexpected_rate(_session: Session, **_kw: object) -> RateQuote:
+        raise AssertionError("get_current_rate must not run when categoria_id does not exist")
+
+    monkeypatch.setattr(categories_service, "ensure_category_exists", _missing_category)
+    monkeypatch.setattr(rates_service, "get_current_rate", _unexpected_rate)
+
+    # Act & Assert: unknown category fails fast with NotFoundError before touching rates or SQL.
+    with pytest.raises(NotFoundError) as exc_info:
+        service.get_monthly_summary(Session(), categoria_id=999)
+
+    assert exc_info.value.code == "category_not_found"

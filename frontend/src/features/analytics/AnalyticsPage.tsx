@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
-import { Activity, AlertCircle, Lock, PiggyBank, Wallet } from "lucide-react";
+import { Activity, AlertCircle, Filter, Lock, PiggyBank, Wallet, X } from "lucide-react";
 
 import { buildAnalyticsKpis, type KpiTone } from "@/features/analytics/analytics-kpis";
 import {
   CategoryExpensesChartCard,
   type CategoryScope,
+  type SelectedCategoryFilter,
 } from "@/features/analytics/CategoryExpensesChartCard";
 import { SegmentedToggle } from "@/features/analytics/ChartCard";
-import { REFERENCE_DOLLAR_LABELS } from "@/features/analytics/chart-format";
+import { centsToChartNumber, REFERENCE_DOLLAR_LABELS } from "@/features/analytics/chart-format";
 import {
   useAnalyticsCategoriesQuery,
   useAnalyticsEvolutionQuery,
@@ -17,8 +18,15 @@ import { SavingsEvolutionCard } from "@/features/analytics/SavingsEvolutionCard"
 import { KpiCard } from "@/shared/components/KpiCard";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { useArtToday } from "@/shared/hooks/useArtToday";
-import { formatMonthLabel, formatYearMonthStartIso, type YearMonth } from "@/shared/lib/dates";
+import {
+  formatMonthLabel,
+  formatYearMonthStartIso,
+  shiftYearMonth,
+  type YearMonth,
+} from "@/shared/lib/dates";
 import { formatRate, type CurrencyCode } from "@/shared/lib/money";
+
+const DEFAULT_EVOLUTION_MONTHS = 6;
 
 const CURRENCY_OPTIONS = [
   { value: "ARS" as const, label: "ARS" },
@@ -32,12 +40,24 @@ const KPI_TONE_CLASS: Record<KpiTone, string | undefined> = {
   muted: "text-muted-foreground",
 };
 
+function toMonthIndex({ year, month }: YearMonth): number {
+  return year * 12 + (month - 1);
+}
+
+function isMonthInWindow(target: YearMonth, anchor: YearMonth, months: number): boolean {
+  const windowStart = shiftYearMonth(anchor, -(months - 1));
+  const targetIdx = toMonthIndex(target);
+  return targetIdx >= toMonthIndex(windowStart) && targetIdx <= toMonthIndex(anchor);
+}
+
 export function AnalyticsPage() {
   const { currentMonth } = useArtToday();
 
   const [selectedMonth, setSelectedMonth] = useState<YearMonth>(currentMonth);
+  const [evolutionMonths, setEvolutionMonths] = useState(DEFAULT_EVOLUTION_MONTHS);
+  const [evolutionAnchorMonth, setEvolutionAnchorMonth] = useState<YearMonth>(currentMonth);
+  const [selectedCategory, setSelectedCategory] = useState<SelectedCategoryFilter | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>("ARS");
-  const [evolutionMonths, setEvolutionMonths] = useState(12);
   const [categoryScope, setCategoryScope] = useState<CategoryScope>("month");
 
   const monthLabel = formatMonthLabel(selectedMonth);
@@ -49,8 +69,14 @@ export function AnalyticsPage() {
         ? `${selectedMonth.year} (acumulado YTD)`
         : `Año ${selectedMonth.year}`;
 
-  const summaryQuery = useAnalyticsSummaryQuery(selectedMonth);
-  const evolutionQuery = useAnalyticsEvolutionQuery({ ...selectedMonth, months: evolutionMonths });
+  const categoryFilterParam = selectedCategory ? { categoriaId: selectedCategory.id } : {};
+
+  const summaryQuery = useAnalyticsSummaryQuery({ ...selectedMonth, ...categoryFilterParam });
+  const evolutionQuery = useAnalyticsEvolutionQuery({
+    ...evolutionAnchorMonth,
+    months: evolutionMonths,
+    ...categoryFilterParam,
+  });
   const categoriesQuery = useAnalyticsCategoriesQuery(
     categoryScope === "month" ? selectedMonth : { year: selectedMonth.year },
   );
@@ -58,11 +84,51 @@ export function AnalyticsPage() {
   const summary = summaryQuery.data;
   const evolution = evolutionQuery.data;
   const rateLabel = summary ? REFERENCE_DOLLAR_LABELS[summary.dolar_referencia] : "MEP";
+  const isCategoryFiltered = selectedCategory !== null;
 
   const kpis = useMemo(
-    () => buildAnalyticsKpis(summary, evolution, currency, evolutionMonths),
-    [summary, evolution, currency, evolutionMonths],
+    () => buildAnalyticsKpis(summary, evolution, currency, evolutionMonths, isCategoryFiltered),
+    [summary, evolution, currency, evolutionMonths, isCategoryFiltered],
   );
+
+  const averageCategoryExpense = isCategoryFiltered
+    ? centsToChartNumber(kpis.averageExpenseCents)
+    : null;
+
+  // Keep the 6m/12m window fixed when navigating within it; re-anchor to today if returning from a future window.
+  function handleSelectMonthFromSelector(nextMonth: YearMonth): void {
+    setSelectedMonth(nextMonth);
+    const isReturningToCurrentFromFuture =
+      toMonthIndex(nextMonth) === toMonthIndex(currentMonth) &&
+      toMonthIndex(evolutionAnchorMonth) > toMonthIndex(currentMonth);
+    if (isReturningToCurrentFromFuture) {
+      setEvolutionAnchorMonth(currentMonth);
+      return;
+    }
+    if (isMonthInWindow(nextMonth, evolutionAnchorMonth, evolutionMonths)) {
+      return;
+    }
+    if (toMonthIndex(nextMonth) > toMonthIndex(evolutionAnchorMonth)) {
+      setEvolutionAnchorMonth(nextMonth);
+      return;
+    }
+    setEvolutionAnchorMonth(shiftYearMonth(nextMonth, evolutionMonths - 1));
+  }
+
+  function handleChangeEvolutionMonths(nextMonths: number): void {
+    setEvolutionMonths(nextMonths);
+    if (isMonthInWindow(selectedMonth, currentMonth, nextMonths)) {
+      setEvolutionAnchorMonth(currentMonth);
+      return;
+    }
+    if (!isMonthInWindow(selectedMonth, evolutionAnchorMonth, nextMonths)) {
+      setEvolutionAnchorMonth(shiftYearMonth(selectedMonth, nextMonths - 1));
+    }
+  }
+
+  function handleToggleCategory(category: SelectedCategoryFilter): void {
+    setSelectedCategory((prev) => (prev?.id === category.id ? null : category));
+  }
 
   const hasHeaderError = summaryQuery.isError || evolutionQuery.isError;
 
@@ -85,7 +151,7 @@ export function AnalyticsPage() {
           <MonthSelector
             selectedMonth={selectedMonth}
             todayMonth={currentMonth}
-            onChange={setSelectedMonth}
+            onChange={handleSelectMonthFromSelector}
             todayButtonPosition="left"
           />
           <SegmentedToggle
@@ -96,6 +162,23 @@ export function AnalyticsPage() {
           />
         </div>
       </div>
+
+      {selectedCategory && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-ring/30 bg-accent/50 px-3 py-2 text-sm text-accent-foreground">
+          <span className="inline-flex items-center gap-2 font-medium">
+            <Filter className="h-4 w-4 shrink-0" aria-hidden="true" />
+            Filtrado por categoría: <strong>{selectedCategory.name}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => setSelectedCategory(null)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-ring/30 bg-card px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:bg-secondary"
+          >
+            Quitar filtro
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      )}
 
       {hasHeaderError && (
         <div
@@ -109,26 +192,30 @@ export function AnalyticsPage() {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <KpiCard
-          label={`Ahorro acumulado (${evolutionMonths}m)`}
+          label={
+            isCategoryFiltered
+              ? `Gasto acumulado (${evolutionMonths}m)`
+              : `Ahorro acumulado (${evolutionMonths}m)`
+          }
           value={
-            evolutionQuery.isError || !kpis.accumulatedSavings
+            evolutionQuery.isError || !kpis.accumulatedPrimary
               ? "—"
-              : kpis.accumulatedSavings.value
+              : kpis.accumulatedPrimary.value
           }
           hint={
             evolutionQuery.isError
               ? "Error al cargar"
-              : (kpis.accumulatedSavings?.hint ?? "Cargando…")
+              : (kpis.accumulatedPrimary?.hint ?? "Cargando…")
           }
           icon={PiggyBank}
           valueClassName={
-            evolutionQuery.isError || !kpis.accumulatedSavings
+            evolutionQuery.isError || !kpis.accumulatedPrimary
               ? "text-muted-foreground"
-              : KPI_TONE_CLASS[kpis.accumulatedSavings.tone]
+              : KPI_TONE_CLASS[kpis.accumulatedPrimary.tone]
           }
         />
         <KpiCard
-          label="Compromiso fijo + cuotas"
+          label={isCategoryFiltered ? "Fijo + cuotas del rubro" : "Compromiso fijo + cuotas"}
           value={summaryQuery.isError || !kpis.committedRatio ? "—" : kpis.committedRatio.value}
           hint={
             summaryQuery.isError ? "Error al cargar" : (kpis.committedRatio?.hint ?? "Cargando…")
@@ -141,7 +228,7 @@ export function AnalyticsPage() {
           }
         />
         <KpiCard
-          label="Egresos vs promedio"
+          label={isCategoryFiltered ? "Rubro vs promedio" : "Egresos vs promedio"}
           value={hasHeaderError || !kpis.expensesVsAverage ? "—" : kpis.expensesVsAverage.value}
           hint={
             hasHeaderError ? "Error al cargar" : (kpis.expensesVsAverage?.hint ?? "Cargando…")
@@ -154,7 +241,11 @@ export function AnalyticsPage() {
           }
         />
         <KpiCard
-          label={`Costo de vida prom. (${evolutionMonths}m)`}
+          label={
+            isCategoryFiltered
+              ? `Gasto mensual prom. (${evolutionMonths}m)`
+              : `Costo de vida prom. (${evolutionMonths}m)`
+          }
           value={
             evolutionQuery.isError || !kpis.averageLivingCost ? "—" : kpis.averageLivingCost.value
           }
@@ -180,9 +271,11 @@ export function AnalyticsPage() {
             currency={currency}
             months={evolutionMonths}
             selectedMonthIso={selectedMonthIso}
+            selectedCategoryName={selectedCategory?.name ?? null}
+            averageCategoryExpense={averageCategoryExpense}
             isLoading={evolutionQuery.isLoading}
             isError={evolutionQuery.isError}
-            onChangeMonths={setEvolutionMonths}
+            onChangeMonths={handleChangeEvolutionMonths}
             onSelectMonth={setSelectedMonth}
           />
         </div>
@@ -192,9 +285,11 @@ export function AnalyticsPage() {
             currency={currency}
             scope={categoryScope}
             periodLabel={categoryPeriodLabel}
+            selectedCategoryId={selectedCategory?.id ?? null}
             isLoading={categoriesQuery.isLoading}
             isError={categoriesQuery.isError}
             onChangeScope={setCategoryScope}
+            onToggleCategory={handleToggleCategory}
           />
         </div>
       </div>

@@ -76,6 +76,17 @@ export function toChartNumber(amount: string | null): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+/** Resolve Recharts v3 `activeTooltipIndex` into a non-negative integer array index. */
+export function resolveChartClickIndex(index: number | string | null | undefined): number | null {
+  if (typeof index === "number") {
+    return Number.isInteger(index) && index >= 0 ? index : null;
+  }
+  if (typeof index === "string" && /^\d+$/.test(index)) {
+    return Number(index);
+  }
+  return null;
+}
+
 /** Compact Argentine axis tick formatter (`$1,2M`, `$450k`, `US$1,5k`). */
 export function formatCompactAxisTick(value: number, currency: CurrencyCode): string {
   const prefix = currency === "USD" ? "US$" : "$";
