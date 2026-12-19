@@ -112,6 +112,42 @@ export default defineConfig(({ mode }) => {
         "@": path.resolve(import.meta.dirname, "./src"),
       },
     },
+    build: {
+      rolldownOptions: {
+        output: {
+          // Split stable runtime vendors for immutable caching across deploys while keeping
+          // Recharts/D3 strictly out of the initial entry (loaded on demand by /analytics).
+          codeSplitting: {
+            groups: [
+              {
+                name: "vendor-react",
+                test: /[\\/]node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
+                priority: 40,
+              },
+              {
+                name: "vendor-query",
+                test: /[\\/]node_modules[\\/](@tanstack|openapi-fetch)[\\/]/,
+                priority: 30,
+              },
+              {
+                name: "vendor-ui",
+                // Exclude `lucide-react` so route-only icons stay in their lazy chunks and
+                // icon edits never invalidate this immutable Radix/CSS vendor chunk.
+                test: /[\\/]node_modules[\\/](@radix-ui|class-variance-authority|clsx|tailwind-merge)[\\/]/,
+                priority: 20,
+              },
+              {
+                name: "vendor-charts",
+                // Imported exclusively by lazy `AnalyticsPage`: stays off the initial entry
+                // while caching independently from Analytics UI changes across deploys.
+                test: /[\\/]node_modules[\\/](recharts|victory-vendor|d3-[^\\/]+|internmap|@reduxjs|redux|react-redux|reselect|immer|es-toolkit|decimal\.js-light|eventemitter3|tiny-invariant|use-sync-external-store|react-is)[\\/]/,
+                priority: 10,
+              },
+            ],
+          },
+        },
+      },
+    },
     server: {
       port: DEFAULT_DEV_SERVER_PORT,
       proxy: apiProxy,
