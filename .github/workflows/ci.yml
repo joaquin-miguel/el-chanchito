@@ -134,3 +134,54 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+  openapi-drift:
+    name: OpenAPI ↔ TypeScript Drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          # Keep uv version aligned with backend/Dockerfile.
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: "backend/uv.lock"
+
+      - name: Install Python and backend runtime dependencies
+        working-directory: backend
+        run: |
+          uv python install
+          uv sync --frozen --no-dev
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          # Keep Node.js major version aligned with frontend/Dockerfile.
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Export FastAPI OpenAPI schema
+        working-directory: backend
+        run: uv run --no-sync python scripts/export_openapi.py --output "$RUNNER_TEMP/openapi.json"
+
+      - name: Regenerate TypeScript schema from exported OpenAPI
+        working-directory: frontend
+        run: npm exec --no -- openapi-typescript "$RUNNER_TEMP/openapi.json" -o src/shared/api/schema.d.ts
+
+      - name: Fail if frontend/src/shared/api/schema.d.ts drifted
+        run: |
+          if [ -n "$(git status --porcelain -- frontend/src/shared/api/schema.d.ts)" ]; then
+            git diff -- frontend/src/shared/api/schema.d.ts
+            echo "::error::OpenAPI ↔ TypeScript drift detected. Regenerate frontend/src/shared/api/schema.d.ts with 'npm run api:gen' (or backend/scripts/export_openapi.py) and commit the changes."
+            exit 1
+          fi
