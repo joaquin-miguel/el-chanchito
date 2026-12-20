@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { AlertCircle, Loader2, X } from "lucide-react";
 
-import type { Category } from "@/features/categories";
+import {
+  formatCategoryOptionLabel,
+  selectSelectableCategories,
+  type Category,
+} from "@/features/categories";
 import {
   getInstallmentErrorMessage,
   type FinancingMode,
@@ -196,8 +200,10 @@ function InstallmentFormFields({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const monthNames = getSpanishMonthNames();
+  const selectableCategories = selectSelectableCategories(categories, installment?.categoria_id);
   const effectiveCategoryId =
-    values.categoryId || (!isEditing && categories[0] ? String(categories[0].id_categoria) : "");
+    values.categoryId ||
+    (!isEditing && selectableCategories[0] ? String(selectableCategories[0].id_categoria) : "");
 
   function updateField<K extends keyof FormValues>(key: K, value: FormValues[K]): void {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -295,9 +301,9 @@ function InstallmentFormFields({
             <option value="" disabled>
               {isLoadingCategories ? "Cargando…" : "Seleccioná una categoría"}
             </option>
-            {categories.map((cat) => (
+            {selectableCategories.map((cat) => (
               <option key={cat.id_categoria} value={cat.id_categoria}>
-                {cat.nombre}
+                {formatCategoryOptionLabel(cat)}
               </option>
             ))}
           </Select>

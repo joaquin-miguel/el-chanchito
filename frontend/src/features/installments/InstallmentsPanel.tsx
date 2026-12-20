@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertCircle, Search } from "lucide-react";
 
-import { useCategoriesQuery } from "@/features/categories";
+import { formatCategoryOptionLabel, useCategoriesQuery } from "@/features/categories";
 import type { Installment } from "@/features/installments/api";
 import { FutureCalendarCard } from "@/features/installments/FutureCalendarCard";
 import { InstallmentFormDialog } from "@/features/installments/InstallmentFormDialog";
@@ -184,7 +184,7 @@ export function InstallmentsPanel({
               <option value="">Todas las categorías</option>
               {categories.map((cat) => (
                 <option key={cat.id_categoria} value={cat.id_categoria}>
-                  {cat.nombre}
+                  {formatCategoryOptionLabel(cat)}
                 </option>
               ))}
             </Select>

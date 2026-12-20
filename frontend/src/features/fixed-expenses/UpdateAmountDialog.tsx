@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
 
-import type { Category } from "@/features/categories";
+import {
+  formatCategoryOptionLabel,
+  selectSelectableCategories,
+  type Category,
+} from "@/features/categories";
 import {
   getFixedExpenseErrorMessage,
   type FixedExpense,
@@ -72,6 +76,8 @@ function UpdateAmountFormFields({
 }: UpdateAmountFormFieldsProps) {
   const createVersionMutation = useCreateFixedExpenseVersionMutation();
   const isSubmitting = createVersionMutation.isPending;
+
+  const selectableCategories = selectSelectableCategories(categories, fixedExpense.categoria_id);
 
   const canCreateLaterVersion = fixedExpense.vigente_desde < MAX_MOVEMENT_DATE;
   const rawNextDate = shiftIsoDateByDays(fixedExpense.vigente_desde, 1);
@@ -246,9 +252,9 @@ function UpdateAmountFormFields({
             value={selectedCategoryId}
             onChange={(event) => setSelectedCategoryId(event.target.value)}
           >
-            {categories.map((category) => (
+            {selectableCategories.map((category) => (
               <option key={category.id_categoria} value={category.id_categoria}>
-                {category.nombre}
+                {formatCategoryOptionLabel(category)}
               </option>
             ))}
           </Select>

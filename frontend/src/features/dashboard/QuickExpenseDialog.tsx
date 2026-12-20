@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { AlertCircle, Calendar, Loader2 } from "lucide-react";
 
-import { useCategoriesQuery } from "@/features/categories";
+import { selectSelectableCategories, useCategoriesQuery } from "@/features/categories";
 import { DateRangeWarning, useCreateExpenseMutation } from "@/features/movements";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
@@ -46,6 +46,7 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
     isLoading: isLoadingCategories,
     isError: isCategoriesError,
   } = useCategoriesQuery();
+  const activeCategories = selectSelectableCategories(categories);
   const createExpenseMutation = useCreateExpenseMutation();
 
   const amountInputRef = useRef<HTMLInputElement>(null);
@@ -57,12 +58,18 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
   const [conceptInput, setConceptInput] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const effectiveSelectedCategoryId =
+    selectedCategoryId !== null &&
+    activeCategories.some((category) => category.id_categoria === selectedCategoryId)
+      ? selectedCategoryId
+      : null;
+
   const dateInput = customDate ?? defaultDate;
   const isTodaySelected = dateInput === defaultDate;
   const showDateWarning = isDateFarFromToday(dateInput, defaultDate);
 
   function handleAmountKeyDown(event: KeyboardEvent<HTMLInputElement>): void {
-    if (event.key === "Enter" && selectedCategoryId === null) {
+    if (event.key === "Enter" && effectiveSelectedCategoryId === null) {
       // Dismiss the soft keyboard instead of failing validation so category pills stay immediately reachable.
       event.preventDefault();
       event.currentTarget.blur();
@@ -80,7 +87,7 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
       return;
     }
 
-    if (selectedCategoryId === null) {
+    if (effectiveSelectedCategoryId === null) {
       setErrorMessage("Elegí una categoría para el gasto.");
       return;
     }
@@ -95,7 +102,7 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
     try {
       await createExpenseMutation.mutateAsync({
         monto: parsedAmount.value,
-        categoria_id: selectedCategoryId,
+        categoria_id: effectiveSelectedCategoryId,
         fecha: dateInput,
         concepto: trimmedConcept.length > 0 ? trimmedConcept : null,
       });
@@ -163,8 +170,8 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
           <p className="text-sm text-destructive">No se pudieron cargar las categorías.</p>
         ) : (
           <div role="group" aria-label="Seleccionar categoría" className="flex flex-wrap gap-2">
-            {categories.map((category) => {
-              const isSelected = selectedCategoryId === category.id_categoria;
+            {activeCategories.map((category) => {
+              const isSelected = effectiveSelectedCategoryId === category.id_categoria;
               return (
                 <button
                   key={category.id_categoria}

@@ -41,7 +41,7 @@ def test_create_variable_expense_omitted_date_defaults_to_today_art(
 
     monkeypatch.setattr(
         categories_service,
-        "ensure_category_exists",
+        "ensure_category_active",
         lambda _session, *, category_id: None,
     )
 

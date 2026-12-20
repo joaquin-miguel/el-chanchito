@@ -207,7 +207,7 @@ Esto regenera `frontend/src/shared/api/schema.d.ts` desde `http://127.0.0.1:8000
 Si preferís regenerar o verificar el contrato **sin levantar Uvicorn ni PostgreSQL** (mismo flujo que usa CI):
 ```bash
 uv --directory backend run python scripts/export_openapi.py --output /tmp/openapi.json
-npm --prefix frontend exec --no -- openapi-typescript /tmp/openapi.json -o src/shared/api/schema.d.ts
+npm --prefix frontend exec --no -- openapi-typescript /tmp/openapi.json -o frontend/src/shared/api/schema.d.ts
 git status --porcelain -- frontend/src/shared/api/schema.d.ts
 ```
 

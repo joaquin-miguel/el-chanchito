@@ -8,8 +8,8 @@ Safety guarantees:
 - Aborts automatically if any transactional table or `cotizaciones` already has rows so a personal
   database can never be overwritten or duplicated by accident.
 - Re-seeding an existing demo requires `--apply --reset --confirm-reset-demo` plus interactive
-  confirmation, and preserves `owner_account`, `refresh_sessions`, `categorias`, and
-  `alembic_version` (while resetting `configuracion` to `mep` + `40/40/20`).
+  confirmation, preserves `owner_account`, `refresh_sessions`, and `alembic_version`, and
+  restores the canonical 10 active `categorias` and `configuracion` (`mep` + `40/40/20`).
 
 Usage (from `backend/`):
     uv run python scripts/seed_demo.py --dry-run
@@ -536,6 +536,19 @@ def _reset_demo_tables(session: Session) -> None:
         session.execute(text(f"DELETE FROM negocio.{table_name}"))
 
 
+def _reset_demo_categories(session: Session) -> None:
+    """Restore the canonical 10 active base categories after transactional tables are wiped.
+
+    Demo visitors can create, rename, or deactivate categories; restoring the catalog ensures
+    periodic refreshes never fail when a base category was renamed or deactivated.
+    """
+    session.execute(text("DELETE FROM negocio.categorias"))
+    session.execute(
+        text("INSERT INTO negocio.categorias (nombre, activa) VALUES (:nombre, TRUE)"),
+        [{"nombre": nombre} for nombre in REQUIRED_CATEGORIES],
+    )
+
+
 def _insert_dataset(
     session: Session,
     dataset: DemoDataset,
@@ -794,7 +807,6 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
 
     with session_factory() as session:
         session.execute(text(f"SET LOCAL TIME ZONE '{APP_TIMEZONE_NAME}'"))
-        category_ids = _fetch_category_map(session)
         existing_counts = _fetch_existing_counts(session)
         non_empty = {table: count for table, count in existing_counts.items() if count > 0}
 
@@ -808,6 +820,7 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
             )
 
         if not apply_mode:
+            _fetch_category_map(session)
             session.rollback()
             _print_summary(dataset, target_label=target_label, mode_label="DRY-RUN")
             print("[OK] Target database is empty and ready. Re-run with --apply to insert rows.")
@@ -817,7 +830,9 @@ def run_cli(argv: Sequence[str] | None = None) -> int:
             if not non_interactive:
                 _require_interactive_reset_confirmation(target_label)
             _reset_demo_tables(session)
+            _reset_demo_categories(session)
 
+        category_ids = _fetch_category_map(session)
         _insert_dataset(session, dataset, category_ids, timestamp=now_art())
         session.commit()
 

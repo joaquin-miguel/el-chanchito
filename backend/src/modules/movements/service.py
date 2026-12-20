@@ -212,8 +212,8 @@ def create_variable_expense(
         else clock.today_art()
     )
 
-    # Cross-module existence check strictly through `categories.service`.
-    categories_service.ensure_category_exists(session, category_id=categoria_id)
+    # Cross-module active-category check strictly through `categories.service`.
+    categories_service.ensure_category_active(session, category_id=categoria_id)
 
     try:
         expense = repository.create_variable_expense(
@@ -266,7 +266,8 @@ def update_variable_expense(
 
     if not isinstance(categoria_id, UnsetType):
         resolved_category_id = require_not_none(categoria_id, field_name="categoria_id")
-        categories_service.ensure_category_exists(session, category_id=resolved_category_id)
+        if resolved_category_id != expense.categoria_id:
+            categories_service.ensure_category_active(session, category_id=resolved_category_id)
         expense.categoria_id = resolved_category_id
         has_changes = True
 

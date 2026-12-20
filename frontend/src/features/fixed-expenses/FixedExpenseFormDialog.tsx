@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { AlertCircle, Info, Loader2, X } from "lucide-react";
 
-import type { Category } from "@/features/categories";
+import {
+  formatCategoryOptionLabel,
+  selectSelectableCategories,
+  type Category,
+} from "@/features/categories";
 import {
   getFixedExpenseErrorMessage,
   type FixedExpense,
@@ -84,8 +88,11 @@ function FixedExpenseFormFields({
   const [endDateInput, setEndDateInput] = useState(() => fixedExpense?.vigente_hasta ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const selectableCategories = selectSelectableCategories(categories, fixedExpense?.categoria_id);
+
   const effectiveCategoryId =
-    selectedCategoryId || (!isEditing && categories[0] ? String(categories[0].id_categoria) : "");
+    selectedCategoryId ||
+    (!isEditing && selectableCategories[0] ? String(selectableCategories[0].id_categoria) : "");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -261,9 +268,9 @@ function FixedExpenseFormFields({
           <option value="" disabled>
             {isLoadingCategories ? "Cargando categorías…" : "Seleccioná una categoría"}
           </option>
-          {categories.map((category) => (
+          {selectableCategories.map((category) => (
             <option key={category.id_categoria} value={category.id_categoria}>
-              {category.nombre}
+              {formatCategoryOptionLabel(category)}
             </option>
           ))}
         </Select>

@@ -98,7 +98,7 @@ def _wire_in_memory_store(
     """Patch repository and category checks so tests exercise pure service logic."""
     monkeypatch.setattr(
         categories_service,
-        "ensure_category_exists",
+        "ensure_category_active",
         lambda _session, *, category_id: None,
     )
     monkeypatch.setattr(repository, "get_fixed_expense_by_id", store.get_by_id)

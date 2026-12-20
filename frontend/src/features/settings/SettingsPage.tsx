@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { AlertCircle, AlertTriangle, Check, Loader2, RefreshCw, RotateCcw } from "lucide-react";
 
+import { CategoriesManagerCard } from "@/features/categories/CategoriesManagerCard";
 import {
   DOLLAR_RATE_LABELS,
   RATE_SOURCE_LABELS,
@@ -136,7 +137,7 @@ export function SettingsPage() {
       <header className="space-y-1">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Configuración</h1>
         <p className="text-sm text-muted-foreground">
-          Dólar de referencia, límites de alerta en Inicio y estado de cotizaciones (DolarAPI).
+          Dólar de referencia, límites de alerta, categorías y estado de cotizaciones (DolarAPI).
           {settings?.updated_at
             ? ` Último cambio: ${formatArtDateTime(settings.updated_at)} (ART).`
             : ""}
@@ -425,6 +426,8 @@ export function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <CategoriesManagerCard />
     </div>
   );
 }
