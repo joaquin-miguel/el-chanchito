@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import CheckConstraint, Index, Integer, String, func
+from sqlalchemy import Boolean, CheckConstraint, Index, Integer, String, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from core.db import Base
@@ -24,6 +24,12 @@ class Category(Base):
     nombre: Mapped[str] = mapped_column(
         String(CATEGORY_NAME_MAX_LENGTH),
         nullable=False,
+    )
+    activa: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
     )
 
 

@@ -300,10 +300,10 @@ def _format_saved_reply(confirmation_line: str, footer: str | None) -> str:
 
 
 def _load_category_options(session: Session) -> list[CategoryOption]:
-    """Load categories strictly through `categories.service` without importing its ORM model."""
+    """Load active categories strictly through `categories.service` without importing its model."""
     categories = [
         CategoryOption(id=category.id_categoria, nombre=category.nombre)
-        for category in categories_service.list_categories(session)
+        for category in categories_service.list_categories(session, include_inactive=False)
     ]
     _release_read_transaction(session)
     return categories
@@ -482,6 +482,8 @@ def _format_domain_error_hint(error: DomainError) -> str:
         )
     if error.code == "invalid_concept_length":
         return "El concepto es demasiado largo (máximo 120 caracteres)."
+    if error.code == "category_inactive":
+        return "Esa categoría está desactivada. Reactivala desde Configuración o elegí otra."
     return (
         "No entendí el formato.\n"
         "Probá con: 2500 comida café · +500000 sueldo · 85000 compras 6c zapatillas · /saldo"
@@ -664,8 +666,11 @@ def _handle_callback_query(
         _safe_finish_callback(
             client,
             callback_query=callback_query,
-            toast_text="Categoría inexistente.",
-            final_message="La categoría seleccionada ya no existe. Volvé a enviar el mensaje.",
+            toast_text="Categoría no disponible.",
+            final_message=(
+                "La categoría seleccionada fue desactivada o ya no existe. "
+                "Volvé a enviar el mensaje."
+            ),
         )
         return "replied_validation_error"
 

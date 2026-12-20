@@ -26,13 +26,13 @@ def normalize_and_validate_category_name(raw_name: str) -> str:
     return normalized
 
 
-def list_categories(session: Session) -> list[Category]:
-    """Return all available categories ordered by creation/seed order."""
-    return repository.list_categories(session)
+def list_categories(session: Session, *, include_inactive: bool = True) -> list[Category]:
+    """Return categories ordered by creation/seed order, optionally omitting inactive ones."""
+    return repository.list_categories(session, include_inactive=include_inactive)
 
 
 def ensure_category_exists(session: Session, *, category_id: int) -> None:
-    """Verify a category exists or raise `NotFoundError` without leaking ORM models cross-module."""
+    """Verify a category exists (active or inactive) without leaking ORM models cross-module."""
     if repository.get_category_by_id(session, category_id=category_id) is None:
         raise NotFoundError(
             f"Category {category_id} was not found.",
@@ -40,8 +40,23 @@ def ensure_category_exists(session: Session, *, category_id: int) -> None:
         )
 
 
+def ensure_category_active(session: Session, *, category_id: int) -> None:
+    """Verify a category exists and is active before assigning it to new or recategorized items."""
+    category = repository.get_category_by_id(session, category_id=category_id)
+    if category is None:
+        raise NotFoundError(
+            f"Category {category_id} was not found.",
+            code="category_not_found",
+        )
+    if not category.activa:
+        raise ValidationDomainError(
+            f"Category '{category.nombre}' is inactive and cannot be assigned to new records.",
+            code="category_inactive",
+        )
+
+
 def create_category(session: Session, *, nombre: str) -> Category:
-    """Create a new category enforcing case-insensitive uniqueness."""
+    """Create a new active category enforcing case-insensitive uniqueness."""
     normalized_name = normalize_and_validate_category_name(nombre)
 
     if repository.get_category_by_name(session, nombre=normalized_name) is not None:
@@ -58,6 +73,69 @@ def create_category(session: Session, *, nombre: str) -> Category:
         session.rollback()
         raise ConflictError(
             f"Category '{normalized_name}' already exists.",
+            code="category_already_exists",
+        ) from exc
+
+    return category
+
+
+def update_category(
+    session: Session,
+    *,
+    category_id: int,
+    nombre: str | None = None,
+    activa: bool | None = None,
+) -> Category:
+    """Rename and/or activate/deactivate a category without breaking historical references."""
+    if nombre is None and activa is None:
+        raise ValidationDomainError(
+            "Provide at least one field to update ('nombre' or 'activa').",
+            code="empty_category_update",
+        )
+
+    # When deactivating, lock all active rows in ascending PK order first to close any
+    # concurrent TOCTOU window that could leave zero active categories (and avoid deadlocks).
+    locked_active_count: int | None = None
+    if activa is False:
+        locked_active_count = repository.count_active_categories(session, for_update=True)
+
+    category = repository.get_category_by_id(session, category_id=category_id, for_update=True)
+    if category is None:
+        raise NotFoundError(
+            f"Category {category_id} was not found.",
+            code="category_not_found",
+        )
+
+    normalized_name: str | None = None
+    if nombre is not None:
+        normalized_name = normalize_and_validate_category_name(nombre)
+        existing = repository.get_category_by_name(session, nombre=normalized_name)
+        if existing is not None and existing.id_categoria != category.id_categoria:
+            raise ConflictError(
+                f"Category '{normalized_name}' already exists.",
+                code="category_already_exists",
+            )
+
+    # Guard: keep at least one active category so web and Telegram can always record expenses.
+    if activa is False and category.activa and (locked_active_count or 0) <= 1:
+        raise ValidationDomainError(
+            "At least one active category must remain.",
+            code="last_active_category",
+        )
+
+    if normalized_name is not None:
+        category.nombre = normalized_name
+    if activa is not None:
+        category.activa = activa
+
+    try:
+        repository.save_category(session, category=category)
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        conflict_label = normalized_name or category.nombre
+        raise ConflictError(
+            f"Category '{conflict_label}' already exists.",
             code="category_already_exists",
         ) from exc
 

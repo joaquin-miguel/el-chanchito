@@ -201,7 +201,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List all expense categories */
+        /** List expense categories */
         get: operations["list_categories_api_v1_categories_get"];
         put?: never;
         /** Create a new expense category */
@@ -210,6 +210,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/v1/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename or activate/deactivate an expense category */
+        patch: operations["update_category_api_v1_categories__category_id__patch"];
         trace?: never;
     };
     "/api/v1/fixed-expenses": {
@@ -610,13 +627,31 @@ export interface components {
         };
         /**
          * CategoryResponse
-         * @description Serialized category returned by `GET` and `POST /api/v1/categories`.
+         * @description Serialized category returned by `/api/v1/categories` endpoints.
          */
         CategoryResponse: {
             /** Id Categoria */
             id_categoria: number;
             /** Nombre */
             nombre: string;
+            /** Activa */
+            activa: boolean;
+        };
+        /**
+         * CategoryUpdateRequest
+         * @description Partial update payload submitted to `PATCH /api/v1/categories/{category_id}`.
+         */
+        CategoryUpdateRequest: {
+            /**
+             * Nombre
+             * @description Updated display name (trimmed and unique case-insensitively).
+             */
+            nombre?: string | null;
+            /**
+             * Activa
+             * @description Set to false to soft-deactivate without breaking historical movements.
+             */
+            activa?: boolean | null;
         };
         /**
          * DemoLoginHintResponse
@@ -1965,7 +2000,10 @@ export interface operations {
     };
     list_categories_api_v1_categories_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Include deactivated categories (needed to resolve historical labels). */
+                include_inactive?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1979,6 +2017,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CategoryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -1998,6 +2045,41 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_category_api_v1_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

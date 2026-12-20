@@ -1,7 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 
-import type { Category } from "@/features/categories";
+import {
+  formatCategoryOptionLabel,
+  selectSelectableCategories,
+  type Category,
+} from "@/features/categories";
 import type { VariableExpense } from "@/features/movements/api";
 import { DateRangeWarning } from "@/features/movements/DateRangeWarning";
 import {
@@ -73,9 +77,12 @@ function ExpenseFormFields({
   const [conceptInput, setConceptInput] = useState(() => expense?.concepto ?? "");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // Automatically default to the first category once async categories finish loading.
+  const selectableCategories = selectSelectableCategories(categories, expense?.categoria_id);
+
+  // Automatically default to the first active category once async categories finish loading.
   const effectiveCategoryId =
-    selectedCategoryId || (!isEditing && categories[0] ? String(categories[0].id_categoria) : "");
+    selectedCategoryId ||
+    (!isEditing && selectableCategories[0] ? String(selectableCategories[0].id_categoria) : "");
 
   const showDateWarning = isDateFarFromToday(dateInput);
 
@@ -185,9 +192,9 @@ function ExpenseFormFields({
           <option value="" disabled>
             {isLoadingCategories ? "Cargando categorías…" : "Seleccioná una categoría"}
           </option>
-          {categories.map((category) => (
+          {selectableCategories.map((category) => (
             <option key={category.id_categoria} value={category.id_categoria}>
-              {category.nombre}
+              {formatCategoryOptionLabel(category)}
             </option>
           ))}
         </Select>

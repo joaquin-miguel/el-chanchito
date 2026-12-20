@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertCircle, CalendarClock, Search } from "lucide-react";
 
-import { useCategoriesQuery } from "@/features/categories";
+import { formatCategoryOptionLabel, useCategoriesQuery } from "@/features/categories";
 import { getVigenciaStatus, type FixedExpense } from "@/features/fixed-expenses/api";
 import { ConceptHistoryDialog } from "@/features/fixed-expenses/ConceptHistoryDialog";
 import { FixedExpenseFormDialog } from "@/features/fixed-expenses/FixedExpenseFormDialog";
@@ -222,7 +222,7 @@ export function FixedExpensesPanel({
               <option value="">Todas las categorías</option>
               {categories.map((category) => (
                 <option key={category.id_categoria} value={category.id_categoria}>
-                  {category.nombre}
+                  {formatCategoryOptionLabel(category)}
                 </option>
               ))}
             </Select>

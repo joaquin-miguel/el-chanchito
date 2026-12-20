@@ -139,8 +139,8 @@ def create_fixed_expense(
     )
     _validate_vigencia_bounds(vigente_desde=resolved_start, vigente_hasta=resolved_end)
 
-    # Cross-module existence check strictly through `categories.service`.
-    categories_service.ensure_category_exists(session, category_id=categoria_id)
+    # Cross-module active-category check strictly through `categories.service`.
+    categories_service.ensure_category_active(session, category_id=categoria_id)
 
     if repository.has_overlapping_fixed_expense(
         session,
@@ -195,9 +195,6 @@ def update_fixed_expense_amount(
     )
     validated_currency = validate_currency(moneda) if moneda is not None else None
 
-    if categoria_id is not None:
-        categories_service.ensure_category_exists(session, category_id=categoria_id)
-
     current = repository.get_fixed_expense_by_id(
         session,
         fixed_expense_id=fixed_expense_id,
@@ -208,6 +205,9 @@ def update_fixed_expense_amount(
             f"Fixed expense {fixed_expense_id} was not found.",
             code="fixed_expense_not_found",
         )
+
+    if categoria_id is not None and categoria_id != current.categoria_id:
+        categories_service.ensure_category_active(session, category_id=categoria_id)
 
     if current.vigente_hasta is not None:
         raise ConflictError(
@@ -312,7 +312,7 @@ def update_fixed_expense(
         else fixed_expense.categoria_id
     )
     if next_category_id != fixed_expense.categoria_id:
-        categories_service.ensure_category_exists(session, category_id=next_category_id)
+        categories_service.ensure_category_active(session, category_id=next_category_id)
 
     if not isinstance(monto, UnsetType):
         if monto is None:

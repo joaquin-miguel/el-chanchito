@@ -208,7 +208,7 @@ def create_installment(
         moneda=moneda,
     )
     domain.resolve_financing_total(terms)
-    categories_service.ensure_category_exists(session, category_id=categoria_id)
+    categories_service.ensure_category_active(session, category_id=categoria_id)
 
     try:
         purchase = repository.create_installment_purchase(
@@ -264,7 +264,7 @@ def update_installment(
         field_name="categoria_id",
     )
     if next_category_id != purchase.categoria_id:
-        categories_service.ensure_category_exists(session, category_id=next_category_id)
+        categories_service.ensure_category_active(session, category_id=next_category_id)
 
     next_real: MoneyInput | None = (
         purchase.monto_cuota_real if isinstance(monto_cuota_real, UnsetType) else monto_cuota_real

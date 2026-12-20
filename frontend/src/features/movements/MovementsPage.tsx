@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { AlertCircle, Plus, Search } from "lucide-react";
 
-import { useCategoriesQuery } from "@/features/categories";
+import { formatCategoryOptionLabel, useCategoriesQuery } from "@/features/categories";
 import {
   INCOME_TYPE_LABELS,
   type Income,
@@ -282,7 +282,7 @@ export function MovementsPage() {
                 <option value="">Todas las categorías</option>
                 {categories.map((category) => (
                   <option key={category.id_categoria} value={category.id_categoria}>
-                    {category.nombre}
+                    {formatCategoryOptionLabel(category)}
                   </option>
                 ))}
               </Select>
