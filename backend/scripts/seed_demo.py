@@ -42,6 +42,7 @@ from core.config import get_settings  # noqa: E402
 from core.db import get_session_factory  # noqa: E402
 from core.money import CurrencyCode, DollarRateType, to_money  # noqa: E402
 from core.months import add_months, first_day_of_month, month_bounds  # noqa: E402
+from modules.budgets.models import CATEGORY_BUDGET_SCOPE, GLOBAL_BUDGET_SCOPE  # noqa: E402
 from modules.movements.models import IncomeType  # noqa: E402
 from modules.rates.models import DOLARAPI_PROVIDER_NAME  # noqa: E402
 from modules.settings.models import (  # noqa: E402
@@ -62,6 +63,7 @@ DEMO_HISTORY_MONTHS = 8  # M-7 .. M0 (current month)
 DATA_TABLES: tuple[str, ...] = (
     "viaje_items",
     "viajes",
+    "presupuestos",
     "gastos_variables",
     "gastos_fijos",
     "compras_cuotas",
@@ -163,6 +165,13 @@ class DemoTripRow:
 
 
 @dataclass(frozen=True, slots=True)
+class DemoBudgetRow:
+    categoria: str | None
+    monto: Decimal
+    moneda: CurrencyCode
+
+
+@dataclass(frozen=True, slots=True)
 class DemoDataset:
     reference_date: date
     rates: tuple[DemoRateRow, ...]
@@ -171,6 +180,7 @@ class DemoDataset:
     fixed_expenses: tuple[DemoFixedExpenseRow, ...]
     installments: tuple[DemoInstallmentRow, ...]
     trips: tuple[DemoTripRow, ...]
+    budgets: tuple[DemoBudgetRow, ...]
 
 
 def _last_day_of_month(month_start: date) -> date:
@@ -488,6 +498,17 @@ def _build_trips(current_month: date) -> tuple[DemoTripRow, ...]:
     )
 
 
+def _build_budgets() -> tuple[DemoBudgetRow, ...]:
+    """Build synthetic global and category caps covering ARS, USD, and alert thresholds."""
+    return (
+        DemoBudgetRow(None, Decimal("1850000.00"), "ARS"),
+        DemoBudgetRow("Comida", Decimal("320000.00"), "ARS"),
+        DemoBudgetRow("Salidas y ocio", Decimal("100000.00"), "ARS"),
+        DemoBudgetRow("Compras", Decimal("150000.00"), "ARS"),
+        DemoBudgetRow("Suscripciones", Decimal("20.00"), "USD"),
+    )
+
+
 def build_demo_dataset(reference_date: date | None = None) -> DemoDataset:
     """Build a deterministic 8-month synthetic dataset anchored on `reference_date` (ART)."""
     ref = reference_date if reference_date is not None else today_art()
@@ -500,6 +521,7 @@ def build_demo_dataset(reference_date: date | None = None) -> DemoDataset:
         fixed_expenses=_build_fixed_expenses(current_month),
         installments=_build_installments(current_month),
         trips=_build_trips(current_month),
+        budgets=_build_budgets(),
     )
 
 
@@ -695,6 +717,23 @@ def _insert_dataset(
                 for item in trip.items
             ],
         )
+    session.execute(
+        text(
+            "INSERT INTO negocio.presupuestos "
+            "(alcance, categoria_id, monto, moneda, updated_at) "
+            "VALUES (:alcance, :categoria_id, :monto, :moneda, :updated_at)"
+        ),
+        [
+            {
+                "alcance": GLOBAL_BUDGET_SCOPE if b.categoria is None else CATEGORY_BUDGET_SCOPE,
+                "categoria_id": None if b.categoria is None else category_ids[b.categoria],
+                "monto": b.monto,
+                "moneda": b.moneda,
+                "updated_at": timestamp,
+            }
+            for b in dataset.budgets
+        ],
+    )
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -751,7 +790,8 @@ def _print_summary(dataset: DemoDataset, *, target_label: str, mode_label: str) 
         f"gastos_fijos={len(dataset.fixed_expenses)}, "
         f"compras_cuotas={len(dataset.installments)}, "
         f"viajes={len(dataset.trips)}, "
-        f"viaje_items={trip_items_count}"
+        f"viaje_items={trip_items_count}, "
+        f"presupuestos={len(dataset.budgets)}"
     )
 
 

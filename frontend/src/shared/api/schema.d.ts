@@ -194,6 +194,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active global and per-category monthly budgets */
+        get: operations["list_budgets_api_v1_budgets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/global": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create or update the global monthly spending cap */
+        put: operations["upsert_global_budget_api_v1_budgets_global_put"];
+        post?: never;
+        /** Remove the global monthly spending cap */
+        delete: operations["delete_global_budget_api_v1_budgets_global_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/categories/{categoria_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Create or update the monthly spending cap for an active category */
+        put: operations["upsert_category_budget_api_v1_budgets_categories__categoria_id__put"];
+        post?: never;
+        /** Remove the monthly spending cap for a category */
+        delete: operations["delete_category_budget_api_v1_budgets_categories__categoria_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evaluate monthly spending caps, alert thresholds, and month-end projections */
+        get: operations["get_monthly_budget_status_api_v1_budgets_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/categories": {
         parameters: {
             query?: never;
@@ -556,6 +626,53 @@ export interface components {
             expires_in: number;
         };
         /**
+         * BudgetConfigListResponse
+         * @description Complete active budget configuration (optional global cap + per-category caps).
+         */
+        BudgetConfigListResponse: {
+            global_budget: components["schemas"]["BudgetConfigResponse"] | null;
+            /** Category Budgets */
+            category_budgets: components["schemas"]["CategoryBudgetConfigResponse"][];
+        };
+        /**
+         * BudgetConfigResponse
+         * @description Persisted global monthly spending cap configuration.
+         */
+        BudgetConfigResponse: {
+            /** Id Presupuesto */
+            id_presupuesto: number;
+            /** Monto */
+            monto: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * BudgetUpsertRequest
+         * @description Payload submitted to `PUT /api/v1/budgets/global` or `/categories/{categoria_id}`.
+         */
+        BudgetUpsertRequest: {
+            /**
+             * Monto
+             * @description Strictly positive monthly cap as decimal string or integer (max 2 decimals).
+             */
+            monto: number | string;
+            /**
+             * Moneda
+             * @description Currency of the spending cap (`ARS` by default, or `USD`).
+             * @default ARS
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+        };
+        /**
          * CategoryBreakdownResponse
          * @description Expenses grouped by category for a month or year range.
          */
@@ -585,6 +702,84 @@ export interface components {
             total_ars_eq: string | null;
             /** Items */
             items: components["schemas"]["CategoryExpenseItemResponse"][];
+        };
+        /**
+         * CategoryBudgetConfigResponse
+         * @description Persisted monthly spending cap configuration for a single expense category.
+         */
+        CategoryBudgetConfigResponse: {
+            /** Id Presupuesto */
+            id_presupuesto: number;
+            /** Categoria Id */
+            categoria_id: number;
+            /** Categoria Nombre */
+            categoria_nombre: string;
+            /** Categoria Activa */
+            categoria_activa: boolean;
+            /** Monto */
+            monto: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CategoryBudgetStatusResponse
+         * @description Live monthly progress and projection for one budgeted expense category.
+         */
+        CategoryBudgetStatusResponse: {
+            /** Id Presupuesto */
+            id_presupuesto: number;
+            /** Monto Tope */
+            monto_tope: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /** Tope Ars Eq */
+            tope_ars_eq: string | null;
+            /** Tope Usd Eq */
+            tope_usd_eq: string | null;
+            /** Gastado Ars */
+            gastado_ars: string;
+            /** Gastado Usd */
+            gastado_usd: string;
+            /** Gastado Ars Eq */
+            gastado_ars_eq: string | null;
+            /** Comprometido Ars Eq */
+            comprometido_ars_eq: string | null;
+            /** Variables Ars */
+            variables_ars: string;
+            /** Restante Ars Eq */
+            restante_ars_eq: string | null;
+            /** Porcentaje Usado */
+            porcentaje_usado: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "ok" | "warning" | "exceeded" | "unavailable";
+            /** Proyeccion Cierre Ars Eq */
+            proyeccion_cierre_ars_eq: string | null;
+            /** Proyeccion Porcentaje */
+            proyeccion_porcentaje: string | null;
+            /** Proyeccion Excede Tope */
+            proyeccion_excede_tope: boolean | null;
+            /** Margen Diario Ars Eq */
+            margen_diario_ars_eq: string | null;
+            /** Categoria Id */
+            categoria_id: number;
+            /** Categoria Nombre */
+            categoria_nombre: string;
+            /** Categoria Activa */
+            categoria_activa: boolean;
         };
         /**
          * CategoryCreateRequest
@@ -808,6 +1003,52 @@ export interface components {
             months: number;
             /** Items */
             items: components["schemas"]["FutureCalendarMonthResponse"][];
+        };
+        /**
+         * GlobalBudgetStatusResponse
+         * @description Live monthly progress, projection, and daily allowance for the global spending cap.
+         */
+        GlobalBudgetStatusResponse: {
+            /** Id Presupuesto */
+            id_presupuesto: number;
+            /** Monto Tope */
+            monto_tope: string;
+            /**
+             * Moneda
+             * @enum {string}
+             */
+            moneda: "ARS" | "USD";
+            /** Tope Ars Eq */
+            tope_ars_eq: string | null;
+            /** Tope Usd Eq */
+            tope_usd_eq: string | null;
+            /** Gastado Ars */
+            gastado_ars: string;
+            /** Gastado Usd */
+            gastado_usd: string;
+            /** Gastado Ars Eq */
+            gastado_ars_eq: string | null;
+            /** Comprometido Ars Eq */
+            comprometido_ars_eq: string | null;
+            /** Variables Ars */
+            variables_ars: string;
+            /** Restante Ars Eq */
+            restante_ars_eq: string | null;
+            /** Porcentaje Usado */
+            porcentaje_usado: string | null;
+            /**
+             * Estado
+             * @enum {string}
+             */
+            estado: "ok" | "warning" | "exceeded" | "unavailable";
+            /** Proyeccion Cierre Ars Eq */
+            proyeccion_cierre_ars_eq: string | null;
+            /** Proyeccion Porcentaje */
+            proyeccion_porcentaje: string | null;
+            /** Proyeccion Excede Tope */
+            proyeccion_excede_tope: boolean | null;
+            /** Margen Diario Ars Eq */
+            margen_diario_ars_eq: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1147,6 +1388,37 @@ export interface components {
             username: string;
             /** Password */
             password: string;
+        };
+        /**
+         * MonthlyBudgetStatusResponse
+         * @description Complete live budget status for a calendar month (global cap + budgeted categories).
+         */
+        MonthlyBudgetStatusResponse: {
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /** Es Mes Actual */
+            es_mes_actual: boolean;
+            /** Dias Mes */
+            dias_mes: number;
+            /** Dias Transcurridos */
+            dias_transcurridos: number;
+            /** Dias Restantes */
+            dias_restantes: number;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            global_status: components["schemas"]["GlobalBudgetStatusResponse"] | null;
+            /** Categories */
+            categories: components["schemas"]["CategoryBudgetStatusResponse"][];
+            /** Suma Presupuestos Categorias Ars Eq */
+            suma_presupuestos_categorias_ars_eq: string | null;
         };
         /**
          * MonthlyEvolutionPointResponse
@@ -1994,6 +2266,173 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OwnerProfileResponse"];
+                };
+            };
+        };
+    };
+    list_budgets_api_v1_budgets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetConfigListResponse"];
+                };
+            };
+        };
+    };
+    upsert_global_budget_api_v1_budgets_global_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_global_budget_api_v1_budgets_global_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    upsert_category_budget_api_v1_budgets_categories__categoria_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoria_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetUpsertRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryBudgetConfigResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_category_budget_api_v1_budgets_categories__categoria_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                categoria_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_monthly_budget_status_api_v1_budgets_status_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonthlyBudgetStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
