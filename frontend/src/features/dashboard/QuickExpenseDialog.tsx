@@ -3,6 +3,12 @@ import { AlertCircle, Calendar, Loader2 } from "lucide-react";
 
 import { selectSelectableCategories, useCategoriesQuery } from "@/features/categories";
 import { DateRangeWarning, useCreateExpenseMutation } from "@/features/movements";
+import {
+  parseOptionalPaymentMethodId,
+  PaymentMethodFieldSelect,
+  selectSelectablePaymentMethods,
+  usePaymentMethodsQuery,
+} from "@/features/payment-methods";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -47,11 +53,14 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
     isError: isCategoriesError,
   } = useCategoriesQuery();
   const activeCategories = selectSelectableCategories(categories);
+  const { data: paymentMethods = [] } = usePaymentMethodsQuery();
+  const activePaymentMethods = selectSelectablePaymentMethods(paymentMethods);
   const createExpenseMutation = useCreateExpenseMutation();
 
   const amountInputRef = useRef<HTMLInputElement>(null);
   const [amountInput, setAmountInput] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(null);
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState("");
   // Keep `null` while untouched so an overnight ART rollover updates `defaultDate` automatically.
   const [customDate, setCustomDate] = useState<string | null>(null);
   const [isDateEditorOpen, setIsDateEditorOpen] = useState(false);
@@ -63,6 +72,14 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
     activeCategories.some((category) => category.id_categoria === selectedCategoryId)
       ? selectedCategoryId
       : null;
+
+  const effectiveSelectedPaymentMethodId =
+    selectedPaymentMethodId &&
+    activePaymentMethods.some(
+      (method) => String(method.id_medio_pago) === selectedPaymentMethodId,
+    )
+      ? selectedPaymentMethodId
+      : "";
 
   const dateInput = customDate ?? defaultDate;
   const isTodaySelected = dateInput === defaultDate;
@@ -103,6 +120,7 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
       await createExpenseMutation.mutateAsync({
         monto: parsedAmount.value,
         categoria_id: effectiveSelectedCategoryId,
+        medio_pago_id: parseOptionalPaymentMethodId(effectiveSelectedPaymentMethodId),
         fecha: dateInput,
         concepto: trimmedConcept.length > 0 ? trimmedConcept : null,
       });
@@ -229,6 +247,16 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
             onChange={(event) => setConceptInput(event.target.value)}
           />
         </div>
+
+        {activePaymentMethods.length > 0 && (
+          <PaymentMethodFieldSelect
+            id="quick-expense-payment-method"
+            value={effectiveSelectedPaymentMethodId}
+            onChange={setSelectedPaymentMethodId}
+            paymentMethods={activePaymentMethods}
+            disabled={createExpenseMutation.isPending}
+          />
+        )}
 
         {isDateEditorOpen && (
           <div className="space-y-2">

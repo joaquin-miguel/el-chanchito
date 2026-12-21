@@ -17,6 +17,11 @@ import {
   useCreateInstallmentMutation,
   useUpdateInstallmentMutation,
 } from "@/features/installments/queries";
+import {
+  parseOptionalPaymentMethodId,
+  PaymentMethodFieldSelect,
+  type PaymentMethod,
+} from "@/features/payment-methods";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -61,6 +66,7 @@ const FINANCING_OPTIONS: readonly { value: FinancingMode; label: string }[] = [
 interface FormValues {
   concept: string;
   categoryId: string;
+  paymentMethodId: string;
   moneda: InstallmentCurrency;
   amount: string;
   count: string;
@@ -141,6 +147,7 @@ function buildInstallmentPayload(values: FormValues): BuildResult {
     payload: {
       concepto,
       categoria_id: categoriaId,
+      medio_pago_id: parseOptionalPaymentMethodId(values.paymentMethodId),
       monto_total: parsedTotal.value,
       moneda: values.moneda,
       cant_cuotas: cantCuotas,
@@ -159,6 +166,8 @@ interface InstallmentFormDialogProps {
   defaultFirstMonth: YearMonth;
   categories: readonly Category[];
   isLoadingCategories?: boolean;
+  paymentMethods: readonly PaymentMethod[];
+  isLoadingPaymentMethods?: boolean;
 }
 
 function InstallmentFormFields({
@@ -166,9 +175,12 @@ function InstallmentFormFields({
   defaultFirstMonth,
   categories,
   isLoadingCategories,
+  paymentMethods,
+  isLoadingPaymentMethods,
   onClose,
 }: Omit<InstallmentFormDialogProps, "open" | "onOpenChange"> & {
   isLoadingCategories: boolean;
+  isLoadingPaymentMethods: boolean;
   onClose: () => void;
 }) {
   const createMutation = useCreateInstallmentMutation();
@@ -182,6 +194,7 @@ function InstallmentFormFields({
   const [values, setValues] = useState<FormValues>(() => ({
     concept: installment?.concepto ?? "",
     categoryId: installment ? String(installment.categoria_id) : "",
+    paymentMethodId: installment?.medio_pago_id != null ? String(installment.medio_pago_id) : "",
     moneda: installment?.moneda ?? "ARS",
     amount: installment ? formatMoneyForInput(installment.monto_total) : "",
     count: installment ? String(installment.cant_cuotas) : "3",
@@ -326,6 +339,16 @@ function InstallmentFormFields({
         </div>
       </div>
 
+      <PaymentMethodFieldSelect
+        id="installment-payment-method"
+        value={values.paymentMethodId}
+        onChange={(value) => updateField("paymentMethodId", value)}
+        paymentMethods={paymentMethods}
+        currentPaymentMethodId={installment?.medio_pago_id}
+        disabled={isSubmitting}
+        isLoading={isLoadingPaymentMethods}
+      />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="installment-first-month">Primera cuota</Label>
@@ -448,7 +471,7 @@ function InstallmentFormFields({
         <Button
           type="submit"
           variant={isEditing ? "default" : "expense"}
-          disabled={isSubmitting || isLoadingCategories}
+          disabled={isSubmitting || isLoadingCategories || isLoadingPaymentMethods}
         >
           {isSubmitting ? (
             <>
@@ -473,6 +496,8 @@ export function InstallmentFormDialog({
   defaultFirstMonth,
   categories,
   isLoadingCategories = false,
+  paymentMethods,
+  isLoadingPaymentMethods = false,
 }: InstallmentFormDialogProps) {
   const formKey = installment
     ? `edit-installment-${installment.id_cuota}`
@@ -497,6 +522,8 @@ export function InstallmentFormDialog({
             defaultFirstMonth={defaultFirstMonth}
             categories={categories}
             isLoadingCategories={isLoadingCategories}
+            paymentMethods={paymentMethods}
+            isLoadingPaymentMethods={isLoadingPaymentMethods}
             onClose={() => onOpenChange(false)}
           />
         )}

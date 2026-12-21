@@ -17,6 +17,12 @@ import {
   useExpensesQuery,
   useIncomesQuery,
 } from "@/features/movements/queries";
+import {
+  buildPaymentMethodLabelMap,
+  parsePaymentMethodFilter,
+  PaymentMethodFilterSelect,
+  usePaymentMethodsQuery,
+} from "@/features/payment-methods";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { Button } from "@/shared/components/ui/button";
@@ -45,6 +51,7 @@ export function MovementsPage() {
   const [activeTab, setActiveTab] = useState<ActiveTab>("expenses");
 
   const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
   const [incomeTypeFilter, setIncomeTypeFilter] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -55,14 +62,22 @@ export function MovementsPage() {
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
 
   const selectedCategoryId = categoryFilter ? Number.parseInt(categoryFilter, 10) : undefined;
+  const parsedPaymentMethodFilter = parsePaymentMethodFilter(paymentMethodFilter);
 
   const categoriesQuery = useCategoriesQuery();
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+  const paymentMethodsQuery = usePaymentMethodsQuery();
+  const paymentMethods = useMemo(
+    () => paymentMethodsQuery.data ?? [],
+    [paymentMethodsQuery.data],
+  );
 
   const expensesQuery = useExpensesQuery({
     year: selectedMonth.year,
     month: selectedMonth.month,
     categoriaId: selectedCategoryId,
+    medioPagoId: parsedPaymentMethodFilter.medioPagoId,
+    sinMedioPago: parsedPaymentMethodFilter.sinMedioPago,
   });
   const incomesQuery = useIncomesQuery({
     year: selectedMonth.year,
@@ -76,6 +91,10 @@ export function MovementsPage() {
     () => new Map(categories.map((category) => [category.id_categoria, category.nombre])),
     [categories],
   );
+  const paymentMethodLabelById = useMemo(
+    () => buildPaymentMethodLabelMap(paymentMethods),
+    [paymentMethods],
+  );
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
 
@@ -87,9 +106,17 @@ export function MovementsPage() {
     return items.filter((expense) => {
       const concept = (expense.concepto ?? "").toLowerCase();
       const categoryName = (categoryNameById.get(expense.categoria_id) ?? "").toLowerCase();
-      return concept.includes(normalizedSearch) || categoryName.includes(normalizedSearch);
+      const methodLabel =
+        expense.medio_pago_id !== null
+          ? (paymentMethodLabelById.get(expense.medio_pago_id) ?? "").toLowerCase()
+          : "";
+      return (
+        concept.includes(normalizedSearch) ||
+        categoryName.includes(normalizedSearch) ||
+        methodLabel.includes(normalizedSearch)
+      );
     });
-  }, [expensesQuery.data, normalizedSearch, categoryNameById]);
+  }, [expensesQuery.data, normalizedSearch, categoryNameById, paymentMethodLabelById]);
 
   const filteredIncomes = useMemo(() => {
     const items = incomesQuery.data ?? [];
@@ -180,11 +207,12 @@ export function MovementsPage() {
 
   const hasActiveFilters =
     activeTab === "expenses"
-      ? Boolean(categoryFilter || normalizedSearch)
+      ? Boolean(categoryFilter || paymentMethodFilter || normalizedSearch)
       : Boolean(incomeTypeFilter || normalizedSearch);
 
   function resetFilters(): void {
     setCategoryFilter("");
+    setPaymentMethodFilter("");
     setIncomeTypeFilter("");
     setSearchTerm("");
   }
@@ -216,6 +244,18 @@ export function MovementsPage() {
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>No se pudieron cargar las categorías. Los nombres pueden figurar incompletos.</span>
+        </div>
+      )}
+
+      {paymentMethodsQuery.isError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            No se pudieron cargar los medios de pago. Los nombres pueden figurar incompletos.
+          </span>
         </div>
       )}
 
@@ -273,19 +313,28 @@ export function MovementsPage() {
         <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
             {activeTab === "expenses" ? (
-              <Select
-                aria-label="Filtrar por categoría"
-                value={categoryFilter}
-                onChange={(event) => setCategoryFilter(event.target.value)}
-                className="sm:w-52"
-              >
-                <option value="">Todas las categorías</option>
-                {categories.map((category) => (
-                  <option key={category.id_categoria} value={category.id_categoria}>
-                    {formatCategoryOptionLabel(category)}
-                  </option>
-                ))}
-              </Select>
+              <>
+                <Select
+                  aria-label="Filtrar por categoría"
+                  value={categoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
+                  className="sm:w-48"
+                >
+                  <option value="">Todas las categorías</option>
+                  {categories.map((category) => (
+                    <option key={category.id_categoria} value={category.id_categoria}>
+                      {formatCategoryOptionLabel(category)}
+                    </option>
+                  ))}
+                </Select>
+
+                <PaymentMethodFilterSelect
+                  value={paymentMethodFilter}
+                  onChange={setPaymentMethodFilter}
+                  paymentMethods={paymentMethods}
+                  className="sm:w-48"
+                />
+              </>
             ) : (
               <Select
                 aria-label="Filtrar por tipo de ingreso"
@@ -361,6 +410,7 @@ export function MovementsPage() {
         <ExpensesList
           expenses={filteredExpenses}
           categoryNameById={categoryNameById}
+          paymentMethodLabelById={paymentMethodLabelById}
           isLoading={expensesQuery.isLoading}
           isError={expensesQuery.isError}
           monthLabel={monthLabel}
@@ -388,6 +438,8 @@ export function MovementsPage() {
         defaultDate={defaultNewMovementDate}
         categories={categories}
         isLoadingCategories={categoriesQuery.isLoading}
+        paymentMethods={paymentMethods}
+        isLoadingPaymentMethods={paymentMethodsQuery.isLoading}
       />
 
       <IncomeFormDialog

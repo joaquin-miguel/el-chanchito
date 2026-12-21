@@ -12,6 +12,12 @@ import {
   useFutureCalendarQuery,
   useInstallmentsQuery,
 } from "@/features/installments/queries";
+import {
+  buildPaymentMethodLabelMap,
+  parsePaymentMethodFilter,
+  PaymentMethodFilterSelect,
+  usePaymentMethodsQuery,
+} from "@/features/payment-methods";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { Button } from "@/shared/components/ui/button";
@@ -48,6 +54,7 @@ export function InstallmentsPanel({
   const [viewMode, setViewMode] = useState<InstallmentsView>("active");
   const [calendarHorizon, setCalendarHorizon] = useState<number>(12);
   const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
 
   const [editingItem, setEditingItem] = useState<Installment | null>(null);
@@ -55,11 +62,21 @@ export function InstallmentsPanel({
   const [deleteTarget, setDeleteTarget] = useState<Installment | null>(null);
 
   const selectedCategoryId = categoryFilter ? Number.parseInt(categoryFilter, 10) : undefined;
+  const parsedPaymentMethodFilter = parsePaymentMethodFilter(paymentMethodFilter);
   const categoriesQuery = useCategoriesQuery();
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
   const categoryNameById = useMemo(
     () => new Map(categories.map((cat) => [cat.id_categoria, cat.nombre])),
     [categories],
+  );
+  const paymentMethodsQuery = usePaymentMethodsQuery();
+  const paymentMethods = useMemo(
+    () => paymentMethodsQuery.data ?? [],
+    [paymentMethodsQuery.data],
+  );
+  const paymentMethodLabelById = useMemo(
+    () => buildPaymentMethodLabelMap(paymentMethods),
+    [paymentMethods],
   );
 
   const listQuery = useInstallmentsQuery(
@@ -67,6 +84,8 @@ export function InstallmentsPanel({
       year: selectedMonth.year,
       month: selectedMonth.month,
       categoriaId: selectedCategoryId,
+      medioPagoId: parsedPaymentMethodFilter.medioPagoId,
+      sinMedioPago: parsedPaymentMethodFilter.sinMedioPago,
       includeAll: viewMode === "all",
     },
     { enabled: viewMode !== "calendar" },
@@ -78,6 +97,8 @@ export function InstallmentsPanel({
       month: selectedMonth.month,
       months: calendarHorizon,
       categoriaId: selectedCategoryId,
+      medioPagoId: parsedPaymentMethodFilter.medioPagoId,
+      sinMedioPago: parsedPaymentMethodFilter.sinMedioPago,
     },
     { enabled: viewMode === "calendar" },
   );
@@ -92,12 +113,17 @@ export function InstallmentsPanel({
     }
     return items.filter((item) => {
       const categoryName = (categoryNameById.get(item.categoria_id) ?? "").toLowerCase();
+      const methodLabel =
+        item.medio_pago_id !== null
+          ? (paymentMethodLabelById.get(item.medio_pago_id) ?? "").toLowerCase()
+          : "";
       return (
         item.concepto.toLowerCase().includes(normalizedSearch) ||
-        categoryName.includes(normalizedSearch)
+        categoryName.includes(normalizedSearch) ||
+        methodLabel.includes(normalizedSearch)
       );
     });
-  }, [listQuery.data, normalizedSearch, categoryNameById]);
+  }, [listQuery.data, normalizedSearch, categoryNameById, paymentMethodLabelById]);
 
   const monthlyTotals = useMemo(
     () =>
@@ -111,7 +137,9 @@ export function InstallmentsPanel({
 
   const monthLabel = formatMonthLabel(selectedMonth);
   const hasActiveFilters =
-    viewMode === "calendar" ? Boolean(categoryFilter) : Boolean(categoryFilter || normalizedSearch);
+    viewMode === "calendar"
+      ? Boolean(categoryFilter || paymentMethodFilter)
+      : Boolean(categoryFilter || paymentMethodFilter || normalizedSearch);
   const formDialogOpen = createDialogOpen || editingItem !== null;
 
   function openEditForm(item: Installment): void {
@@ -135,6 +163,18 @@ export function InstallmentsPanel({
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>No se pudieron cargar las categorías. Los nombres pueden figurar incompletos.</span>
+        </div>
+      )}
+
+      {paymentMethodsQuery.isError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            No se pudieron cargar los medios de pago. Los nombres pueden figurar incompletos.
+          </span>
         </div>
       )}
 
@@ -179,7 +219,7 @@ export function InstallmentsPanel({
               aria-label="Filtrar por categoría"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="sm:w-48"
+              className="sm:w-44"
             >
               <option value="">Todas las categorías</option>
               {categories.map((cat) => (
@@ -188,6 +228,13 @@ export function InstallmentsPanel({
                 </option>
               ))}
             </Select>
+
+            <PaymentMethodFilterSelect
+              value={paymentMethodFilter}
+              onChange={setPaymentMethodFilter}
+              paymentMethods={paymentMethods}
+              className="sm:w-48"
+            />
 
             {viewMode === "calendar" ? (
               <Select
@@ -224,6 +271,7 @@ export function InstallmentsPanel({
                 size="sm"
                 onClick={() => {
                   setCategoryFilter("");
+                  setPaymentMethodFilter("");
                   setSearchTerm("");
                 }}
               >
@@ -275,6 +323,7 @@ export function InstallmentsPanel({
         <InstallmentsList
           items={filteredItems}
           categoryNameById={categoryNameById}
+          paymentMethodLabelById={paymentMethodLabelById}
           isLoading={listQuery.isLoading}
           isError={listQuery.isError}
           mode={viewMode}
@@ -293,6 +342,8 @@ export function InstallmentsPanel({
         defaultFirstMonth={selectedMonth}
         categories={categories}
         isLoadingCategories={categoriesQuery.isLoading}
+        paymentMethods={paymentMethods}
+        isLoadingPaymentMethods={paymentMethodsQuery.isLoading}
       />
 
       <InstallmentScheduleDialog

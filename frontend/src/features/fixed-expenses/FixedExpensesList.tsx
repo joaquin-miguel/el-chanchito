@@ -13,6 +13,7 @@ import {
   type FixedExpense,
   type VigenciaStatus,
 } from "@/features/fixed-expenses/api";
+import { PaymentMethodBadge } from "@/features/payment-methods";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { formatDisplayDate } from "@/shared/lib/dates";
@@ -21,6 +22,7 @@ import { formatMoney } from "@/shared/lib/money";
 interface FixedExpensesListProps {
   items: readonly FixedExpense[];
   categoryNameById: ReadonlyMap<number, string>;
+  paymentMethodLabelById: ReadonlyMap<number, string>;
   todayIso: string;
   isLoading: boolean;
   isError: boolean;
@@ -65,6 +67,7 @@ function VigenciaStatusBadge({ status }: { status: VigenciaStatus }) {
 export function FixedExpensesList({
   items,
   categoryNameById,
+  paymentMethodLabelById,
   todayIso,
   isLoading,
   isError,
@@ -153,9 +156,15 @@ export function FixedExpensesList({
                       {item.concepto}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                        {categoryName}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                          {categoryName}
+                        </span>
+                        <PaymentMethodBadge
+                          paymentMethodId={item.medio_pago_id}
+                          labelById={paymentMethodLabelById}
+                        />
+                      </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3 tabular-nums text-muted-foreground">
                       {formatVigenciaLabel(item)}
@@ -247,6 +256,10 @@ export function FixedExpensesList({
                       <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                         {categoryName}
                       </span>
+                      <PaymentMethodBadge
+                        paymentMethodId={item.medio_pago_id}
+                        labelById={paymentMethodLabelById}
+                      />
                       <VigenciaStatusBadge status={status} />
                     </div>
                     <p className="truncate text-sm font-medium text-foreground">{item.concepto}</p>

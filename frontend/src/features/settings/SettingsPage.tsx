@@ -4,6 +4,7 @@ import { useLocation } from "react-router-dom";
 
 import { BudgetsManagerCard } from "@/features/budgets/BudgetsManagerCard";
 import { CategoriesManagerCard } from "@/features/categories/CategoriesManagerCard";
+import { PaymentMethodsManagerCard } from "@/features/payment-methods";
 import {
   DOLLAR_RATE_LABELS,
   RATE_SOURCE_LABELS,
@@ -446,6 +447,8 @@ export function SettingsPage() {
       </Card>
 
       <BudgetsManagerCard />
+
+      <PaymentMethodsManagerCard />
 
       <CategoriesManagerCard />
     </div>

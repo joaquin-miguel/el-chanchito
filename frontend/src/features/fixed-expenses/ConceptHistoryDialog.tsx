@@ -5,6 +5,7 @@ import {
   type FixedExpense,
   type VigenciaStatus,
 } from "@/features/fixed-expenses/api";
+import { PaymentMethodBadge } from "@/features/payment-methods";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ interface ConceptHistoryDialogProps {
   concepto: string | null;
   versions: readonly FixedExpense[];
   categoryNameById: ReadonlyMap<number, string>;
+  paymentMethodLabelById: ReadonlyMap<number, string>;
   todayIso: string;
   isLoading: boolean;
   isError: boolean;
@@ -67,6 +69,7 @@ export function ConceptHistoryDialog({
   concepto,
   versions,
   categoryNameById,
+  paymentMethodLabelById,
   todayIso,
   isLoading,
   isError,
@@ -146,6 +149,10 @@ export function ConceptHistoryDialog({
                           <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                             {categoryName}
                           </span>
+                          <PaymentMethodBadge
+                            paymentMethodId={version.medio_pago_id}
+                            labelById={paymentMethodLabelById}
+                          />
                         </div>
                         <p className="text-xs tabular-nums text-muted-foreground">
                           {formatRange(version)}
