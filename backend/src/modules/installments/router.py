@@ -41,6 +41,7 @@ def _serialize_installment(view: service.InstallmentView) -> InstallmentResponse
         id_cuota=purchase.id_cuota,
         concepto=purchase.concepto,
         categoria_id=purchase.categoria_id,
+        medio_pago_id=purchase.medio_pago_id,
         monto_total=purchase.monto_total,
         moneda=validate_currency(purchase.moneda),
         cant_cuotas=purchase.cant_cuotas,
@@ -73,6 +74,7 @@ def list_installments(
     year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
+    medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
     include_all: Annotated[bool, Query()] = False,
 ) -> list[InstallmentResponse]:
     views = service.list_installments(
@@ -80,6 +82,7 @@ def list_installments(
         year=year,
         month=month,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
         include_all=include_all,
     )
     return [_serialize_installment(view) for view in views]
@@ -99,6 +102,7 @@ def get_future_calendar(
         Query(ge=MIN_CALENDAR_HORIZON_MONTHS, le=MAX_CALENDAR_HORIZON_MONTHS),
     ] = DEFAULT_CALENDAR_HORIZON_MONTHS,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
+    medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
 ) -> FutureCalendarResponse:
     start_month, horizon, items = service.get_future_calendar(
         db,
@@ -106,6 +110,7 @@ def get_future_calendar(
         month=month,
         months=months,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
     )
     return FutureCalendarResponse(
         start_month=start_month,
@@ -169,6 +174,7 @@ def create_installment(
         db,
         concepto=payload.concepto,
         categoria_id=payload.categoria_id,
+        medio_pago_id=payload.medio_pago_id,
         monto_total=payload.monto_total,
         moneda=payload.moneda,
         cant_cuotas=payload.cant_cuotas,
@@ -196,6 +202,7 @@ def update_installment(
         installment_id=id_cuota,
         concepto=payload.concepto if "concepto" in provided else UNSET,
         categoria_id=payload.categoria_id if "categoria_id" in provided else UNSET,
+        medio_pago_id=payload.medio_pago_id if "medio_pago_id" in provided else UNSET,
         monto_total=payload.monto_total if "monto_total" in provided else UNSET,
         moneda=payload.moneda if "moneda" in provided else UNSET,
         cant_cuotas=payload.cant_cuotas if "cant_cuotas" in provided else UNSET,

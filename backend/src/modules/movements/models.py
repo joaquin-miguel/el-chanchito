@@ -59,6 +59,7 @@ class VariableExpense(Base):
         CheckConstraint("monto > 0", name="monto_positive"),
         Index("ix_gastos_variables_fecha", "fecha"),
         Index("ix_gastos_variables_categoria_id", "categoria_id"),
+        Index("ix_gastos_variables_medio_pago_id", "medio_pago_id"),
     )
 
     id_gasto_variable: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -73,6 +74,13 @@ class VariableExpense(Base):
         # String FK target avoids importing `modules.categories.models` (strict modularity).
         ForeignKey(f"{BUSINESS_SCHEMA}.categorias.id_categoria", ondelete="RESTRICT"),
         nullable=False,
+    )
+    medio_pago_id: Mapped[int | None] = mapped_column(
+        Integer,
+        # String FK target avoids importing `modules.payment_methods.models` (strict modularity).
+        ForeignKey(f"{BUSINESS_SCHEMA}.medios_pago.id_medio_pago", ondelete="RESTRICT"),
+        nullable=True,
+        default=None,
     )
     monto: Mapped[Decimal] = mapped_column(
         Numeric(MONEY_PRECISION, MONEY_SCALE),

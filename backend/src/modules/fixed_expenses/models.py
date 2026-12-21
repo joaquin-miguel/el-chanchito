@@ -52,6 +52,7 @@ class FixedExpense(Base):
             name=OVERLAP_CONSTRAINT_NAME,
         ),
         Index("ix_gastos_fijos_categoria_id", "categoria_id"),
+        Index("ix_gastos_fijos_medio_pago_id", "medio_pago_id"),
         Index("ix_gastos_fijos_vigencia", "vigente_desde", "vigente_hasta"),
     )
 
@@ -62,6 +63,13 @@ class FixedExpense(Base):
         # String FK target avoids importing `modules.categories.models` (strict modularity).
         ForeignKey(f"{BUSINESS_SCHEMA}.categorias.id_categoria", ondelete="RESTRICT"),
         nullable=False,
+    )
+    medio_pago_id: Mapped[int | None] = mapped_column(
+        Integer,
+        # String FK target avoids importing `modules.payment_methods.models` (strict modularity).
+        ForeignKey(f"{BUSINESS_SCHEMA}.medios_pago.id_medio_pago", ondelete="RESTRICT"),
+        nullable=True,
+        default=None,
     )
     monto: Mapped[Decimal] = mapped_column(
         Numeric(MONEY_PRECISION, MONEY_SCALE),

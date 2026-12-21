@@ -12,6 +12,7 @@ from modules.categories.router import categories_router
 from modules.fixed_expenses.router import fixed_expenses_router
 from modules.installments.router import installments_router
 from modules.movements.router import movements_router
+from modules.payment_methods.router import payment_methods_router
 from modules.rates.router import rates_router
 from modules.settings.router import settings_router
 from modules.telegram.router import telegram_router
@@ -39,6 +40,7 @@ def build_api_v1_router() -> APIRouter:
     protected_router.include_router(fixed_expenses_router)
     protected_router.include_router(installments_router)
     protected_router.include_router(movements_router)
+    protected_router.include_router(payment_methods_router)
     protected_router.include_router(rates_router)
     protected_router.include_router(settings_router)
     protected_router.include_router(trips_router)

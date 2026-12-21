@@ -17,6 +17,7 @@ def list_effective_fixed_expenses_for_month(
     month_start: date,
     next_month_start: date,
     categoria_id: int | None = None,
+    medio_pago_id: int | None = None,
 ) -> list[FixedExpense]:
     """Return one effective version per concept active in `[month_start, next_month_start)`.
 
@@ -46,6 +47,8 @@ def list_effective_fixed_expenses_for_month(
     )
     if categoria_id is not None:
         stmt = stmt.where(FixedExpense.categoria_id == categoria_id)
+    if medio_pago_id is not None:
+        stmt = stmt.where(FixedExpense.medio_pago_id == medio_pago_id)
     stmt = stmt.order_by(func.lower(FixedExpense.concepto), FixedExpense.id_gasto_fijo.asc())
     return list(session.scalars(stmt).all())
 
@@ -54,11 +57,14 @@ def list_all_fixed_expenses(
     session: Session,
     *,
     categoria_id: int | None = None,
+    medio_pago_id: int | None = None,
 ) -> list[FixedExpense]:
     """Return all fixed expense versions grouped by concept, newest version first."""
     stmt = select(FixedExpense)
     if categoria_id is not None:
         stmt = stmt.where(FixedExpense.categoria_id == categoria_id)
+    if medio_pago_id is not None:
+        stmt = stmt.where(FixedExpense.medio_pago_id == medio_pago_id)
     stmt = stmt.order_by(
         func.lower(FixedExpense.concepto).asc(),
         FixedExpense.vigente_desde.desc(),
@@ -130,11 +136,13 @@ def create_fixed_expense(
     moneda: FixedExpenseCurrency,
     vigente_desde: date,
     vigente_hasta: date | None,
+    medio_pago_id: int | None = None,
 ) -> FixedExpense:
     """Stage a new fixed expense version and flush so PK, FK, and GiST exclusion checks run."""
     fixed_expense = FixedExpense(
         concepto=concepto,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
         monto=monto,
         moneda=moneda,
         vigente_desde=vigente_desde,

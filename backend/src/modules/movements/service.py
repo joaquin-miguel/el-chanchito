@@ -27,6 +27,7 @@ from modules.movements.models import (
     IncomeType,
     VariableExpense,
 )
+from modules.payment_methods import service as payment_methods_service
 
 
 def _normalize_required_concept(raw_concept: str) -> str:
@@ -184,14 +185,16 @@ def list_variable_expenses(
     year: int | None = None,
     month: int | None = None,
     categoria_id: int | None = None,
+    medio_pago_id: int | None = None,
 ) -> list[VariableExpense]:
-    """List variable expenses for a month (default current ART month), optionally by category."""
+    """List variable expenses for a month (default current ART month), optionally filtered."""
     start_date, end_date = resolve_month_bounds(year, month)
     return repository.list_variable_expenses_by_date_range(
         session,
         start_date=start_date,
         end_date=end_date,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
     )
 
 
@@ -202,6 +205,7 @@ def create_variable_expense(
     monto: MoneyInput,
     fecha: date | None = None,
     concepto: str | None = None,
+    medio_pago_id: int | None = None,
 ) -> VariableExpense:
     """Create a validated variable expense; defaults `fecha` to today in Argentina time."""
     validated_amount = validate_positive_money(monto)
@@ -212,8 +216,13 @@ def create_variable_expense(
         else clock.today_art()
     )
 
-    # Cross-module active-category check strictly through `categories.service`.
+    # Cross-module active checks strictly through each module's public `service`.
     categories_service.ensure_category_active(session, category_id=categoria_id)
+    if medio_pago_id is not None:
+        payment_methods_service.ensure_payment_method_active(
+            session,
+            payment_method_id=medio_pago_id,
+        )
 
     try:
         expense = repository.create_variable_expense(
@@ -222,10 +231,11 @@ def create_variable_expense(
             concepto=normalized_concept,
             categoria_id=categoria_id,
             monto=validated_amount,
+            medio_pago_id=medio_pago_id,
         )
         session.commit()
     except IntegrityError as exc:
-        # Defensive guard against concurrent category removal or unexpected DB constraint failure.
+        # Defensive guard against concurrent reference changes or unexpected DB constraint failure.
         session.rollback()
         raise ValidationDomainError(
             "Unable to save variable expense due to a database constraint.",
@@ -242,9 +252,10 @@ def update_variable_expense(
     fecha: date | None | UnsetType = UNSET,
     concepto: str | None | UnsetType = UNSET,
     categoria_id: int | None | UnsetType = UNSET,
+    medio_pago_id: int | None | UnsetType = UNSET,
     monto: MoneyInput | None | UnsetType = UNSET,
 ) -> VariableExpense:
-    """Partially update a variable expense; explicit `concepto=None` clears the optional concept."""
+    """Partially update a variable expense; explicit `None` clears nullable fields."""
     expense = repository.get_variable_expense_by_id(session, expense_id=expense_id)
     if expense is None:
         raise NotFoundError(
@@ -269,6 +280,15 @@ def update_variable_expense(
         if resolved_category_id != expense.categoria_id:
             categories_service.ensure_category_active(session, category_id=resolved_category_id)
         expense.categoria_id = resolved_category_id
+        has_changes = True
+
+    if not isinstance(medio_pago_id, UnsetType):
+        if medio_pago_id is not None and medio_pago_id != expense.medio_pago_id:
+            payment_methods_service.ensure_payment_method_active(
+                session,
+                payment_method_id=medio_pago_id,
+            )
+        expense.medio_pago_id = medio_pago_id
         has_changes = True
 
     if not isinstance(monto, UnsetType):

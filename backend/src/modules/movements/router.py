@@ -107,12 +107,14 @@ def list_variable_expenses(
     year: Annotated[int | None, Query(ge=MIN_MOVEMENT_YEAR, le=MAX_MOVEMENT_YEAR)] = None,
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
+    medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
 ) -> list[VariableExpenseResponse]:
     expenses = service.list_variable_expenses(
         db,
         year=year,
         month=month,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
     )
     return [VariableExpenseResponse.model_validate(expense) for expense in expenses]
 
@@ -132,6 +134,7 @@ def create_variable_expense(
         fecha=payload.fecha,
         concepto=payload.concepto,
         categoria_id=payload.categoria_id,
+        medio_pago_id=payload.medio_pago_id,
         monto=payload.monto,
     )
     return VariableExpenseResponse.model_validate(expense)
@@ -154,6 +157,7 @@ def update_variable_expense(
         fecha=payload.fecha if "fecha" in provided else UNSET,
         concepto=payload.concepto if "concepto" in provided else UNSET,
         categoria_id=payload.categoria_id if "categoria_id" in provided else UNSET,
+        medio_pago_id=payload.medio_pago_id if "medio_pago_id" in provided else UNSET,
         monto=payload.monto if "monto" in provided else UNSET,
     )
     return VariableExpenseResponse.model_validate(expense)

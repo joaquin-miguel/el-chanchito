@@ -72,14 +72,17 @@ def list_variable_expenses_by_date_range(
     start_date: date,
     end_date: date,
     categoria_id: int | None = None,
+    medio_pago_id: int | None = None,
 ) -> list[VariableExpense]:
-    """Return variable expenses in `[start_date, end_date)`, optionally filtered by category."""
+    """Return variable expenses in `[start_date, end_date)`, optionally filtered."""
     stmt = select(VariableExpense).where(
         VariableExpense.fecha >= start_date,
         VariableExpense.fecha < end_date,
     )
     if categoria_id is not None:
         stmt = stmt.where(VariableExpense.categoria_id == categoria_id)
+    if medio_pago_id is not None:
+        stmt = stmt.where(VariableExpense.medio_pago_id == medio_pago_id)
     stmt = stmt.order_by(VariableExpense.fecha.desc(), VariableExpense.id_gasto_variable.desc())
     return list(session.scalars(stmt).all())
 
@@ -101,12 +104,14 @@ def create_variable_expense(
     concepto: str | None,
     categoria_id: int,
     monto: Decimal,
+    medio_pago_id: int | None = None,
 ) -> VariableExpense:
     """Stage a new variable expense row and flush so PK and FK checks execute."""
     expense = VariableExpense(
         fecha=fecha,
         concepto=concepto,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
         monto=monto,
     )
     session.add(expense)

@@ -55,6 +55,7 @@ class InstallmentPurchase(Base):
             name="monto_cuota_real_positive",
         ),
         Index("ix_compras_cuotas_categoria_id", "categoria_id"),
+        Index("ix_compras_cuotas_medio_pago_id", "medio_pago_id"),
         Index("ix_compras_cuotas_mes_primera_cuota", "mes_primera_cuota"),
     )
 
@@ -65,6 +66,13 @@ class InstallmentPurchase(Base):
         # String FK target avoids importing `modules.categories.models` (strict modularity).
         ForeignKey(f"{BUSINESS_SCHEMA}.categorias.id_categoria", ondelete="RESTRICT"),
         nullable=False,
+    )
+    medio_pago_id: Mapped[int | None] = mapped_column(
+        Integer,
+        # String FK target avoids importing `modules.payment_methods.models` (strict modularity).
+        ForeignKey(f"{BUSINESS_SCHEMA}.medios_pago.id_medio_pago", ondelete="RESTRICT"),
+        nullable=True,
+        default=None,
     )
     monto_total: Mapped[Decimal] = mapped_column(
         Numeric(MONEY_PRECISION, MONEY_SCALE),
