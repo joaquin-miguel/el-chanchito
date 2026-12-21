@@ -117,14 +117,20 @@ def list_installments(
     month: int | None = None,
     categoria_id: int | None = None,
     medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
     include_all: bool = False,
 ) -> list[InstallmentView]:
     """List installments active in a month (default current ART month) or all purchases."""
+    payment_methods_service.validate_payment_method_filter(
+        medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
+    )
     reference_month, _ = resolve_month_bounds(year, month)
     purchases = repository.list_installment_purchases(
         session,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
         max_first_month=None if include_all else reference_month,
     )
 
@@ -166,14 +172,20 @@ def get_future_calendar(
     months: int = DEFAULT_CALENDAR_HORIZON_MONTHS,
     categoria_id: int | None = None,
     medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
 ) -> tuple[date, int, tuple[FutureCalendarMonth, ...]]:
     """Project monthly committed installment totals from `start_month` over `months`."""
+    payment_methods_service.validate_payment_method_filter(
+        medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
+    )
     start_month, _ = resolve_month_bounds(year, month)
     horizon = domain.validate_calendar_horizon(months)
     purchases = repository.list_installment_purchases(
         session,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
         max_first_month=add_months(start_month, horizon - 1),
     )
     items = domain.build_future_calendar(

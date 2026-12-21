@@ -75,6 +75,10 @@ def list_installments(
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
     medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
+    sin_medio_pago: Annotated[
+        bool,
+        Query(description="Return only installments without an assigned payment method."),
+    ] = False,
     include_all: Annotated[bool, Query()] = False,
 ) -> list[InstallmentResponse]:
     views = service.list_installments(
@@ -83,6 +87,7 @@ def list_installments(
         month=month,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
         include_all=include_all,
     )
     return [_serialize_installment(view) for view in views]
@@ -103,6 +108,10 @@ def get_future_calendar(
     ] = DEFAULT_CALENDAR_HORIZON_MONTHS,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
     medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
+    sin_medio_pago: Annotated[
+        bool,
+        Query(description="Project only installments without an assigned payment method."),
+    ] = False,
 ) -> FutureCalendarResponse:
     start_month, horizon, items = service.get_future_calendar(
         db,
@@ -111,6 +120,7 @@ def get_future_calendar(
         months=months,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
     )
     return FutureCalendarResponse(
         start_month=start_month,

@@ -73,6 +73,7 @@ def list_variable_expenses_by_date_range(
     end_date: date,
     categoria_id: int | None = None,
     medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
 ) -> list[VariableExpense]:
     """Return variable expenses in `[start_date, end_date)`, optionally filtered."""
     stmt = select(VariableExpense).where(
@@ -81,7 +82,9 @@ def list_variable_expenses_by_date_range(
     )
     if categoria_id is not None:
         stmt = stmt.where(VariableExpense.categoria_id == categoria_id)
-    if medio_pago_id is not None:
+    if sin_medio_pago:
+        stmt = stmt.where(VariableExpense.medio_pago_id.is_(None))
+    elif medio_pago_id is not None:
         stmt = stmt.where(VariableExpense.medio_pago_id == medio_pago_id)
     stmt = stmt.order_by(VariableExpense.fecha.desc(), VariableExpense.id_gasto_variable.desc())
     return list(session.scalars(stmt).all())

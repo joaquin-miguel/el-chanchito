@@ -95,9 +95,14 @@ def list_fixed_expenses(
     month: int | None = None,
     categoria_id: int | None = None,
     medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
     include_history: bool = False,
 ) -> list[FixedExpense]:
     """List fixed expenses active in a month (default current ART month) or full SCD2 history."""
+    payment_methods_service.validate_payment_method_filter(
+        medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
+    )
     if include_history:
         if year is not None or month is not None:
             raise ValidationDomainError(
@@ -108,6 +113,7 @@ def list_fixed_expenses(
             session,
             categoria_id=categoria_id,
             medio_pago_id=medio_pago_id,
+            sin_medio_pago=sin_medio_pago,
         )
 
     month_start, next_month_start = resolve_month_bounds(year, month)
@@ -117,6 +123,7 @@ def list_fixed_expenses(
         next_month_start=next_month_start,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
     )
 
 

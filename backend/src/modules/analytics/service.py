@@ -13,7 +13,14 @@ from core.errors import ServiceUnavailableError, ValidationDomainError
 from core.money import ZERO_AMOUNT, DollarRateType, round_half_up, to_money
 from core.months import add_months, first_day_of_month, resolve_month_bounds
 from modules.analytics import repository
-from modules.analytics.repository import CategoryExpenseRow, MonthlyFlowRow
+from modules.analytics.repository import (
+    CategoryExpenseRow,
+    MonthlyFlowRow,
+    PaymentMethodCommitmentRow,
+)
+from modules.analytics.repository import (
+    PaymentMethodExpenseRow as PaymentMethodExpenseRow,
+)
 from modules.categories import service as categories_service
 from modules.rates import service as rates_service
 from modules.settings import service as settings_service
@@ -21,6 +28,10 @@ from modules.settings import service as settings_service
 MIN_EVOLUTION_MONTHS = 1
 MAX_EVOLUTION_MONTHS = 60
 DEFAULT_EVOLUTION_MONTHS = 6
+
+MIN_PROJECTION_MONTHS = 1
+MAX_PROJECTION_MONTHS = 24
+DEFAULT_PROJECTION_MONTHS = 6
 
 FIRST_MONTH_OF_YEAR = 1
 LAST_MONTH_OF_YEAR = 12
@@ -110,6 +121,38 @@ class CategoryBreakdown:
     total_usd: Decimal
     total_ars_eq: Decimal | None
     items: list[CategoryExpenseItem]
+
+
+@dataclass(frozen=True, slots=True)
+class MonthlyPaymentMethodExpenses:
+    """Raw monthly expense totals grouped by `medio_pago_id`, paired with honest USD rate."""
+
+    mes: date
+    dolar_referencia: DollarRateType
+    cotizacion_usd: Decimal | None
+    rows: list[PaymentMethodExpenseRow]
+
+
+@dataclass(frozen=True, slots=True)
+class MonthlyPaymentMethodCommitmentsMonth:
+    """One month of raw fixed + installment commitments paired with that month's USD rate."""
+
+    mes: date
+    cotizacion_usd: Decimal | None
+    rows: list[PaymentMethodCommitmentRow]
+
+
+@dataclass(frozen=True, slots=True)
+class MonthlyPaymentMethodCommitments:
+    """Contiguous monthly commitments grouped by `medio_pago_id` for projection consumers."""
+
+    start_month: date
+    end_month: date
+    months: int
+    medio_pago_id: int | None
+    sin_medio_pago: bool
+    dolar_referencia: DollarRateType
+    items: list[MonthlyPaymentMethodCommitmentsMonth]
 
 
 @dataclass(frozen=True, slots=True)
@@ -537,5 +580,117 @@ def get_category_breakdown(
         total_ars=grand_total_ars,
         total_usd=grand_total_usd,
         total_ars_eq=grand_total_ars_eq,
+        items=items,
+    )
+
+
+def get_monthly_expenses_by_payment_method(
+    session: Session,
+    *,
+    year: int | None = None,
+    month: int | None = None,
+) -> MonthlyPaymentMethodExpenses:
+    """Return raw single-month expenses by `medio_pago_id` with honest reference USD valuation."""
+    current_month = first_day_of_month(clock.today_art())
+    target_month = _resolve_month_start(year, month, current_month=current_month)
+    rate_type: DollarRateType = settings_service.get_reference_dollar(session)
+
+    # Resolve live FX before opening analytics SQL queries to avoid holding reads across HTTP I/O.
+    effective_rate = (
+        _get_current_rate_or_none(session, rate_type=rate_type)
+        if target_month >= current_month
+        else repository.fetch_month_closing_rate(
+            session,
+            month_start=target_month,
+            rate_type=rate_type,
+        )
+    )
+    rows = repository.fetch_expenses_by_payment_method(session, month_start=target_month)
+    return MonthlyPaymentMethodExpenses(
+        mes=target_month,
+        dolar_referencia=rate_type,
+        cotizacion_usd=effective_rate,
+        rows=rows,
+    )
+
+
+def get_future_commitments_by_payment_method(
+    session: Session,
+    *,
+    year: int | None = None,
+    month: int | None = None,
+    months: int = DEFAULT_PROJECTION_MONTHS,
+    medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
+) -> MonthlyPaymentMethodCommitments:
+    """Return contiguous monthly fixed + installment commitments by `medio_pago_id`."""
+    validated_months = _validate_month_window(
+        months,
+        min_value=MIN_PROJECTION_MONTHS,
+        max_value=MAX_PROJECTION_MONTHS,
+        code="invalid_projection_months",
+    )
+    if sin_medio_pago and medio_pago_id is not None:
+        raise ValidationDomainError(
+            "Parameters 'medio_pago_id' and 'sin_medio_pago=true' cannot be combined.",
+            code="conflicting_payment_method_filter",
+        )
+    if medio_pago_id is not None and (
+        isinstance(medio_pago_id, bool) or not isinstance(medio_pago_id, int) or medio_pago_id < 1
+    ):
+        raise ValidationDomainError(
+            "Parameter 'medio_pago_id' must be a positive integer.",
+            code="invalid_payment_method_id",
+        )
+
+    current_month = first_day_of_month(clock.today_art())
+    start_month = _resolve_month_start(year, month, current_month=current_month)
+    end_month = add_months(start_month, validated_months - 1)
+    if end_month.year > clock.MAX_CALENDAR_YEAR:
+        raise ValidationDomainError(
+            f"Projection end month cannot exceed year {clock.MAX_CALENDAR_YEAR}.",
+            code="invalid_month_filter",
+        )
+
+    rate_type: DollarRateType = settings_service.get_reference_dollar(session)
+    live_rate = (
+        _get_current_rate_or_none(session, rate_type=rate_type)
+        if end_month >= current_month
+        else None
+    )
+    raw_rows = repository.fetch_commitments_by_payment_method(
+        session,
+        start_month=start_month,
+        end_month=end_month,
+        rate_type=rate_type,
+        medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
+    )
+
+    grouped: dict[date, list[PaymentMethodCommitmentRow]] = {}
+    for row in raw_rows:
+        grouped.setdefault(row.mes, []).append(row)
+
+    items: list[MonthlyPaymentMethodCommitmentsMonth] = []
+    for month_offset in range(validated_months):
+        target_month = add_months(start_month, month_offset)
+        month_rows = grouped.get(target_month, [])
+        closing_rate = month_rows[0].cotizacion_usd if month_rows else None
+        effective_rate = live_rate if target_month >= current_month else closing_rate
+        items.append(
+            MonthlyPaymentMethodCommitmentsMonth(
+                mes=target_month,
+                cotizacion_usd=effective_rate,
+                rows=[row for row in month_rows if row.has_commitment],
+            )
+        )
+
+    return MonthlyPaymentMethodCommitments(
+        start_month=start_month,
+        end_month=end_month,
+        months=validated_months,
+        medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
+        dolar_referencia=rate_type,
         items=items,
     )

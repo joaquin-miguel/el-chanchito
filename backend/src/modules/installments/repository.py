@@ -16,13 +16,16 @@ def list_installment_purchases(
     *,
     categoria_id: int | None = None,
     medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
     max_first_month: date | None = None,
 ) -> list[InstallmentPurchase]:
     """Return installment purchases ordered by first billing month descending, then concept."""
     stmt = select(InstallmentPurchase)
     if categoria_id is not None:
         stmt = stmt.where(InstallmentPurchase.categoria_id == categoria_id)
-    if medio_pago_id is not None:
+    if sin_medio_pago:
+        stmt = stmt.where(InstallmentPurchase.medio_pago_id.is_(None))
+    elif medio_pago_id is not None:
         stmt = stmt.where(InstallmentPurchase.medio_pago_id == medio_pago_id)
     if max_first_month is not None:
         stmt = stmt.where(InstallmentPurchase.mes_primera_cuota <= max_first_month)
