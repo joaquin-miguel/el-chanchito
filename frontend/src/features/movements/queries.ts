@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";
+import { budgetKeys } from "@/features/budgets/queries";
 import {
   createExpense,
   createIncome,
@@ -38,10 +39,11 @@ export function useCreateExpenseMutation() {
   return useMutation({
     mutationFn: (payload: VariableExpenseCreate) => createExpense(payload),
     onSuccess: () =>
-      // Invalidate all monthly expense views and live analytics so dashboards update immediately.
+      // Invalidate all monthly expense views, live analytics, and budget progress immediately.
       Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
@@ -55,6 +57,7 @@ export function useUpdateExpenseMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
@@ -67,6 +70,7 @@ export function useDeleteExpenseMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }

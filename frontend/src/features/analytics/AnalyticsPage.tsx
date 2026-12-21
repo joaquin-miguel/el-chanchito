@@ -8,13 +8,18 @@ import {
   type SelectedCategoryFilter,
 } from "@/features/analytics/CategoryExpensesChartCard";
 import { SegmentedToggle } from "@/features/analytics/ChartCard";
-import { centsToChartNumber, REFERENCE_DOLLAR_LABELS } from "@/features/analytics/chart-format";
+import {
+  centsToChartNumber,
+  REFERENCE_DOLLAR_LABELS,
+  toChartNumber,
+} from "@/features/analytics/chart-format";
 import {
   useAnalyticsCategoriesQuery,
   useAnalyticsEvolutionQuery,
   useAnalyticsSummaryQuery,
 } from "@/features/analytics/queries";
 import { SavingsEvolutionCard } from "@/features/analytics/SavingsEvolutionCard";
+import { BudgetProgressCard, useBudgetStatusQuery } from "@/features/budgets";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { useArtToday } from "@/shared/hooks/useArtToday";
@@ -24,7 +29,7 @@ import {
   shiftYearMonth,
   type YearMonth,
 } from "@/shared/lib/dates";
-import { formatRate, type CurrencyCode } from "@/shared/lib/money";
+import { formatMoney, formatRate, type CurrencyCode } from "@/shared/lib/money";
 
 const DEFAULT_EVOLUTION_MONTHS = 6;
 
@@ -80,9 +85,11 @@ export function AnalyticsPage() {
   const categoriesQuery = useAnalyticsCategoriesQuery(
     categoryScope === "month" ? selectedMonth : { year: selectedMonth.year },
   );
+  const budgetStatusQuery = useBudgetStatusQuery(selectedMonth);
 
   const summary = summaryQuery.data;
   const evolution = evolutionQuery.data;
+  const budgetStatus = budgetStatusQuery.data;
   const rateLabel = summary ? REFERENCE_DOLLAR_LABELS[summary.dolar_referencia] : "MEP";
   const isCategoryFiltered = selectedCategory !== null;
 
@@ -94,6 +101,34 @@ export function AnalyticsPage() {
   const averageCategoryExpense = isCategoryFiltered
     ? centsToChartNumber(kpis.averageExpenseCents)
     : null;
+
+  const budgetReference = useMemo<{ value: number; label: string } | null>(() => {
+    if (!budgetStatus) return null;
+    if (selectedCategory !== null) {
+      const catBudget = budgetStatus.categories.find(
+        (item) => item.categoria_id === selectedCategory.id,
+      );
+      if (!catBudget) return null;
+      const capStr = currency === "ARS" ? catBudget.tope_ars_eq : catBudget.tope_usd_eq;
+      const value = toChartNumber(capStr);
+      if (capStr === null || value === null) return null;
+      const fxSuffix = catBudget.moneda !== currency ? " (TC del mes)" : "";
+      return {
+        value,
+        label: `Tope ${selectedCategory.name}: ${formatMoney(capStr, currency)}${fxSuffix}`,
+      };
+    }
+    if (currency === "ARS" && budgetStatus.global_status?.tope_ars_eq != null) {
+      const value = toChartNumber(budgetStatus.global_status.tope_ars_eq);
+      if (value === null) return null;
+      const fxSuffix = budgetStatus.global_status.moneda !== "ARS" ? " (TC del mes)" : "";
+      return {
+        value,
+        label: `Tope global: ${formatMoney(budgetStatus.global_status.tope_ars_eq, "ARS")}${fxSuffix}`,
+      };
+    }
+    return null;
+  }, [budgetStatus, currency, selectedCategory]);
 
   // Keep the 6m/12m window fixed when navigating within it; re-anchor to today if returning from a future window.
   function handleSelectMonthFromSelector(nextMonth: YearMonth): void {
@@ -273,6 +308,8 @@ export function AnalyticsPage() {
             selectedMonthIso={selectedMonthIso}
             selectedCategoryName={selectedCategory?.name ?? null}
             averageCategoryExpense={averageCategoryExpense}
+            budgetReferenceValue={budgetReference?.value ?? null}
+            budgetReferenceLabel={budgetReference?.label ?? null}
             isLoading={evolutionQuery.isLoading}
             isError={evolutionQuery.isError}
             onChangeMonths={handleChangeEvolutionMonths}
@@ -293,6 +330,17 @@ export function AnalyticsPage() {
           />
         </div>
       </div>
+
+      <BudgetProgressCard
+        status={budgetStatus}
+        monthLabel={monthLabel}
+        variant="analytics"
+        currency={currency}
+        isLoading={budgetStatusQuery.isLoading}
+        isError={budgetStatusQuery.isError}
+        selectedCategoryId={selectedCategory?.id ?? null}
+        onSelectCategory={handleToggleCategory}
+      />
     </section>
   );
 }

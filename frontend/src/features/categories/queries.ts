@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";
+import { budgetKeys } from "@/features/budgets/queries";
 import {
   createCategory,
   fetchCategories,
@@ -40,8 +41,9 @@ export function useUpdateCategoryMutation() {
       updateCategory(id, payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: categoryKeys.all });
-      // Refresh analytics charts and breakdowns so renamed categories appear immediately.
+      // Refresh analytics charts and budget labels so renamed/deactivated categories reflect immediately.
       void queryClient.invalidateQueries({ queryKey: analyticsKeys.all });
+      void queryClient.invalidateQueries({ queryKey: budgetKeys.all });
     },
   });
 }

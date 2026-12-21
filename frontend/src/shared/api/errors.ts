@@ -109,6 +109,9 @@ const DOMAIN_ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
     "Cambiá el monto, la moneda o la categoría para abrir una nueva vigencia.",
   invalid_vigencia_range:
     "La fecha «Vigente hasta» no puede ser anterior a «Vigente desde».",
+  global_budget_not_found: "No hay un tope global mensual configurado para eliminar.",
+  category_budget_not_found: "Esa categoría no tiene un presupuesto configurado.",
+  budget_constraint_error: "No se pudo guardar el presupuesto. Revisá los datos ingresados.",
 };
 
 /** Translate known backend domain error codes into clear Spanish UI copy. */

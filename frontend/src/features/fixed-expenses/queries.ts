@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";
+import { budgetKeys } from "@/features/budgets/queries";
 import {
   createFixedExpense,
   createFixedExpenseVersion,
@@ -49,6 +50,7 @@ export function useCreateFixedExpenseMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
@@ -62,6 +64,7 @@ export function useCreateFixedExpenseVersionMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
@@ -75,6 +78,7 @@ export function useUpdateFixedExpenseMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
@@ -87,6 +91,7 @@ export function useDeleteFixedExpenseMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }

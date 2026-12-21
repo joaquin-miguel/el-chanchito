@@ -50,6 +50,8 @@ interface SavingsEvolutionCardProps {
   selectedMonthIso: string;
   selectedCategoryName: string | null;
   averageCategoryExpense: number | null;
+  budgetReferenceValue: number | null;
+  budgetReferenceLabel: string | null;
   isLoading: boolean;
   isError: boolean;
   onChangeMonths: (months: number) => void;
@@ -262,6 +264,7 @@ interface EvolutionLegendProps {
   selectedCategoryName: string | null;
   currency: CurrencyCode;
   hasAverageLine: boolean;
+  budgetReferenceLabel: string | null;
   unvaluedMonthsCount: number;
 }
 
@@ -269,6 +272,7 @@ function EvolutionLegend({
   selectedCategoryName,
   currency,
   hasAverageLine,
+  budgetReferenceLabel,
   unvaluedMonthsCount,
 }: EvolutionLegendProps) {
   let itemsNode: ReactNode;
@@ -282,6 +286,11 @@ function EvolutionLegend({
           <span className="inline-flex items-center gap-1.5">
             <span className="w-3.5 border-t border-dashed border-muted-foreground" /> Promedio del
             período
+          </span>
+        )}
+        {budgetReferenceLabel && (
+          <span className="inline-flex items-center gap-1.5 font-medium text-warning">
+            <span className="w-3.5 border-t-2 border-dashed border-warning" /> {budgetReferenceLabel}
           </span>
         )}
       </div>
@@ -298,6 +307,11 @@ function EvolutionLegend({
         <span className="inline-flex items-center gap-1.5">
           <span className="h-0.5 w-3.5 bg-foreground" /> Ahorro neto
         </span>
+        {budgetReferenceLabel && (
+          <span className="inline-flex items-center gap-1.5 font-medium text-warning">
+            <span className="w-3.5 border-t-2 border-dashed border-warning" /> {budgetReferenceLabel}
+          </span>
+        )}
       </div>
     );
   } else {
@@ -334,6 +348,8 @@ export function SavingsEvolutionCard({
   selectedMonthIso,
   selectedCategoryName,
   averageCategoryExpense,
+  budgetReferenceValue,
+  budgetReferenceLabel,
   isLoading,
   isError,
   onChangeMonths,
@@ -376,6 +392,12 @@ export function SavingsEvolutionCard({
   const averageLineValue =
     isCategoryFiltered && averageCategoryExpense !== null && averageCategoryExpense > 0
       ? averageCategoryExpense
+      : null;
+  const activeBudgetLineValue =
+    budgetReferenceValue !== null &&
+    budgetReferenceValue > 0 &&
+    (isCategoryFiltered || currency === "ARS")
+      ? budgetReferenceValue
       : null;
 
   return (
@@ -452,6 +474,15 @@ export function SavingsEvolutionCard({
                 }}
               />
               <ReferenceLine y={0} stroke="var(--border)" />
+              {activeBudgetLineValue !== null && (
+                <ReferenceLine
+                  y={activeBudgetLineValue}
+                  stroke="var(--warning)"
+                  strokeWidth={1.5}
+                  strokeDasharray="6 4"
+                  ifOverflow="extendDomain"
+                />
+              )}
 
               {isCategoryFiltered ? (
                 <>
@@ -520,6 +551,7 @@ export function SavingsEvolutionCard({
           selectedCategoryName={selectedCategoryName}
           currency={currency}
           hasAverageLine={averageLineValue !== null}
+          budgetReferenceLabel={activeBudgetLineValue !== null ? budgetReferenceLabel : null}
           unvaluedMonthsCount={unvaluedMonthsCount}
         />
       </div>
