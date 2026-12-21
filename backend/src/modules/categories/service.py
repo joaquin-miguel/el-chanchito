@@ -2,12 +2,23 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from core.errors import ConflictError, NotFoundError, ValidationDomainError
 from modules.categories import repository
 from modules.categories.models import CATEGORY_NAME_MAX_LENGTH, Category
+
+
+@dataclass(frozen=True, slots=True)
+class CategoryInfo:
+    """Read-only cross-module category snapshot (avoids leaking ORM entities)."""
+
+    id_categoria: int
+    nombre: str
+    activa: bool
 
 
 def normalize_and_validate_category_name(raw_name: str) -> str:
@@ -31,6 +42,23 @@ def list_categories(session: Session, *, include_inactive: bool = True) -> list[
     return repository.list_categories(session, include_inactive=include_inactive)
 
 
+def get_category_info_map(
+    session: Session,
+    *,
+    include_inactive: bool = True,
+) -> dict[int, CategoryInfo]:
+    """Return detached read-only category metadata keyed by `id_categoria` for other modules."""
+    categories = repository.list_categories(session, include_inactive=include_inactive)
+    return {
+        cat.id_categoria: CategoryInfo(
+            id_categoria=cat.id_categoria,
+            nombre=cat.nombre,
+            activa=cat.activa,
+        )
+        for cat in categories
+    }
+
+
 def ensure_category_exists(session: Session, *, category_id: int) -> None:
     """Verify a category exists (active or inactive) without leaking ORM models cross-module."""
     if repository.get_category_by_id(session, category_id=category_id) is None:
@@ -40,8 +68,8 @@ def ensure_category_exists(session: Session, *, category_id: int) -> None:
         )
 
 
-def ensure_category_active(session: Session, *, category_id: int) -> None:
-    """Verify a category exists and is active before assigning it to new or recategorized items."""
+def ensure_category_active(session: Session, *, category_id: int) -> CategoryInfo:
+    """Verify a category exists and is active, returning its detached read-only metadata."""
     category = repository.get_category_by_id(session, category_id=category_id)
     if category is None:
         raise NotFoundError(
@@ -53,6 +81,11 @@ def ensure_category_active(session: Session, *, category_id: int) -> None:
             f"Category '{category.nombre}' is inactive and cannot be assigned to new records.",
             code="category_inactive",
         )
+    return CategoryInfo(
+        id_categoria=category.id_categoria,
+        nombre=category.nombre,
+        activa=category.activa,
+    )
 
 
 def create_category(session: Session, *, nombre: str) -> Category:
