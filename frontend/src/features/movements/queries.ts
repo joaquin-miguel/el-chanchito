@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
+import { paymentMethodKeys } from "@/features/payment-methods";
 import {
   createExpense,
   createIncome,
@@ -44,6 +45,7 @@ export function useCreateExpenseMutation() {
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }
@@ -58,6 +60,7 @@ export function useUpdateExpenseMutation() {
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }
@@ -71,6 +74,7 @@ export function useDeleteExpenseMutation() {
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }

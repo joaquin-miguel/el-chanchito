@@ -12,6 +12,11 @@ import {
   useCreateExpenseMutation,
   useUpdateExpenseMutation,
 } from "@/features/movements/queries";
+import {
+  parseOptionalPaymentMethodId,
+  PaymentMethodFieldSelect,
+  type PaymentMethod,
+} from "@/features/payment-methods";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { Button } from "@/shared/components/ui/button";
 import {
@@ -45,6 +50,8 @@ interface ExpenseFormDialogProps {
   defaultDate?: string;
   categories: readonly Category[];
   isLoadingCategories?: boolean;
+  paymentMethods: readonly PaymentMethod[];
+  isLoadingPaymentMethods?: boolean;
 }
 
 interface ExpenseFormFieldsProps {
@@ -52,6 +59,8 @@ interface ExpenseFormFieldsProps {
   defaultDate: string;
   categories: readonly Category[];
   isLoadingCategories: boolean;
+  paymentMethods: readonly PaymentMethod[];
+  isLoadingPaymentMethods: boolean;
   onClose: () => void;
 }
 
@@ -60,6 +69,8 @@ function ExpenseFormFields({
   defaultDate,
   categories,
   isLoadingCategories,
+  paymentMethods,
+  isLoadingPaymentMethods,
   onClose,
 }: ExpenseFormFieldsProps) {
   const createMutation = useCreateExpenseMutation();
@@ -72,6 +83,9 @@ function ExpenseFormFields({
   );
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() =>
     expense ? String(expense.categoria_id) : "",
+  );
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>(() =>
+    expense?.medio_pago_id != null ? String(expense.medio_pago_id) : "",
   );
   const [dateInput, setDateInput] = useState(() => (expense ? expense.fecha : defaultDate));
   const [conceptInput, setConceptInput] = useState(() => expense?.concepto ?? "");
@@ -109,6 +123,7 @@ function ExpenseFormFields({
 
     const trimmedConcept = conceptInput.trim();
     const conceptValue = trimmedConcept.length > 0 ? trimmedConcept : null;
+    const paymentMethodId = parseOptionalPaymentMethodId(selectedPaymentMethodId);
 
     try {
       if (isEditing) {
@@ -117,6 +132,7 @@ function ExpenseFormFields({
           payload: {
             monto: parsedAmount.value,
             categoria_id: parsedCategoryId,
+            medio_pago_id: paymentMethodId,
             fecha: dateInput,
             concepto: conceptValue,
           },
@@ -125,6 +141,7 @@ function ExpenseFormFields({
         await createMutation.mutateAsync({
           monto: parsedAmount.value,
           categoria_id: parsedCategoryId,
+          medio_pago_id: paymentMethodId,
           fecha: dateInput,
           concepto: conceptValue,
         });
@@ -200,6 +217,16 @@ function ExpenseFormFields({
         </Select>
       </div>
 
+      <PaymentMethodFieldSelect
+        id="expense-dialog-payment-method"
+        value={selectedPaymentMethodId}
+        onChange={setSelectedPaymentMethodId}
+        paymentMethods={paymentMethods}
+        currentPaymentMethodId={expense?.medio_pago_id}
+        disabled={isSubmitting}
+        isLoading={isLoadingPaymentMethods}
+      />
+
       <div className="space-y-2">
         <Label htmlFor="expense-dialog-concept">
           Concepto <span className="font-normal text-muted-foreground">(opcional)</span>
@@ -222,7 +249,7 @@ function ExpenseFormFields({
         <Button
           type="submit"
           variant={isEditing ? "default" : "expense"}
-          disabled={isSubmitting || isLoadingCategories}
+          disabled={isSubmitting || isLoadingCategories || isLoadingPaymentMethods}
         >
           {isSubmitting ? (
             <>
@@ -247,6 +274,8 @@ export function ExpenseFormDialog({
   defaultDate = getTodayArtIsoDate(),
   categories,
   isLoadingCategories = false,
+  paymentMethods,
+  isLoadingPaymentMethods = false,
 }: ExpenseFormDialogProps) {
   const formKey = expense
     ? `edit-expense-${expense.id_gasto_variable}`
@@ -271,6 +300,8 @@ export function ExpenseFormDialog({
             defaultDate={defaultDate}
             categories={categories}
             isLoadingCategories={isLoadingCategories}
+            paymentMethods={paymentMethods}
+            isLoadingPaymentMethods={isLoadingPaymentMethods}
             onClose={() => onOpenChange(false)}
           />
         )}

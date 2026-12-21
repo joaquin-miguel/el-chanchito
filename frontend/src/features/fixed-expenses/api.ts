@@ -24,10 +24,14 @@ export interface MonthlyFixedExpensesParams {
   year: number;
   month: number;
   categoriaId?: number;
+  medioPagoId?: number;
+  sinMedioPago?: boolean;
 }
 
 export interface FixedExpensesHistoryParams {
   categoriaId?: number;
+  medioPagoId?: number;
+  sinMedioPago?: boolean;
 }
 
 export function getFixedExpenseErrorMessage(error: unknown, fallback: string): string {
@@ -38,6 +42,8 @@ export async function fetchMonthlyFixedExpenses({
   year,
   month,
   categoriaId,
+  medioPagoId,
+  sinMedioPago,
 }: MonthlyFixedExpensesParams): Promise<FixedExpense[]> {
   const { data, error, response } = await apiClient.GET("/api/v1/fixed-expenses", {
     params: {
@@ -46,6 +52,8 @@ export async function fetchMonthlyFixedExpenses({
         month,
         include_history: false,
         ...(categoriaId !== undefined ? { categoria_id: categoriaId } : {}),
+        ...(medioPagoId !== undefined ? { medio_pago_id: medioPagoId } : {}),
+        ...(sinMedioPago ? { sin_medio_pago: true } : {}),
       },
     },
   });
@@ -57,12 +65,16 @@ export async function fetchMonthlyFixedExpenses({
 
 export async function fetchFixedExpensesHistory({
   categoriaId,
+  medioPagoId,
+  sinMedioPago,
 }: FixedExpensesHistoryParams = {}): Promise<FixedExpense[]> {
   const { data, error, response } = await apiClient.GET("/api/v1/fixed-expenses", {
     params: {
       query: {
         include_history: true,
         ...(categoriaId !== undefined ? { categoria_id: categoriaId } : {}),
+        ...(medioPagoId !== undefined ? { medio_pago_id: medioPagoId } : {}),
+        ...(sinMedioPago ? { sin_medio_pago: true } : {}),
       },
     },
   });

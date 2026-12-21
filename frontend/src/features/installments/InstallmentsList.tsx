@@ -6,6 +6,7 @@ import {
   type Installment,
   type InstallmentStatus,
 } from "@/features/installments/api";
+import { PaymentMethodBadge } from "@/features/payment-methods";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { formatShortIsoMonthLabel } from "@/shared/lib/dates";
@@ -14,6 +15,7 @@ import { formatMoney, formatPercentageDisplay } from "@/shared/lib/money";
 interface InstallmentsListProps {
   items: readonly Installment[];
   categoryNameById: ReadonlyMap<number, string>;
+  paymentMethodLabelById: ReadonlyMap<number, string>;
   isLoading: boolean;
   isError: boolean;
   mode: "active" | "all";
@@ -64,6 +66,7 @@ function ProgressCell({ item }: { item: Installment }) {
 export function InstallmentsList({
   items,
   categoryNameById,
+  paymentMethodLabelById,
   isLoading,
   isError,
   mode,
@@ -138,9 +141,15 @@ export function InstallmentsList({
                       <p className="text-xs text-muted-foreground">{formatMeta(item)}</p>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                        {categoryName}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                          {categoryName}
+                        </span>
+                        <PaymentMethodBadge
+                          paymentMethodId={item.medio_pago_id}
+                          labelById={paymentMethodLabelById}
+                        />
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <ProgressCell item={item} />
@@ -224,6 +233,10 @@ export function InstallmentsList({
                       <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                         {categoryName}
                       </span>
+                      <PaymentMethodBadge
+                        paymentMethodId={item.medio_pago_id}
+                        labelById={paymentMethodLabelById}
+                      />
                       <span
                         className={`inline-flex rounded-md px-2 py-0.5 text-xs font-medium ${STATUS_BADGE_CLASSES[item.status]}`}
                       >

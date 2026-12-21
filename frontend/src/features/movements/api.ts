@@ -22,6 +22,8 @@ export interface ExpenseListParams {
   year: number;
   month: number;
   categoriaId?: number;
+  medioPagoId?: number;
+  sinMedioPago?: boolean;
 }
 
 export interface IncomeListParams {
@@ -33,6 +35,8 @@ export async function fetchExpenses({
   year,
   month,
   categoriaId,
+  medioPagoId,
+  sinMedioPago,
 }: ExpenseListParams): Promise<VariableExpense[]> {
   const { data, error, response } = await apiClient.GET("/api/v1/movements/expenses", {
     params: {
@@ -40,6 +44,8 @@ export async function fetchExpenses({
         year,
         month,
         ...(categoriaId !== undefined ? { categoria_id: categoriaId } : {}),
+        ...(medioPagoId !== undefined ? { medio_pago_id: medioPagoId } : {}),
+        ...(sinMedioPago ? { sin_medio_pago: true } : {}),
       },
     },
   });

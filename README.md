@@ -91,4 +91,3 @@ npm run build
 - [docs/architecture_v2.md](docs/architecture_v2.md): arquitectura modular, modelo de datos y reglas de negocio.
 - [docs/operacion.md](docs/operacion.md): operación de PostgreSQL local/Neon, mínimo privilegio, migraciones, Docker Compose productivo, despliegue en Render + Neon y CI en GitHub Actions.
 - [docs/prompt_guide_v2.md](docs/prompt_guide_v2.md): hoja de ruta de tickets por fase.
-- [AGENTS.md](AGENTS.md): reglas obligatorias de código, arquitectura, testing y documentación viva.

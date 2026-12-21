@@ -12,6 +12,12 @@ import {
   useMonthlyFixedExpensesQuery,
 } from "@/features/fixed-expenses/queries";
 import { UpdateAmountDialog } from "@/features/fixed-expenses/UpdateAmountDialog";
+import {
+  buildPaymentMethodLabelMap,
+  parsePaymentMethodFilter,
+  PaymentMethodFilterSelect,
+  usePaymentMethodsQuery,
+} from "@/features/payment-methods";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { Button } from "@/shared/components/ui/button";
@@ -44,6 +50,7 @@ export function FixedExpensesPanel({
   const [showAllVersions, setShowAllVersions] = useState(false);
 
   const [categoryFilter, setCategoryFilter] = useState<string>("");
+  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
   const [searchTerm, setSearchTerm] = useState("");
 
   const [editingItem, setEditingItem] = useState<FixedExpense | null>(null);
@@ -52,14 +59,22 @@ export function FixedExpensesPanel({
   const [deleteTarget, setDeleteTarget] = useState<FixedExpense | null>(null);
 
   const selectedCategoryId = categoryFilter ? Number.parseInt(categoryFilter, 10) : undefined;
+  const parsedPaymentMethodFilter = parsePaymentMethodFilter(paymentMethodFilter);
 
   const categoriesQuery = useCategoriesQuery();
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+  const paymentMethodsQuery = usePaymentMethodsQuery();
+  const paymentMethods = useMemo(
+    () => paymentMethodsQuery.data ?? [],
+    [paymentMethodsQuery.data],
+  );
 
   const monthlyQuery = useMonthlyFixedExpensesQuery({
     year: selectedMonth.year,
     month: selectedMonth.month,
     categoriaId: selectedCategoryId,
+    medioPagoId: parsedPaymentMethodFilter.medioPagoId,
+    sinMedioPago: parsedPaymentMethodFilter.sinMedioPago,
   });
   // Load full SCD2 versions lazily only when inspecting a concept timeline or all versions.
   const allVersionsQuery = useFixedExpensesHistoryQuery(
@@ -73,6 +88,10 @@ export function FixedExpensesPanel({
     () => new Map(categories.map((category) => [category.id_categoria, category.nombre])),
     [categories],
   );
+  const paymentMethodLabelById = useMemo(
+    () => buildPaymentMethodLabelMap(paymentMethods),
+    [paymentMethods],
+  );
 
   const normalizedSearch = searchTerm.trim().toLowerCase();
 
@@ -84,9 +103,17 @@ export function FixedExpensesPanel({
     return items.filter((item) => {
       const concept = item.concepto.toLowerCase();
       const categoryName = (categoryNameById.get(item.categoria_id) ?? "").toLowerCase();
-      return concept.includes(normalizedSearch) || categoryName.includes(normalizedSearch);
+      const methodLabel =
+        item.medio_pago_id !== null
+          ? (paymentMethodLabelById.get(item.medio_pago_id) ?? "").toLowerCase()
+          : "";
+      return (
+        concept.includes(normalizedSearch) ||
+        categoryName.includes(normalizedSearch) ||
+        methodLabel.includes(normalizedSearch)
+      );
     });
-  }, [monthlyQuery.data, normalizedSearch, categoryNameById]);
+  }, [monthlyQuery.data, normalizedSearch, categoryNameById, paymentMethodLabelById]);
 
   const filteredAllVersions = useMemo(() => {
     const items = allVersionsQuery.data ?? [];
@@ -94,14 +121,39 @@ export function FixedExpensesPanel({
       if (selectedCategoryId !== undefined && item.categoria_id !== selectedCategoryId) {
         return false;
       }
+      if (parsedPaymentMethodFilter.sinMedioPago && item.medio_pago_id !== null) {
+        return false;
+      }
+      if (
+        parsedPaymentMethodFilter.medioPagoId !== undefined &&
+        item.medio_pago_id !== parsedPaymentMethodFilter.medioPagoId
+      ) {
+        return false;
+      }
       if (!normalizedSearch) {
         return true;
       }
       const concept = item.concepto.toLowerCase();
       const categoryName = (categoryNameById.get(item.categoria_id) ?? "").toLowerCase();
-      return concept.includes(normalizedSearch) || categoryName.includes(normalizedSearch);
+      const methodLabel =
+        item.medio_pago_id !== null
+          ? (paymentMethodLabelById.get(item.medio_pago_id) ?? "").toLowerCase()
+          : "";
+      return (
+        concept.includes(normalizedSearch) ||
+        categoryName.includes(normalizedSearch) ||
+        methodLabel.includes(normalizedSearch)
+      );
     });
-  }, [allVersionsQuery.data, selectedCategoryId, normalizedSearch, categoryNameById]);
+  }, [
+    allVersionsQuery.data,
+    selectedCategoryId,
+    parsedPaymentMethodFilter.medioPagoId,
+    parsedPaymentMethodFilter.sinMedioPago,
+    normalizedSearch,
+    categoryNameById,
+    paymentMethodLabelById,
+  ]);
 
   const conceptTimelineVersions = useMemo(() => {
     if (!historyConcept) {
@@ -129,7 +181,7 @@ export function FixedExpensesPanel({
   const isCurrentMonth =
     selectedMonth.year === todayMonth.year && selectedMonth.month === todayMonth.month;
   const monthLabel = formatMonthLabel(selectedMonth);
-  const hasActiveFilters = Boolean(categoryFilter || normalizedSearch);
+  const hasActiveFilters = Boolean(categoryFilter || paymentMethodFilter || normalizedSearch);
   const defaultNewStartDate =
     !showAllVersions && !isCurrentMonth ? formatYearMonthStartIso(selectedMonth) : todayIso;
   const formDialogOpen = createDialogOpen || editingItem !== null;
@@ -148,6 +200,7 @@ export function FixedExpensesPanel({
 
   function resetFilters(): void {
     setCategoryFilter("");
+    setPaymentMethodFilter("");
     setSearchTerm("");
   }
 
@@ -178,6 +231,18 @@ export function FixedExpensesPanel({
         >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
           <span>No se pudieron cargar las categorías. Los nombres pueden figurar incompletos.</span>
+        </div>
+      )}
+
+      {paymentMethodsQuery.isError && (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+        >
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>
+            No se pudieron cargar los medios de pago. Los nombres pueden figurar incompletos.
+          </span>
         </div>
       )}
 
@@ -217,7 +282,7 @@ export function FixedExpensesPanel({
               aria-label="Filtrar por categoría"
               value={categoryFilter}
               onChange={(event) => setCategoryFilter(event.target.value)}
-              className="sm:w-52"
+              className="sm:w-48"
             >
               <option value="">Todas las categorías</option>
               {categories.map((category) => (
@@ -226,6 +291,13 @@ export function FixedExpensesPanel({
                 </option>
               ))}
             </Select>
+
+            <PaymentMethodFilterSelect
+              value={paymentMethodFilter}
+              onChange={setPaymentMethodFilter}
+              paymentMethods={paymentMethods}
+              className="sm:w-48"
+            />
 
             <div className="relative flex-1 sm:max-w-xs">
               <Search
@@ -290,6 +362,7 @@ export function FixedExpensesPanel({
         <FixedExpensesList
           items={filteredMonthly}
           categoryNameById={categoryNameById}
+          paymentMethodLabelById={paymentMethodLabelById}
           todayIso={todayIso}
           isLoading={monthlyQuery.isLoading}
           isError={monthlyQuery.isError}
@@ -305,6 +378,7 @@ export function FixedExpensesPanel({
         <FixedExpensesList
           items={filteredAllVersions}
           categoryNameById={categoryNameById}
+          paymentMethodLabelById={paymentMethodLabelById}
           todayIso={todayIso}
           isLoading={allVersionsQuery.isLoading}
           isError={allVersionsQuery.isError}
@@ -325,6 +399,8 @@ export function FixedExpensesPanel({
         defaultStartDate={defaultNewStartDate}
         categories={categories}
         isLoadingCategories={categoriesQuery.isLoading}
+        paymentMethods={paymentMethods}
+        isLoadingPaymentMethods={paymentMethodsQuery.isLoading}
       />
 
       <UpdateAmountDialog
@@ -337,6 +413,8 @@ export function FixedExpensesPanel({
         fixedExpense={versionTarget}
         categories={categories}
         isLoadingCategories={categoriesQuery.isLoading}
+        paymentMethods={paymentMethods}
+        isLoadingPaymentMethods={paymentMethodsQuery.isLoading}
       />
 
       <ConceptHistoryDialog
@@ -349,6 +427,7 @@ export function FixedExpensesPanel({
         concepto={historyConcept}
         versions={conceptTimelineVersions}
         categoryNameById={categoryNameById}
+        paymentMethodLabelById={paymentMethodLabelById}
         todayIso={todayIso}
         isLoading={allVersionsQuery.isLoading}
         isError={allVersionsQuery.isError}

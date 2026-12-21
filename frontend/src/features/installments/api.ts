@@ -30,6 +30,8 @@ export interface InstallmentsListParams {
   year: number;
   month: number;
   categoriaId?: number;
+  medioPagoId?: number;
+  sinMedioPago?: boolean;
   includeAll: boolean;
 }
 
@@ -44,6 +46,8 @@ export interface FutureCalendarParams {
   month: number;
   months: number;
   categoriaId?: number;
+  medioPagoId?: number;
+  sinMedioPago?: boolean;
 }
 
 export function getInstallmentErrorMessage(error: unknown, fallback: string): string {
@@ -54,6 +58,8 @@ export async function fetchInstallments({
   year,
   month,
   categoriaId,
+  medioPagoId,
+  sinMedioPago,
   includeAll,
 }: InstallmentsListParams): Promise<Installment[]> {
   const { data, error, response } = await apiClient.GET("/api/v1/installments", {
@@ -63,6 +69,8 @@ export async function fetchInstallments({
         month,
         include_all: includeAll,
         ...(categoriaId !== undefined ? { categoria_id: categoriaId } : {}),
+        ...(medioPagoId !== undefined ? { medio_pago_id: medioPagoId } : {}),
+        ...(sinMedioPago ? { sin_medio_pago: true } : {}),
       },
     },
   });
@@ -94,6 +102,8 @@ export async function fetchFutureCalendar({
   month,
   months,
   categoriaId,
+  medioPagoId,
+  sinMedioPago,
 }: FutureCalendarParams): Promise<FutureCalendar> {
   const { data, error, response } = await apiClient.GET("/api/v1/installments/calendar", {
     params: {
@@ -102,6 +112,8 @@ export async function fetchFutureCalendar({
         month,
         months,
         ...(categoriaId !== undefined ? { categoria_id: categoriaId } : {}),
+        ...(medioPagoId !== undefined ? { medio_pago_id: medioPagoId } : {}),
+        ...(sinMedioPago ? { sin_medio_pago: true } : {}),
       },
     },
   });

@@ -106,12 +106,28 @@ const DOMAIN_ERROR_MESSAGES_ES: Readonly<Record<string, string>> = {
   fixed_expense_already_closed:
     "Solo podés actualizar el monto de un gasto fijo vigente (sin fecha de fin).",
   unchanged_fixed_expense_version:
-    "Cambiá el monto, la moneda o la categoría para abrir una nueva vigencia.",
+    "Cambiá el monto, la moneda, la categoría o el medio de pago para abrir una nueva vigencia.",
   invalid_vigencia_range:
     "La fecha «Vigente hasta» no puede ser anterior a «Vigente desde».",
   global_budget_not_found: "No hay un tope global mensual configurado para eliminar.",
   category_budget_not_found: "Esa categoría no tiene un presupuesto configurado.",
   budget_constraint_error: "No se pudo guardar el presupuesto. Revisá los datos ingresados.",
+  payment_method_not_found: "El medio de pago seleccionado no existe.",
+  payment_method_inactive: "Ese medio de pago está desactivado. Elegí uno activo o dejalo sin asignar.",
+  payment_method_already_exists: "Ya existe un medio de pago con ese nombre.",
+  invalid_payment_method_name: "Ingresá un nombre válido para el medio de pago.",
+  invalid_payment_method_name_length: "El nombre del medio de pago supera el máximo de 60 caracteres.",
+  invalid_payment_method_type: "El tipo de medio de pago elegido no es válido.",
+  invalid_last_digits: "Los últimos dígitos deben ser exactamente 4 números.",
+  invalid_card_metadata: "Los últimos 4 dígitos solo aplican a tarjetas de crédito o débito.",
+  invalid_credit_card_metadata:
+    "Los días de cierre y vencimiento solo aplican a tarjetas de crédito.",
+  invalid_billing_day: "El día de cierre o vencimiento debe estar entre 1 y 31.",
+  empty_payment_method_update: "No hay cambios para guardar.",
+  conflicting_payment_method_filter:
+    "No se puede combinar un medio de pago específico con «Sin medio asignado».",
+  payment_method_constraint_error:
+    "No se pudo guardar el medio de pago. Revisá los datos ingresados.",
 };
 
 /** Translate known backend domain error codes into clear Spanish UI copy. */

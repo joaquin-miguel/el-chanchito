@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
+import { paymentMethodKeys } from "@/features/payment-methods";
 import {
   createFixedExpense,
   createFixedExpenseVersion,
@@ -51,6 +52,7 @@ export function useCreateFixedExpenseMutation() {
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }
@@ -65,6 +67,7 @@ export function useCreateFixedExpenseVersionMutation() {
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }
@@ -79,6 +82,7 @@ export function useUpdateFixedExpenseMutation() {
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }
@@ -92,6 +96,7 @@ export function useDeleteFixedExpenseMutation() {
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }

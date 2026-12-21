@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
+import { paymentMethodKeys } from "@/features/payment-methods";
 import {
   createInstallment,
   deleteInstallment,
@@ -70,6 +71,7 @@ export function useCreateInstallmentMutation() {
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }
@@ -84,6 +86,7 @@ export function useUpdateInstallmentMutation() {
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }
@@ -97,6 +100,7 @@ export function useDeleteInstallmentMutation() {
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+        queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]),
   });
 }

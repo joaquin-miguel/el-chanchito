@@ -1,6 +1,7 @@
 import { Loader2, Pencil, Receipt, Trash2 } from "lucide-react";
 
 import type { VariableExpense } from "@/features/movements/api";
+import { PaymentMethodBadge } from "@/features/payment-methods";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { formatDisplayDate, formatShortDisplayDate } from "@/shared/lib/dates";
@@ -9,6 +10,7 @@ import { formatMoney } from "@/shared/lib/money";
 interface ExpensesListProps {
   expenses: readonly VariableExpense[];
   categoryNameById: ReadonlyMap<number, string>;
+  paymentMethodLabelById: ReadonlyMap<number, string>;
   isLoading: boolean;
   isError: boolean;
   monthLabel: string;
@@ -20,6 +22,7 @@ interface ExpensesListProps {
 export function ExpensesList({
   expenses,
   categoryNameById,
+  paymentMethodLabelById,
   isLoading,
   isError,
   monthLabel,
@@ -91,9 +94,15 @@ export function ExpensesList({
                       {formatDisplayDate(expense.fecha)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3">
-                      <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                        {categoryName}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                          {categoryName}
+                        </span>
+                        <PaymentMethodBadge
+                          paymentMethodId={expense.medio_pago_id}
+                          labelById={paymentMethodLabelById}
+                        />
+                      </div>
                     </td>
                     <td className="max-w-xs truncate px-4 py-3 text-foreground">
                       {expense.concepto ?? (
@@ -145,10 +154,14 @@ export function ExpensesList({
               <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                         {categoryName}
                       </span>
+                      <PaymentMethodBadge
+                        paymentMethodId={expense.medio_pago_id}
+                        labelById={paymentMethodLabelById}
+                      />
                       <span className="text-xs text-muted-foreground">
                         {formatShortDisplayDate(expense.fecha)}
                       </span>

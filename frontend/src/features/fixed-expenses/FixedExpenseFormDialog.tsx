@@ -16,6 +16,11 @@ import {
   useCreateFixedExpenseMutation,
   useUpdateFixedExpenseMutation,
 } from "@/features/fixed-expenses/queries";
+import {
+  parseOptionalPaymentMethodId,
+  PaymentMethodFieldSelect,
+  type PaymentMethod,
+} from "@/features/payment-methods";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -52,6 +57,8 @@ interface FixedExpenseFormDialogProps {
   defaultStartDate?: string;
   categories: readonly Category[];
   isLoadingCategories?: boolean;
+  paymentMethods: readonly PaymentMethod[];
+  isLoadingPaymentMethods?: boolean;
 }
 
 interface FixedExpenseFormFieldsProps {
@@ -59,6 +66,8 @@ interface FixedExpenseFormFieldsProps {
   defaultStartDate: string;
   categories: readonly Category[];
   isLoadingCategories: boolean;
+  paymentMethods: readonly PaymentMethod[];
+  isLoadingPaymentMethods: boolean;
   onClose: () => void;
 }
 
@@ -67,6 +76,8 @@ function FixedExpenseFormFields({
   defaultStartDate,
   categories,
   isLoadingCategories,
+  paymentMethods,
+  isLoadingPaymentMethods,
   onClose,
 }: FixedExpenseFormFieldsProps) {
   const createMutation = useCreateFixedExpenseMutation();
@@ -77,6 +88,9 @@ function FixedExpenseFormFields({
   const [conceptInput, setConceptInput] = useState(() => fixedExpense?.concepto ?? "");
   const [selectedCategoryId, setSelectedCategoryId] = useState<string>(() =>
     fixedExpense ? String(fixedExpense.categoria_id) : "",
+  );
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState<string>(() =>
+    fixedExpense?.medio_pago_id != null ? String(fixedExpense.medio_pago_id) : "",
   );
   const [moneda, setMoneda] = useState<FixedExpenseCurrency>(() => fixedExpense?.moneda ?? "ARS");
   const [amountInput, setAmountInput] = useState(() =>
@@ -138,6 +152,8 @@ function FixedExpenseFormFields({
       }
     }
 
+    const paymentMethodId = parseOptionalPaymentMethodId(selectedPaymentMethodId);
+
     try {
       if (isEditing) {
         const patchPayload: FixedExpenseUpdate = {};
@@ -146,6 +162,9 @@ function FixedExpenseFormFields({
         }
         if (parsedCategoryId !== fixedExpense.categoria_id) {
           patchPayload.categoria_id = parsedCategoryId;
+        }
+        if (paymentMethodId !== fixedExpense.medio_pago_id) {
+          patchPayload.medio_pago_id = paymentMethodId;
         }
         if (parseAmountToCents(parsedAmount.value) !== parseAmountToCents(fixedExpense.monto)) {
           patchPayload.monto = parsedAmount.value;
@@ -170,6 +189,7 @@ function FixedExpenseFormFields({
         await createMutation.mutateAsync({
           concepto: trimmedConcept,
           categoria_id: parsedCategoryId,
+          medio_pago_id: paymentMethodId,
           monto: parsedAmount.value,
           moneda,
           vigente_desde: startDateInput,
@@ -257,23 +277,35 @@ function FixedExpenseFormFields({
         </div>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="fixed-expense-category">Categoría</Label>
-        <Select
-          id="fixed-expense-category"
-          disabled={isSubmitting || isLoadingCategories}
-          value={effectiveCategoryId}
-          onChange={(event) => setSelectedCategoryId(event.target.value)}
-        >
-          <option value="" disabled>
-            {isLoadingCategories ? "Cargando categorías…" : "Seleccioná una categoría"}
-          </option>
-          {selectableCategories.map((category) => (
-            <option key={category.id_categoria} value={category.id_categoria}>
-              {formatCategoryOptionLabel(category)}
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
+          <Label htmlFor="fixed-expense-category">Categoría</Label>
+          <Select
+            id="fixed-expense-category"
+            disabled={isSubmitting || isLoadingCategories}
+            value={effectiveCategoryId}
+            onChange={(event) => setSelectedCategoryId(event.target.value)}
+          >
+            <option value="" disabled>
+              {isLoadingCategories ? "Cargando categorías…" : "Seleccioná una categoría"}
             </option>
-          ))}
-        </Select>
+            {selectableCategories.map((category) => (
+              <option key={category.id_categoria} value={category.id_categoria}>
+                {formatCategoryOptionLabel(category)}
+              </option>
+            ))}
+          </Select>
+        </div>
+
+        <PaymentMethodFieldSelect
+          id="fixed-expense-payment-method"
+          value={selectedPaymentMethodId}
+          onChange={setSelectedPaymentMethodId}
+          paymentMethods={paymentMethods}
+          currentPaymentMethodId={fixedExpense?.medio_pago_id}
+          disabled={isSubmitting}
+          isLoading={isLoadingPaymentMethods}
+        />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -329,7 +361,7 @@ function FixedExpenseFormFields({
         <Button
           type="submit"
           variant={isEditing ? "default" : "expense"}
-          disabled={isSubmitting || isLoadingCategories}
+          disabled={isSubmitting || isLoadingCategories || isLoadingPaymentMethods}
         >
           {isSubmitting ? (
             <>
@@ -354,6 +386,8 @@ export function FixedExpenseFormDialog({
   defaultStartDate = getTodayArtIsoDate(),
   categories,
   isLoadingCategories = false,
+  paymentMethods,
+  isLoadingPaymentMethods = false,
 }: FixedExpenseFormDialogProps) {
   const formKey = fixedExpense
     ? `edit-fixed-${fixedExpense.id_gasto_fijo}`
@@ -380,6 +414,8 @@ export function FixedExpenseFormDialog({
             defaultStartDate={defaultStartDate}
             categories={categories}
             isLoadingCategories={isLoadingCategories}
+            paymentMethods={paymentMethods}
+            isLoadingPaymentMethods={isLoadingPaymentMethods}
             onClose={() => onOpenChange(false)}
           />
         )}

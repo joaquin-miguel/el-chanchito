@@ -12,6 +12,11 @@ import {
   type FixedExpenseCurrency,
 } from "@/features/fixed-expenses/api";
 import { useCreateFixedExpenseVersionMutation } from "@/features/fixed-expenses/queries";
+import {
+  parseOptionalPaymentMethodId,
+  PaymentMethodFieldSelect,
+  type PaymentMethod,
+} from "@/features/payment-methods";
 import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
@@ -59,12 +64,16 @@ interface UpdateAmountDialogProps {
   fixedExpense: FixedExpense | null;
   categories: readonly Category[];
   isLoadingCategories?: boolean;
+  paymentMethods: readonly PaymentMethod[];
+  isLoadingPaymentMethods?: boolean;
 }
 
 interface UpdateAmountFormFieldsProps {
   fixedExpense: FixedExpense;
   categories: readonly Category[];
   isLoadingCategories: boolean;
+  paymentMethods: readonly PaymentMethod[];
+  isLoadingPaymentMethods: boolean;
   onClose: () => void;
 }
 
@@ -72,6 +81,8 @@ function UpdateAmountFormFields({
   fixedExpense,
   categories,
   isLoadingCategories,
+  paymentMethods,
+  isLoadingPaymentMethods,
   onClose,
 }: UpdateAmountFormFieldsProps) {
   const createVersionMutation = useCreateFixedExpenseVersionMutation();
@@ -87,6 +98,9 @@ function UpdateAmountFormFields({
   const [amountInput, setAmountInput] = useState("");
   const [moneda, setMoneda] = useState<FixedExpenseCurrency>(fixedExpense.moneda);
   const [selectedCategoryId, setSelectedCategoryId] = useState(String(fixedExpense.categoria_id));
+  const [selectedPaymentMethodId, setSelectedPaymentMethodId] = useState(
+    fixedExpense.medio_pago_id != null ? String(fixedExpense.medio_pago_id) : "",
+  );
   const [startDateInput, setStartDateInput] = useState(() =>
     resolveDefaultNewStartDate(fixedExpense.vigente_desde),
   );
@@ -145,6 +159,7 @@ function UpdateAmountFormFields({
           vigente_desde: startDateInput,
           moneda,
           categoria_id: parsedCategoryId,
+          medio_pago_id: parseOptionalPaymentMethodId(selectedPaymentMethodId),
         },
       });
       onClose();
@@ -261,6 +276,16 @@ function UpdateAmountFormFields({
         </div>
       </div>
 
+      <PaymentMethodFieldSelect
+        id="version-dialog-payment-method"
+        value={selectedPaymentMethodId}
+        onChange={setSelectedPaymentMethodId}
+        paymentMethods={paymentMethods}
+        currentPaymentMethodId={fixedExpense.medio_pago_id}
+        disabled={isSubmitting || !canCreateLaterVersion}
+        isLoading={isLoadingPaymentMethods}
+      />
+
       {/* Live SCD2 cutover preview */}
       {previousClosingDate && (
         <div className="flex items-start gap-2 rounded-md border border-accent-foreground/15 bg-accent/50 px-3 py-2 text-xs text-accent-foreground">
@@ -279,7 +304,12 @@ function UpdateAmountFormFields({
         </Button>
         <Button
           type="submit"
-          disabled={isSubmitting || isLoadingCategories || !canCreateLaterVersion}
+          disabled={
+            isSubmitting ||
+            isLoadingCategories ||
+            isLoadingPaymentMethods ||
+            !canCreateLaterVersion
+          }
         >
           {isSubmitting ? (
             <>
@@ -301,6 +331,8 @@ export function UpdateAmountDialog({
   fixedExpense,
   categories,
   isLoadingCategories = false,
+  paymentMethods,
+  isLoadingPaymentMethods = false,
 }: UpdateAmountDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -319,6 +351,8 @@ export function UpdateAmountDialog({
             fixedExpense={fixedExpense}
             categories={categories}
             isLoadingCategories={isLoadingCategories}
+            paymentMethods={paymentMethods}
+            isLoadingPaymentMethods={isLoadingPaymentMethods}
             onClose={() => onOpenChange(false)}
           />
         )}
