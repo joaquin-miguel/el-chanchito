@@ -478,6 +478,41 @@ export interface paths {
         patch: operations["update_variable_expense_api_v1_movements_expenses__id_gasto_variable__patch"];
         trace?: never;
     };
+    "/api/v1/payment-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List payment methods and cards */
+        get: operations["list_payment_methods_api_v1_payment_methods_get"];
+        put?: never;
+        /** Create a new payment method or card */
+        post: operations["create_payment_method_api_v1_payment_methods_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-methods/{payment_method_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update or activate/deactivate a payment method */
+        patch: operations["update_payment_method_api_v1_payment_methods__payment_method_id__patch"];
+        trace?: never;
+    };
     "/api/v1/rates": {
         parameters: {
             query?: never;
@@ -872,6 +907,8 @@ export interface components {
             concepto: string;
             /** Categoria Id */
             categoria_id: number;
+            /** Medio Pago Id */
+            medio_pago_id?: number | null;
             /**
              * Monto
              * @description Strictly positive amount as decimal string or integer (max 2 decimals).
@@ -905,6 +942,8 @@ export interface components {
             concepto: string;
             /** Categoria Id */
             categoria_id: number;
+            /** Medio Pago Id */
+            medio_pago_id: number | null;
             /** Monto */
             monto: string;
             /**
@@ -929,6 +968,8 @@ export interface components {
             concepto?: string | null;
             /** Categoria Id */
             categoria_id?: number | null;
+            /** Medio Pago Id */
+            medio_pago_id?: number | null;
             /** Monto */
             monto?: (number | string) | null;
             /** Moneda */
@@ -963,6 +1004,11 @@ export interface components {
              * @description Optional category override (inherits active version's category if omitted).
              */
             categoria_id?: number | null;
+            /**
+             * Medio Pago Id
+             * @description Optional payment method override (inherits active version's payment method if omitted; send null explicitly to clear).
+             */
+            medio_pago_id?: number | null;
         };
         /**
          * FixedExpenseVersionResultResponse
@@ -1152,6 +1198,8 @@ export interface components {
             concepto: string;
             /** Categoria Id */
             categoria_id: number;
+            /** Medio Pago Id */
+            medio_pago_id?: number | null;
             /**
              * Monto Total
              * @description Cash/list purchase total as decimal string or integer (max 2 decimals).
@@ -1202,6 +1250,8 @@ export interface components {
             concepto: string;
             /** Categoria Id */
             categoria_id: number;
+            /** Medio Pago Id */
+            medio_pago_id: number | null;
             /** Monto Total */
             monto_total: string;
             /**
@@ -1272,6 +1322,8 @@ export interface components {
             concepto: string;
             /** Categoria Id */
             categoria_id: number;
+            /** Medio Pago Id */
+            medio_pago_id: number | null;
             /** Monto Total */
             monto_total: string;
             /**
@@ -1353,6 +1405,8 @@ export interface components {
             concepto?: string | null;
             /** Categoria Id */
             categoria_id?: number | null;
+            /** Medio Pago Id */
+            medio_pago_id?: number | null;
             /** Monto Total */
             monto_total?: (number | string) | null;
             /** Moneda */
@@ -1545,6 +1599,79 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * PaymentMethodCreateRequest
+         * @description Payload submitted to `POST /api/v1/payment-methods`.
+         */
+        PaymentMethodCreateRequest: {
+            /**
+             * Nombre
+             * @description Display name (unique case-insensitively, e.g. 'Visa Galicia').
+             */
+            nombre: string;
+            /**
+             * Tipo
+             * @description Payment method type: credito, debito, efectivo, or transferencia.
+             * @enum {string}
+             */
+            tipo: "credito" | "debito" | "efectivo" | "transferencia";
+            /**
+             * Ultimos Digitos
+             * @description Optional 4-digit card suffix (allowed only for credito/debito).
+             */
+            ultimos_digitos?: string | null;
+            /**
+             * Dia Cierre
+             * @description Optional informational statement closing day 1-31 (credit cards only).
+             */
+            dia_cierre?: number | null;
+            /**
+             * Dia Vencimiento
+             * @description Optional informational statement due day 1-31 (credit cards only).
+             */
+            dia_vencimiento?: number | null;
+        };
+        /**
+         * PaymentMethodResponse
+         * @description Serialized payment method returned by `/api/v1/payment-methods`.
+         */
+        PaymentMethodResponse: {
+            /** Id Medio Pago */
+            id_medio_pago: number;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "credito" | "debito" | "efectivo" | "transferencia";
+            /** Ultimos Digitos */
+            ultimos_digitos: string | null;
+            /** Dia Cierre */
+            dia_cierre: number | null;
+            /** Dia Vencimiento */
+            dia_vencimiento: number | null;
+            /** Activo */
+            activo: boolean;
+        };
+        /**
+         * PaymentMethodUpdateRequest
+         * @description Partial update payload submitted to `PATCH /api/v1/payment-methods/{payment_method_id}`.
+         */
+        PaymentMethodUpdateRequest: {
+            /** Nombre */
+            nombre?: string | null;
+            /** Tipo */
+            tipo?: ("credito" | "debito" | "efectivo" | "transferencia") | null;
+            /** Ultimos Digitos */
+            ultimos_digitos?: string | null;
+            /** Dia Cierre */
+            dia_cierre?: number | null;
+            /** Dia Vencimiento */
+            dia_vencimiento?: number | null;
+            /** Activo */
+            activo?: boolean | null;
         };
         /**
          * RateQuoteResponse
@@ -1926,6 +2053,8 @@ export interface components {
             concepto?: string | null;
             /** Categoria Id */
             categoria_id: number;
+            /** Medio Pago Id */
+            medio_pago_id?: number | null;
             /**
              * Monto
              * @description Strictly positive amount as decimal string or integer (max 2 decimals).
@@ -1948,6 +2077,8 @@ export interface components {
             concepto: string | null;
             /** Categoria Id */
             categoria_id: number;
+            /** Medio Pago Id */
+            medio_pago_id: number | null;
             /** Monto */
             monto: string;
         };
@@ -1962,6 +2093,8 @@ export interface components {
             concepto?: string | null;
             /** Categoria Id */
             categoria_id?: number | null;
+            /** Medio Pago Id */
+            medio_pago_id?: number | null;
             /** Monto */
             monto?: (number | string) | null;
         };
@@ -2543,6 +2676,7 @@ export interface operations {
                 year?: number | null;
                 month?: number | null;
                 categoria_id?: number | null;
+                medio_pago_id?: number | null;
                 include_history?: boolean;
             };
             header?: never;
@@ -2709,6 +2843,7 @@ export interface operations {
                 year?: number | null;
                 month?: number | null;
                 categoria_id?: number | null;
+                medio_pago_id?: number | null;
                 include_all?: boolean;
             };
             header?: never;
@@ -2777,6 +2912,7 @@ export interface operations {
                 month?: number | null;
                 months?: number;
                 categoria_id?: number | null;
+                medio_pago_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -3037,6 +3173,7 @@ export interface operations {
                 year?: number | null;
                 month?: number | null;
                 categoria_id?: number | null;
+                medio_pago_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -3148,6 +3285,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariableExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_payment_methods_api_v1_payment_methods_get: {
+        parameters: {
+            query?: {
+                /** @description Include deactivated payment methods (needed for historical labels). */
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_payment_method_api_v1_payment_methods_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentMethodCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_payment_method_api_v1_payment_methods__payment_method_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                payment_method_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentMethodUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodResponse"];
                 };
             };
             /** @description Validation Error */

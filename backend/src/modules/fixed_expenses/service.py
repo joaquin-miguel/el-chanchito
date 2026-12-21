@@ -26,6 +26,7 @@ from modules.fixed_expenses.models import (
     OVERLAP_CONSTRAINT_NAME,
     FixedExpense,
 )
+from modules.payment_methods import service as payment_methods_service
 
 PG_EXCLUSION_VIOLATION_SQLSTATE = "23P01"
 ONE_DAY = timedelta(days=1)
@@ -93,6 +94,7 @@ def list_fixed_expenses(
     year: int | None = None,
     month: int | None = None,
     categoria_id: int | None = None,
+    medio_pago_id: int | None = None,
     include_history: bool = False,
 ) -> list[FixedExpense]:
     """List fixed expenses active in a month (default current ART month) or full SCD2 history."""
@@ -102,7 +104,11 @@ def list_fixed_expenses(
                 "Parameters 'year' and 'month' cannot be combined with 'include_history=true'.",
                 code="invalid_history_filter",
             )
-        return repository.list_all_fixed_expenses(session, categoria_id=categoria_id)
+        return repository.list_all_fixed_expenses(
+            session,
+            categoria_id=categoria_id,
+            medio_pago_id=medio_pago_id,
+        )
 
     month_start, next_month_start = resolve_month_bounds(year, month)
     return repository.list_effective_fixed_expenses_for_month(
@@ -110,6 +116,7 @@ def list_fixed_expenses(
         month_start=month_start,
         next_month_start=next_month_start,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
     )
 
 
@@ -122,6 +129,7 @@ def create_fixed_expense(
     moneda: str = "ARS",
     vigente_desde: date | None = None,
     vigente_hasta: date | None = None,
+    medio_pago_id: int | None = None,
 ) -> FixedExpense:
     """Create a new fixed expense version while rejecting overlapping effective ranges."""
     normalized_concept = _normalize_concept(concepto)
@@ -139,8 +147,13 @@ def create_fixed_expense(
     )
     _validate_vigencia_bounds(vigente_desde=resolved_start, vigente_hasta=resolved_end)
 
-    # Cross-module active-category check strictly through `categories.service`.
+    # Cross-module active checks strictly through each module's public `service`.
     categories_service.ensure_category_active(session, category_id=categoria_id)
+    if medio_pago_id is not None:
+        payment_methods_service.ensure_payment_method_active(
+            session,
+            payment_method_id=medio_pago_id,
+        )
 
     if repository.has_overlapping_fixed_expense(
         session,
@@ -155,6 +168,7 @@ def create_fixed_expense(
             session,
             concepto=normalized_concept,
             categoria_id=categoria_id,
+            medio_pago_id=medio_pago_id,
             monto=validated_amount,
             moneda=validated_currency,
             vigente_desde=resolved_start,
@@ -181,6 +195,7 @@ def update_fixed_expense_amount(
     vigente_desde: date | None = None,
     moneda: str | None = None,
     categoria_id: int | None = None,
+    medio_pago_id: int | None | UnsetType = UNSET,
 ) -> tuple[FixedExpense, FixedExpense]:
     """Atomically close an active fixed expense at `vigente_desde - 1 day` and open a new version.
 
@@ -209,6 +224,18 @@ def update_fixed_expense_amount(
     if categoria_id is not None and categoria_id != current.categoria_id:
         categories_service.ensure_category_active(session, category_id=categoria_id)
 
+    resolved_payment_method_id = (
+        current.medio_pago_id if isinstance(medio_pago_id, UnsetType) else medio_pago_id
+    )
+    if (
+        resolved_payment_method_id is not None
+        and resolved_payment_method_id != current.medio_pago_id
+    ):
+        payment_methods_service.ensure_payment_method_active(
+            session,
+            payment_method_id=resolved_payment_method_id,
+        )
+
     if current.vigente_hasta is not None:
         raise ConflictError(
             "Only an active fixed expense (without an end date) can be updated with a new version.",
@@ -230,9 +257,10 @@ def update_fixed_expense_amount(
         validated_amount == current.monto
         and resolved_currency == current.moneda
         and resolved_category_id == current.categoria_id
+        and resolved_payment_method_id == current.medio_pago_id
     ):
         raise ValidationDomainError(
-            "New version must change the amount, currency, or category.",
+            "New version must change the amount, currency, category, or payment method.",
             code="unchanged_fixed_expense_version",
         )
 
@@ -256,6 +284,7 @@ def update_fixed_expense_amount(
             session,
             concepto=current.concepto,
             categoria_id=resolved_category_id,
+            medio_pago_id=resolved_payment_method_id,
             monto=validated_amount,
             moneda=resolved_currency,
             vigente_desde=resolved_start,
@@ -280,6 +309,7 @@ def update_fixed_expense(
     fixed_expense_id: int,
     concepto: str | None | UnsetType = UNSET,
     categoria_id: int | None | UnsetType = UNSET,
+    medio_pago_id: int | None | UnsetType = UNSET,
     monto: MoneyInput | None | UnsetType = UNSET,
     moneda: str | None | UnsetType = UNSET,
     vigente_desde: date | None | UnsetType = UNSET,
@@ -313,6 +343,15 @@ def update_fixed_expense(
     )
     if next_category_id != fixed_expense.categoria_id:
         categories_service.ensure_category_active(session, category_id=next_category_id)
+
+    next_payment_method_id = (
+        fixed_expense.medio_pago_id if isinstance(medio_pago_id, UnsetType) else medio_pago_id
+    )
+    if next_payment_method_id is not None and next_payment_method_id != fixed_expense.medio_pago_id:
+        payment_methods_service.ensure_payment_method_active(
+            session,
+            payment_method_id=next_payment_method_id,
+        )
 
     if not isinstance(monto, UnsetType):
         if monto is None:
@@ -352,6 +391,7 @@ def update_fixed_expense(
         concept_changed
         or range_changed
         or next_category_id != fixed_expense.categoria_id
+        or next_payment_method_id != fixed_expense.medio_pago_id
         or next_amount != fixed_expense.monto
         or next_currency != fixed_expense.moneda
     )
@@ -399,6 +439,7 @@ def update_fixed_expense(
 
     fixed_expense.concepto = next_concept
     fixed_expense.categoria_id = next_category_id
+    fixed_expense.medio_pago_id = next_payment_method_id
     fixed_expense.monto = next_amount
     fixed_expense.moneda = next_currency
     fixed_expense.vigente_desde = next_start

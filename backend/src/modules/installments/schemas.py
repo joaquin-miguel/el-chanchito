@@ -26,6 +26,7 @@ class InstallmentCreateRequest(BaseModel):
 
     concepto: str = Field(min_length=1, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int = Field(ge=1)
+    medio_pago_id: int | None = Field(default=None, ge=1)
     monto_total: StrictMoneyDecimal = Field(
         gt=0,
         max_digits=MONEY_PRECISION,
@@ -68,6 +69,7 @@ class InstallmentUpdateRequest(BaseModel):
 
     concepto: str | None = Field(default=None, min_length=1, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int | None = Field(default=None, ge=1)
+    medio_pago_id: int | None = Field(default=None, ge=1)
     monto_total: StrictMoneyDecimal | None = Field(
         default=None,
         gt=0,
@@ -98,6 +100,7 @@ class InstallmentResponse(BaseModel):
     id_cuota: int
     concepto: str
     categoria_id: int
+    medio_pago_id: int | None
     monto_total: Decimal
     moneda: InstallmentCurrency
     cant_cuotas: int

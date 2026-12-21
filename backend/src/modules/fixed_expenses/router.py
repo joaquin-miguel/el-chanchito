@@ -35,6 +35,7 @@ def list_fixed_expenses(
     year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
+    medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
     include_history: Annotated[bool, Query()] = False,
 ) -> list[FixedExpenseResponse]:
     items = service.list_fixed_expenses(
@@ -42,6 +43,7 @@ def list_fixed_expenses(
         year=year,
         month=month,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
         include_history=include_history,
     )
     return [FixedExpenseResponse.model_validate(item) for item in items]
@@ -61,6 +63,7 @@ def create_fixed_expense(
         db,
         concepto=payload.concepto,
         categoria_id=payload.categoria_id,
+        medio_pago_id=payload.medio_pago_id,
         monto=payload.monto,
         moneda=payload.moneda,
         vigente_desde=payload.vigente_desde,
@@ -80,6 +83,7 @@ def create_fixed_expense_version(
     payload: FixedExpenseVersionCreateRequest,
     db: Annotated[Session, Depends(get_db)],
 ) -> FixedExpenseVersionResultResponse:
+    provided = payload.model_fields_set
     previous_version, current_version = service.update_fixed_expense_amount(
         db,
         fixed_expense_id=id_gasto_fijo,
@@ -87,6 +91,7 @@ def create_fixed_expense_version(
         vigente_desde=payload.vigente_desde,
         moneda=payload.moneda,
         categoria_id=payload.categoria_id,
+        medio_pago_id=payload.medio_pago_id if "medio_pago_id" in provided else UNSET,
     )
     return FixedExpenseVersionResultResponse(
         previous_version=FixedExpenseResponse.model_validate(previous_version),
@@ -110,6 +115,7 @@ def update_fixed_expense(
         fixed_expense_id=id_gasto_fijo,
         concepto=payload.concepto if "concepto" in provided else UNSET,
         categoria_id=payload.categoria_id if "categoria_id" in provided else UNSET,
+        medio_pago_id=payload.medio_pago_id if "medio_pago_id" in provided else UNSET,
         monto=payload.monto if "monto" in provided else UNSET,
         moneda=payload.moneda if "moneda" in provided else UNSET,
         vigente_desde=payload.vigente_desde if "vigente_desde" in provided else UNSET,

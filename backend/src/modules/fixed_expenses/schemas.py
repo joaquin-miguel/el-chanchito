@@ -17,6 +17,7 @@ class FixedExpenseCreateRequest(BaseModel):
 
     concepto: str = Field(min_length=1, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int = Field(ge=1)
+    medio_pago_id: int | None = Field(default=None, ge=1)
     monto: StrictMoneyDecimal = Field(
         gt=0,
         max_digits=MONEY_PRECISION,
@@ -59,6 +60,14 @@ class FixedExpenseVersionCreateRequest(BaseModel):
         ge=1,
         description="Optional category override (inherits active version's category if omitted).",
     )
+    medio_pago_id: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Optional payment method override (inherits active version's payment method if "
+            "omitted; send null explicitly to clear)."
+        ),
+    )
 
 
 class FixedExpenseUpdateRequest(BaseModel):
@@ -66,6 +75,7 @@ class FixedExpenseUpdateRequest(BaseModel):
 
     concepto: str | None = Field(default=None, min_length=1, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int | None = Field(default=None, ge=1)
+    medio_pago_id: int | None = Field(default=None, ge=1)
     monto: StrictMoneyDecimal | None = Field(
         default=None,
         gt=0,
@@ -85,6 +95,7 @@ class FixedExpenseResponse(BaseModel):
     id_gasto_fijo: int
     concepto: str
     categoria_id: int
+    medio_pago_id: int | None
     monto: Decimal
     moneda: FixedExpenseCurrency
     vigente_desde: date

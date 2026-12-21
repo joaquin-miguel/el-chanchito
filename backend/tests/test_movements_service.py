@@ -52,12 +52,14 @@ def test_create_variable_expense_omitted_date_defaults_to_today_art(
         concepto: str | None,
         categoria_id: int,
         monto: Decimal,
+        medio_pago_id: int | None = None,
     ) -> VariableExpense:
         return VariableExpense(
             id_gasto_variable=1,
             fecha=fecha,
             concepto=concepto,
             categoria_id=categoria_id,
+            medio_pago_id=medio_pago_id,
             monto=monto,
         )
 

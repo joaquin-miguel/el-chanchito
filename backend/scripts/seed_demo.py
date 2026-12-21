@@ -44,6 +44,7 @@ from core.money import CurrencyCode, DollarRateType, to_money  # noqa: E402
 from core.months import add_months, first_day_of_month, month_bounds  # noqa: E402
 from modules.budgets.models import CATEGORY_BUDGET_SCOPE, GLOBAL_BUDGET_SCOPE  # noqa: E402
 from modules.movements.models import IncomeType  # noqa: E402
+from modules.payment_methods.models import PaymentMethodType  # noqa: E402
 from modules.rates.models import DOLARAPI_PROVIDER_NAME  # noqa: E402
 from modules.settings.models import (  # noqa: E402
     DEFAULT_FIXED_EXPENSES_RULE_PCT,
@@ -67,6 +68,7 @@ DATA_TABLES: tuple[str, ...] = (
     "gastos_variables",
     "gastos_fijos",
     "compras_cuotas",
+    "medios_pago",
     "ingresos",
     "cotizaciones",
 )
@@ -114,11 +116,21 @@ class DemoIncomeRow:
 
 
 @dataclass(frozen=True, slots=True)
+class DemoPaymentMethodRow:
+    nombre: str
+    tipo: PaymentMethodType
+    ultimos_digitos: str | None
+    dia_cierre: int | None
+    dia_vencimiento: int | None
+
+
+@dataclass(frozen=True, slots=True)
 class DemoVariableExpenseRow:
     fecha: date
     concepto: str | None
     categoria: str
     monto: Decimal
+    medio_pago: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -129,6 +141,7 @@ class DemoFixedExpenseRow:
     moneda: CurrencyCode
     vigente_desde: date
     vigente_hasta: date | None
+    medio_pago: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +155,7 @@ class DemoInstallmentRow:
     tasa_interes_pct: Decimal
     monto_cuota_real: Decimal | None
     fecha_compra: date
+    medio_pago: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -174,6 +188,7 @@ class DemoBudgetRow:
 @dataclass(frozen=True, slots=True)
 class DemoDataset:
     reference_date: date
+    payment_methods: tuple[DemoPaymentMethodRow, ...]
     rates: tuple[DemoRateRow, ...]
     incomes: tuple[DemoIncomeRow, ...]
     variable_expenses: tuple[DemoVariableExpenseRow, ...]
@@ -272,6 +287,17 @@ def _build_incomes(current_month: date, reference_date: date) -> tuple[DemoIncom
     return tuple(rows)
 
 
+def _build_payment_methods() -> tuple[DemoPaymentMethodRow, ...]:
+    """Build synthetic demo cards and payment methods (personal DB migrations stay unseeded)."""
+    return (
+        DemoPaymentMethodRow("Visa Galicia", "credito", "4821", 24, 5),
+        DemoPaymentMethodRow("Mastercard BBVA", "credito", "9034", 18, 2),
+        DemoPaymentMethodRow("Débito Santander", "debito", "1176", None, None),
+        DemoPaymentMethodRow("Transferencia bancaria", "transferencia", None, None, None),
+        DemoPaymentMethodRow("Efectivo", "efectivo", None, None, None),
+    )
+
+
 def _build_fixed_expenses(current_month: date) -> tuple[DemoFixedExpenseRow, ...]:
     m7 = add_months(current_month, -7)
     m6 = add_months(current_month, -6)
@@ -283,20 +309,86 @@ def _build_fixed_expenses(current_month: date) -> tuple[DemoFixedExpenseRow, ...
     return (
         # Three SCD2 series demonstrating non-overlapping historical price adjustments.
         DemoFixedExpenseRow(
-            "Alquiler departamento", "Vivienda", Decimal("540000.00"), "ARS", m7, m3 - one_day
+            "Alquiler departamento",
+            "Vivienda",
+            Decimal("540000.00"),
+            "ARS",
+            m7,
+            m3 - one_day,
+            "Transferencia bancaria",
         ),
         DemoFixedExpenseRow(
-            "Alquiler departamento", "Vivienda", Decimal("660000.00"), "ARS", m3, None
+            "Alquiler departamento",
+            "Vivienda",
+            Decimal("660000.00"),
+            "ARS",
+            m3,
+            None,
+            "Transferencia bancaria",
         ),
-        DemoFixedExpenseRow("Expensas", "Vivienda", Decimal("115000.00"), "ARS", m7, m1 - one_day),
-        DemoFixedExpenseRow("Expensas", "Vivienda", Decimal("145000.00"), "ARS", m1, None),
-        DemoFixedExpenseRow("Prepaga", "Salud", Decimal("118000.00"), "ARS", m7, m4 - one_day),
-        DemoFixedExpenseRow("Prepaga", "Salud", Decimal("135000.00"), "ARS", m4, None),
         DemoFixedExpenseRow(
-            "Internet fibra óptica", "Servicios", Decimal("42000.00"), "ARS", m7, None
+            "Expensas",
+            "Vivienda",
+            Decimal("115000.00"),
+            "ARS",
+            m7,
+            m1 - one_day,
+            "Transferencia bancaria",
         ),
-        DemoFixedExpenseRow("Gimnasio", "Salud", Decimal("48000.00"), "ARS", m6, None),
-        DemoFixedExpenseRow("Spotify + iCloud", "Suscripciones", Decimal("14.99"), "USD", m7, None),
+        DemoFixedExpenseRow(
+            "Expensas",
+            "Vivienda",
+            Decimal("145000.00"),
+            "ARS",
+            m1,
+            None,
+            "Transferencia bancaria",
+        ),
+        DemoFixedExpenseRow(
+            "Prepaga",
+            "Salud",
+            Decimal("118000.00"),
+            "ARS",
+            m7,
+            m4 - one_day,
+            "Visa Galicia",
+        ),
+        DemoFixedExpenseRow(
+            "Prepaga",
+            "Salud",
+            Decimal("135000.00"),
+            "ARS",
+            m4,
+            None,
+            "Visa Galicia",
+        ),
+        DemoFixedExpenseRow(
+            "Internet fibra óptica",
+            "Servicios",
+            Decimal("42000.00"),
+            "ARS",
+            m7,
+            None,
+            "Mastercard BBVA",
+        ),
+        DemoFixedExpenseRow(
+            "Gimnasio",
+            "Salud",
+            Decimal("48000.00"),
+            "ARS",
+            m6,
+            None,
+            "Débito Santander",
+        ),
+        DemoFixedExpenseRow(
+            "Spotify + iCloud",
+            "Suscripciones",
+            Decimal("14.99"),
+            "USD",
+            m7,
+            None,
+            "Visa Galicia",
+        ),
     )
 
 
@@ -318,6 +410,7 @@ def _build_installments(current_month: date) -> tuple[DemoInstallmentRow, ...]:
             Decimal("0.0000"),
             None,
             m6 - timedelta(days=6),
+            "Mastercard BBVA",
         ),
         # Active interest-free purchase with exact remainder-cent splitting (175000 / 6).
         DemoInstallmentRow(
@@ -330,6 +423,7 @@ def _build_installments(current_month: date) -> tuple[DemoInstallmentRow, ...]:
             Decimal("0.0000"),
             None,
             m2 - timedelta(days=4),
+            "Visa Galicia",
         ),
         # Active purchase with percentage surcharge.
         DemoInstallmentRow(
@@ -342,6 +436,7 @@ def _build_installments(current_month: date) -> tuple[DemoInstallmentRow, ...]:
             Decimal("18.0000"),
             None,
             m3 - timedelta(days=8),
+            "Mastercard BBVA",
         ),
         # Active USD purchase using explicit statement installment (`monto_cuota_real`).
         DemoInstallmentRow(
@@ -354,6 +449,7 @@ def _build_installments(current_month: date) -> tuple[DemoInstallmentRow, ...]:
             Decimal("0.0000"),
             Decimal("105.00"),
             m1 - timedelta(days=5),
+            "Visa Galicia",
         ),
     )
 
@@ -361,19 +457,20 @@ def _build_installments(current_month: date) -> tuple[DemoInstallmentRow, ...]:
 def _build_variable_expenses(
     current_month: date, reference_date: date
 ) -> tuple[DemoVariableExpenseRow, ...]:
-    base_entries: tuple[tuple[int, str | None, str, Decimal], ...] = (
-        (1, "Supermercado semanal", "Comida", Decimal("112000.00")),
-        (3, "Carga SUBE y subte", "Transporte", Decimal("18500.00")),
-        (6, "Café y almuerzo oficina", "Comida", Decimal("19400.00")),
-        (8, "Farmacia", "Salud", Decimal("27600.00")),
-        (10, "Cena con amigos", "Salidas y ocio", Decimal("46500.00")),
-        (12, "Supermercado quincenal", "Comida", Decimal("128500.00")),
-        (14, "Luz y gas", "Servicios", Decimal("54200.00")),
-        (16, None, "Transporte", Decimal("16000.00")),
-        (19, "Curso online / libros", "Educación", Decimal("38000.00")),
-        (22, "Verdulería y carnicería", "Comida", Decimal("74800.00")),
-        (24, "Cine y helado", "Salidas y ocio", Decimal("32500.00")),
-        (26, "Regalo cumpleaños", "Otros", Decimal("35000.00")),
+    base_entries: tuple[tuple[int, str | None, str, Decimal, str | None], ...] = (
+        (1, "Supermercado semanal", "Comida", Decimal("112000.00"), "Débito Santander"),
+        (3, "Carga SUBE y subte", "Transporte", Decimal("18500.00"), "Débito Santander"),
+        (6, "Café y almuerzo oficina", "Comida", Decimal("19400.00"), "Efectivo"),
+        (8, "Farmacia", "Salud", Decimal("27600.00"), "Visa Galicia"),
+        (10, "Cena con amigos", "Salidas y ocio", Decimal("46500.00"), "Visa Galicia"),
+        (12, "Supermercado quincenal", "Comida", Decimal("128500.00"), "Mastercard BBVA"),
+        (14, "Luz y gas", "Servicios", Decimal("54200.00"), "Transferencia bancaria"),
+        (16, None, "Transporte", Decimal("16000.00"), "Efectivo"),
+        (19, "Curso online / libros", "Educación", Decimal("38000.00"), "Mastercard BBVA"),
+        (22, "Verdulería y carnicería", "Comida", Decimal("74800.00"), "Efectivo"),
+        (24, "Cine y helado", "Salidas y ocio", Decimal("32500.00"), "Visa Galicia"),
+        # Deliberately left unassigned so the demo showcases the "Sin medio asignado" bucket.
+        (26, "Regalo cumpleaños", "Otros", Decimal("35000.00"), None),
     )
     monthly_multipliers: dict[int, Decimal] = {
         -7: Decimal("0.86"),
@@ -392,7 +489,7 @@ def _build_variable_expenses(
         factor = monthly_multipliers[offset]
         is_current = offset == 0
 
-        for idx, (day, concept, category, base_amount) in enumerate(base_entries):
+        for idx, (day, concept, category, base_amount, payment_method) in enumerate(base_entries):
             # Never emit future dates in M0; keep only the first 2 items early in the month
             # so expenses don't pile up artificially on day 1.
             if is_current and day > reference_date.day and idx >= 2:
@@ -406,6 +503,7 @@ def _build_variable_expenses(
                     concepto=concept,
                     categoria=category,
                     monto=to_money(base_amount * factor),
+                    medio_pago=payment_method,
                 )
             )
     return tuple(rows)
@@ -515,6 +613,7 @@ def build_demo_dataset(reference_date: date | None = None) -> DemoDataset:
     current_month = first_day_of_month(ref)
     return DemoDataset(
         reference_date=ref,
+        payment_methods=_build_payment_methods(),
         rates=_build_rates(current_month, ref),
         incomes=_build_incomes(current_month, ref),
         variable_expenses=_build_variable_expenses(current_month, ref),
@@ -608,6 +707,28 @@ def _insert_dataset(
             for r in dataset.rates
         ],
     )
+    payment_method_ids: dict[str, int] = {}
+    for pm in dataset.payment_methods:
+        pm_id = int(
+            session.execute(
+                text(
+                    "INSERT INTO negocio.medios_pago "
+                    "(nombre, tipo, ultimos_digitos, dia_cierre, dia_vencimiento, activo) "
+                    "VALUES (:nombre, :tipo, :ultimos_digitos, :dia_cierre, :dia_vencimiento, "
+                    "TRUE) "
+                    "RETURNING id_medio_pago"
+                ),
+                {
+                    "nombre": pm.nombre,
+                    "tipo": pm.tipo,
+                    "ultimos_digitos": pm.ultimos_digitos,
+                    "dia_cierre": pm.dia_cierre,
+                    "dia_vencimiento": pm.dia_vencimiento,
+                },
+            ).scalar_one()
+        )
+        payment_method_ids[pm.nombre] = pm_id
+
     session.execute(
         text(
             "INSERT INTO negocio.ingresos (fecha, concepto, tipo, monto, moneda) "
@@ -626,14 +747,18 @@ def _insert_dataset(
     )
     session.execute(
         text(
-            "INSERT INTO negocio.gastos_variables (fecha, concepto, categoria_id, monto) "
-            "VALUES (:fecha, :concepto, :categoria_id, :monto)"
+            "INSERT INTO negocio.gastos_variables "
+            "(fecha, concepto, categoria_id, medio_pago_id, monto) "
+            "VALUES (:fecha, :concepto, :categoria_id, :medio_pago_id, :monto)"
         ),
         [
             {
                 "fecha": e.fecha,
                 "concepto": e.concepto,
                 "categoria_id": category_ids[e.categoria],
+                "medio_pago_id": (
+                    payment_method_ids[e.medio_pago] if e.medio_pago is not None else None
+                ),
                 "monto": e.monto,
             }
             for e in dataset.variable_expenses
@@ -642,13 +767,17 @@ def _insert_dataset(
     session.execute(
         text(
             "INSERT INTO negocio.gastos_fijos "
-            "(concepto, categoria_id, monto, moneda, vigente_desde, vigente_hasta) "
-            "VALUES (:concepto, :categoria_id, :monto, :moneda, :vigente_desde, :vigente_hasta)"
+            "(concepto, categoria_id, medio_pago_id, monto, moneda, vigente_desde, vigente_hasta) "
+            "VALUES (:concepto, :categoria_id, :medio_pago_id, :monto, :moneda, "
+            ":vigente_desde, :vigente_hasta)"
         ),
         [
             {
                 "concepto": f.concepto,
                 "categoria_id": category_ids[f.categoria],
+                "medio_pago_id": (
+                    payment_method_ids[f.medio_pago] if f.medio_pago is not None else None
+                ),
                 "monto": f.monto,
                 "moneda": f.moneda,
                 "vigente_desde": f.vigente_desde,
@@ -660,15 +789,19 @@ def _insert_dataset(
     session.execute(
         text(
             "INSERT INTO negocio.compras_cuotas "
-            "(concepto, categoria_id, monto_total, moneda, cant_cuotas, mes_primera_cuota, "
-            "tasa_interes_pct, monto_cuota_real, fecha_compra) "
-            "VALUES (:concepto, :categoria_id, :monto_total, :moneda, :cant_cuotas, "
-            ":mes_primera_cuota, :tasa_interes_pct, :monto_cuota_real, :fecha_compra)"
+            "(concepto, categoria_id, medio_pago_id, monto_total, moneda, cant_cuotas, "
+            "mes_primera_cuota, tasa_interes_pct, monto_cuota_real, fecha_compra) "
+            "VALUES (:concepto, :categoria_id, :medio_pago_id, :monto_total, :moneda, "
+            ":cant_cuotas, :mes_primera_cuota, :tasa_interes_pct, :monto_cuota_real, "
+            ":fecha_compra)"
         ),
         [
             {
                 "concepto": inst.concepto,
                 "categoria_id": category_ids[inst.categoria],
+                "medio_pago_id": (
+                    payment_method_ids[inst.medio_pago] if inst.medio_pago is not None else None
+                ),
                 "monto_total": inst.monto_total,
                 "moneda": inst.moneda,
                 "cant_cuotas": inst.cant_cuotas,
@@ -784,6 +917,7 @@ def _print_summary(dataset: DemoDataset, *, target_label: str, mode_label: str) 
     print(
         f"[{mode_label}] Rows ({DEMO_HISTORY_MONTHS} months) -> "
         f"configuracion={len(DEMO_SETTINGS)}, "
+        f"medios_pago={len(dataset.payment_methods)}, "
         f"cotizaciones={len(dataset.rates)}, "
         f"ingresos={len(dataset.incomes)}, "
         f"gastos_variables={len(dataset.variable_expenses)}, "

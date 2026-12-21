@@ -71,6 +71,7 @@ class VariableExpenseCreateRequest(BaseModel):
     )
     concepto: str | None = Field(default=None, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int = Field(ge=1)
+    medio_pago_id: int | None = Field(default=None, ge=1)
     monto: StrictMoneyDecimal = Field(
         gt=0,
         max_digits=MONEY_PRECISION,
@@ -85,6 +86,7 @@ class VariableExpenseUpdateRequest(BaseModel):
     fecha: StrictCalendarDate | None = None
     concepto: str | None = Field(default=None, max_length=CONCEPT_MAX_LENGTH)
     categoria_id: int | None = Field(default=None, ge=1)
+    medio_pago_id: int | None = Field(default=None, ge=1)
     monto: StrictMoneyDecimal | None = Field(
         default=None,
         gt=0,
@@ -102,4 +104,5 @@ class VariableExpenseResponse(BaseModel):
     fecha: date
     concepto: str | None
     categoria_id: int
+    medio_pago_id: int | None
     monto: Decimal

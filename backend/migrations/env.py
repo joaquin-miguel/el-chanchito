@@ -20,6 +20,7 @@ from modules.categories import models as _categories_models  # noqa: F401
 from modules.fixed_expenses import models as _fixed_expenses_models  # noqa: F401
 from modules.installments import models as _installments_models  # noqa: F401
 from modules.movements import models as _movements_models  # noqa: F401
+from modules.payment_methods import models as _payment_methods_models  # noqa: F401
 from modules.rates import models as _rates_models  # noqa: F401
 from modules.settings import models as _settings_models  # noqa: F401
 from modules.trips import models as _trips_models  # noqa: F401

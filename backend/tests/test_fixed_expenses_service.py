@@ -66,11 +66,13 @@ class _InMemoryFixedExpenseStore:
         moneda: FixedExpenseCurrency,
         vigente_desde: date,
         vigente_hasta: date | None,
+        medio_pago_id: int | None = None,
     ) -> FixedExpense:
         row = FixedExpense(
             id_gasto_fijo=self._next_id,
             concepto=concepto,
             categoria_id=categoria_id,
+            medio_pago_id=medio_pago_id,
             monto=monto,
             moneda=moneda,
             vigente_desde=vigente_desde,

@@ -30,6 +30,7 @@ from modules.installments.domain import (
     InstallmentTerms,
 )
 from modules.installments.models import CONCEPT_MAX_LENGTH, InstallmentPurchase
+from modules.payment_methods import service as payment_methods_service
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +116,7 @@ def list_installments(
     year: int | None = None,
     month: int | None = None,
     categoria_id: int | None = None,
+    medio_pago_id: int | None = None,
     include_all: bool = False,
 ) -> list[InstallmentView]:
     """List installments active in a month (default current ART month) or all purchases."""
@@ -122,6 +124,7 @@ def list_installments(
     purchases = repository.list_installment_purchases(
         session,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
         max_first_month=None if include_all else reference_month,
     )
 
@@ -162,6 +165,7 @@ def get_future_calendar(
     month: int | None = None,
     months: int = DEFAULT_CALENDAR_HORIZON_MONTHS,
     categoria_id: int | None = None,
+    medio_pago_id: int | None = None,
 ) -> tuple[date, int, tuple[FutureCalendarMonth, ...]]:
     """Project monthly committed installment totals from `start_month` over `months`."""
     start_month, _ = resolve_month_bounds(year, month)
@@ -169,6 +173,7 @@ def get_future_calendar(
     purchases = repository.list_installment_purchases(
         session,
         categoria_id=categoria_id,
+        medio_pago_id=medio_pago_id,
         max_first_month=add_months(start_month, horizon - 1),
     )
     items = domain.build_future_calendar(
@@ -191,6 +196,7 @@ def create_installment(
     tasa_interes_pct: MoneyInput = ZERO_RATE,
     monto_cuota_real: MoneyInput | None = None,
     fecha_compra: date | None = None,
+    medio_pago_id: int | None = None,
 ) -> InstallmentView:
     """Validate financing terms and persist a new installment purchase."""
     normalized_concept = _normalize_concept(concepto)
@@ -209,12 +215,18 @@ def create_installment(
     )
     domain.resolve_financing_total(terms)
     categories_service.ensure_category_active(session, category_id=categoria_id)
+    if medio_pago_id is not None:
+        payment_methods_service.ensure_payment_method_active(
+            session,
+            payment_method_id=medio_pago_id,
+        )
 
     try:
         purchase = repository.create_installment_purchase(
             session,
             concepto=normalized_concept,
             categoria_id=categoria_id,
+            medio_pago_id=medio_pago_id,
             monto_total=terms.monto_total,
             moneda=terms.moneda,
             cant_cuotas=terms.cant_cuotas,
@@ -244,6 +256,7 @@ def update_installment(
     installment_id: int,
     concepto: str | None | UnsetType = UNSET,
     categoria_id: int | None | UnsetType = UNSET,
+    medio_pago_id: int | None | UnsetType = UNSET,
     monto_total: MoneyInput | None | UnsetType = UNSET,
     moneda: str | None | UnsetType = UNSET,
     cant_cuotas: int | None | UnsetType = UNSET,
@@ -265,6 +278,15 @@ def update_installment(
     )
     if next_category_id != purchase.categoria_id:
         categories_service.ensure_category_active(session, category_id=next_category_id)
+
+    next_payment_method_id = (
+        purchase.medio_pago_id if isinstance(medio_pago_id, UnsetType) else medio_pago_id
+    )
+    if next_payment_method_id is not None and next_payment_method_id != purchase.medio_pago_id:
+        payment_methods_service.ensure_payment_method_active(
+            session,
+            payment_method_id=next_payment_method_id,
+        )
 
     next_real: MoneyInput | None = (
         purchase.monto_cuota_real if isinstance(monto_cuota_real, UnsetType) else monto_cuota_real
@@ -299,6 +321,7 @@ def update_installment(
 
     purchase.concepto = next_concept
     purchase.categoria_id = next_category_id
+    purchase.medio_pago_id = next_payment_method_id
     purchase.monto_total = terms.monto_total
     purchase.moneda = terms.moneda
     purchase.cant_cuotas = terms.cant_cuotas
