@@ -1,6 +1,8 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AlertCircle, AlertTriangle, Check, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { useLocation } from "react-router-dom";
 
+import { BudgetsManagerCard } from "@/features/budgets/BudgetsManagerCard";
 import { CategoriesManagerCard } from "@/features/categories/CategoriesManagerCard";
 import {
   DOLLAR_RATE_LABELS,
@@ -51,11 +53,27 @@ function parsePctInput(raw: string): number | null {
 }
 
 export function SettingsPage() {
+  const { hash } = useLocation();
+  const scrolledHashRef = useRef<string | null>(null);
   const settingsQuery = useSettingsQuery();
   const updateDollar = useUpdateSettingsMutation();
   const updateRules = useUpdateSettingsMutation();
   const ratesQuery = useRatesOverviewQuery();
   const refreshRates = useRefreshRatesMutation();
+
+  // Wait for cards above `#presupuestos` to settle before scrolling once per hash navigation.
+  useEffect(() => {
+    if (!hash) {
+      scrolledHashRef.current = null;
+      return;
+    }
+    if (ratesQuery.isLoading || scrolledHashRef.current === hash) return;
+    const element = document.getElementById(hash.slice(1));
+    if (element) {
+      scrolledHashRef.current = hash;
+      element.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [hash, ratesQuery.isLoading]);
 
   // `null` means mirror server values directly (avoids effect-driven state synchronization).
   const [rulesDraft, setRulesDraft] = useState<RulesDraft | null>(null);
@@ -426,6 +444,8 @@ export function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <BudgetsManagerCard />
 
       <CategoriesManagerCard />
     </div>

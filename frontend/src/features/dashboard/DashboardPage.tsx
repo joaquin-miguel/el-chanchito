@@ -20,6 +20,7 @@ import {
   useAnalyticsSummaryQuery,
   type MonthlySummary,
 } from "@/features/analytics";
+import { BudgetProgressCard, useBudgetStatusQuery } from "@/features/budgets";
 import { useCategoriesQuery } from "@/features/categories";
 import { QuickExpenseDialog } from "@/features/dashboard/QuickExpenseDialog";
 import { useInstallmentsQuery } from "@/features/installments";
@@ -324,6 +325,7 @@ export function DashboardPage() {
   }
 
   const summaryQuery = useAnalyticsSummaryQuery(currentMonth);
+  const budgetStatusQuery = useBudgetStatusQuery(currentMonth);
   const settingsQuery = useSettingsQuery();
   const categoriesQuery = useCategoriesQuery();
   const expensesQuery = useExpensesQuery(currentMonth);
@@ -513,6 +515,14 @@ export function DashboardPage() {
           }
         />
       </div>
+
+      <BudgetProgressCard
+        status={budgetStatusQuery.data}
+        monthLabel={monthLabel}
+        variant="dashboard"
+        isLoading={budgetStatusQuery.isLoading}
+        isError={budgetStatusQuery.isError}
+      />
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-6">

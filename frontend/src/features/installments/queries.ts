@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";
+import { budgetKeys } from "@/features/budgets/queries";
 import {
   createInstallment,
   deleteInstallment,
@@ -68,6 +69,7 @@ export function useCreateInstallmentMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
@@ -81,6 +83,7 @@ export function useUpdateInstallmentMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
@@ -93,6 +96,7 @@ export function useDeleteInstallmentMutation() {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
+        queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
       ]),
   });
 }
