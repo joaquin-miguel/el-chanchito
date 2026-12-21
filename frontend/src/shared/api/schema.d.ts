@@ -496,6 +496,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payment-methods/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Live monthly expenses grouped by payment method (variable + fixed + installments) */
+        get: operations["get_payment_methods_summary_api_v1_payment_methods_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payment-methods/projection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Project future monthly statements (active fixed expenses + installments) */
+        get: operations["get_payment_methods_projection_api_v1_payment_methods_projection_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payment-methods/{payment_method_id}": {
         parameters: {
             query?: never;
@@ -1633,6 +1667,71 @@ export interface components {
             dia_vencimiento?: number | null;
         };
         /**
+         * PaymentMethodProjectionBreakdownResponse
+         * @description Projected fixed + installment commitments for one payment method (or unassigned).
+         */
+        PaymentMethodProjectionBreakdownResponse: {
+            /** Medio Pago Id */
+            medio_pago_id: number | null;
+            /** Nombre */
+            nombre: string | null;
+            /** Tipo */
+            tipo: ("credito" | "debito" | "efectivo" | "transferencia") | null;
+            /** Ultimos Digitos */
+            ultimos_digitos: string | null;
+            /** Gastos Fijos Ars */
+            gastos_fijos_ars: string;
+            /** Gastos Fijos Usd */
+            gastos_fijos_usd: string;
+            /** Cuotas Ars */
+            cuotas_ars: string;
+            /** Cuotas Usd */
+            cuotas_usd: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Cantidad Fijos */
+            cantidad_fijos: number;
+            /** Cantidad Cuotas */
+            cantidad_cuotas: number;
+        };
+        /**
+         * PaymentMethodProjectionMonthResponse
+         * @description Single month entry in the future payment-method statements projection.
+         */
+        PaymentMethodProjectionMonthResponse: {
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            /** Gastos Fijos Ars */
+            gastos_fijos_ars: string;
+            /** Gastos Fijos Usd */
+            gastos_fijos_usd: string;
+            /** Cuotas Ars */
+            cuotas_ars: string;
+            /** Cuotas Usd */
+            cuotas_usd: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Cantidad Fijos */
+            cantidad_fijos: number;
+            /** Cantidad Cuotas */
+            cantidad_cuotas: number;
+            /** Por Medio */
+            por_medio: components["schemas"]["PaymentMethodProjectionBreakdownResponse"][];
+        };
+        /**
          * PaymentMethodResponse
          * @description Serialized payment method returned by `/api/v1/payment-methods`.
          */
@@ -1656,6 +1755,53 @@ export interface components {
             activo: boolean;
         };
         /**
+         * PaymentMethodSummaryItemResponse
+         * @description Monthly expense breakdown (variable + fixed + installments) for one payment method.
+         */
+        PaymentMethodSummaryItemResponse: {
+            /** Id Medio Pago */
+            id_medio_pago: number;
+            /** Nombre */
+            nombre: string;
+            /**
+             * Tipo
+             * @enum {string}
+             */
+            tipo: "credito" | "debito" | "efectivo" | "transferencia";
+            /** Ultimos Digitos */
+            ultimos_digitos: string | null;
+            /** Dia Cierre */
+            dia_cierre: number | null;
+            /** Dia Vencimiento */
+            dia_vencimiento: number | null;
+            /** Activo */
+            activo: boolean;
+            /** Gastos Variables Ars */
+            gastos_variables_ars: string;
+            /** Gastos Fijos Ars */
+            gastos_fijos_ars: string;
+            /** Gastos Fijos Usd */
+            gastos_fijos_usd: string;
+            /** Cuotas Ars */
+            cuotas_ars: string;
+            /** Cuotas Usd */
+            cuotas_usd: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Porcentaje */
+            porcentaje: string | null;
+            /** Cantidad Variables */
+            cantidad_variables: number;
+            /** Cantidad Fijos */
+            cantidad_fijos: number;
+            /** Cantidad Cuotas */
+            cantidad_cuotas: number;
+        };
+        /**
          * PaymentMethodUpdateRequest
          * @description Partial update payload submitted to `PATCH /api/v1/payment-methods/{payment_method_id}`.
          */
@@ -1672,6 +1818,65 @@ export interface components {
             dia_vencimiento?: number | null;
             /** Activo */
             activo?: boolean | null;
+        };
+        /**
+         * PaymentMethodsProjectionResponse
+         * @description Contiguous future statement projection combining active fixed expenses and installments.
+         */
+        PaymentMethodsProjectionResponse: {
+            /**
+             * Start Month
+             * Format: date
+             */
+            start_month: string;
+            /**
+             * End Month
+             * Format: date
+             */
+            end_month: string;
+            /** Months */
+            months: number;
+            /** Medio Pago Id */
+            medio_pago_id: number | null;
+            /**
+             * Sin Medio Pago
+             * @default false
+             */
+            sin_medio_pago: boolean;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Items */
+            items: components["schemas"]["PaymentMethodProjectionMonthResponse"][];
+        };
+        /**
+         * PaymentMethodsSummaryResponse
+         * @description Monthly statement summary across all payment methods plus unassigned expenses.
+         */
+        PaymentMethodsSummaryResponse: {
+            /**
+             * Mes
+             * Format: date
+             */
+            mes: string;
+            /**
+             * Dolar Referencia
+             * @enum {string}
+             */
+            dolar_referencia: "mep" | "oficial";
+            /** Cotizacion Usd */
+            cotizacion_usd: string | null;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Items */
+            items: components["schemas"]["PaymentMethodSummaryItemResponse"][];
+            sin_asignar: components["schemas"]["UnassignedPaymentSummaryResponse"];
         };
         /**
          * RateQuoteResponse
@@ -2025,6 +2230,36 @@ export interface components {
             fecha_fin?: string | null;
             /** Notas */
             notas?: string | null;
+        };
+        /**
+         * UnassignedPaymentSummaryResponse
+         * @description Monthly expenses not tagged with any payment method (`medio_pago_id IS NULL`).
+         */
+        UnassignedPaymentSummaryResponse: {
+            /** Gastos Variables Ars */
+            gastos_variables_ars: string;
+            /** Gastos Fijos Ars */
+            gastos_fijos_ars: string;
+            /** Gastos Fijos Usd */
+            gastos_fijos_usd: string;
+            /** Cuotas Ars */
+            cuotas_ars: string;
+            /** Cuotas Usd */
+            cuotas_usd: string;
+            /** Total Ars */
+            total_ars: string;
+            /** Total Usd */
+            total_usd: string;
+            /** Total Ars Eq */
+            total_ars_eq: string | null;
+            /** Porcentaje */
+            porcentaje: string | null;
+            /** Cantidad Variables */
+            cantidad_variables: number;
+            /** Cantidad Fijos */
+            cantidad_fijos: number;
+            /** Cantidad Cuotas */
+            cantidad_cuotas: number;
         };
         /** ValidationError */
         ValidationError: {
@@ -2677,6 +2912,8 @@ export interface operations {
                 month?: number | null;
                 categoria_id?: number | null;
                 medio_pago_id?: number | null;
+                /** @description Return only fixed expenses without an assigned payment method. */
+                sin_medio_pago?: boolean;
                 include_history?: boolean;
             };
             header?: never;
@@ -2844,6 +3081,8 @@ export interface operations {
                 month?: number | null;
                 categoria_id?: number | null;
                 medio_pago_id?: number | null;
+                /** @description Return only installments without an assigned payment method. */
+                sin_medio_pago?: boolean;
                 include_all?: boolean;
             };
             header?: never;
@@ -2913,6 +3152,8 @@ export interface operations {
                 months?: number;
                 categoria_id?: number | null;
                 medio_pago_id?: number | null;
+                /** @description Project only installments without an assigned payment method. */
+                sin_medio_pago?: boolean;
             };
             header?: never;
             path?: never;
@@ -3174,6 +3415,8 @@ export interface operations {
                 month?: number | null;
                 categoria_id?: number | null;
                 medio_pago_id?: number | null;
+                /** @description Return only expenses without an assigned payment method. */
+                sin_medio_pago?: boolean;
             };
             header?: never;
             path?: never;
@@ -3350,6 +3593,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentMethodResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payment_methods_summary_api_v1_payment_methods_summary_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodsSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payment_methods_projection_api_v1_payment_methods_projection_get: {
+        parameters: {
+            query?: {
+                year?: number | null;
+                month?: number | null;
+                months?: number;
+                medio_pago_id?: number | null;
+                /** @description Project only commitments without an assigned payment method. */
+                sin_medio_pago?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMethodsProjectionResponse"];
                 };
             };
             /** @description Validation Error */

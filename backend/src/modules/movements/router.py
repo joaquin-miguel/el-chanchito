@@ -108,6 +108,10 @@ def list_variable_expenses(
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
     medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
+    sin_medio_pago: Annotated[
+        bool,
+        Query(description="Return only expenses without an assigned payment method."),
+    ] = False,
 ) -> list[VariableExpenseResponse]:
     expenses = service.list_variable_expenses(
         db,
@@ -115,6 +119,7 @@ def list_variable_expenses(
         month=month,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
     )
     return [VariableExpenseResponse.model_validate(expense) for expense in expenses]
 

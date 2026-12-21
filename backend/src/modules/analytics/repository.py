@@ -42,6 +42,37 @@ class CategoryExpenseRow:
     total_ars_eq: Decimal | None
 
 
+@dataclass(frozen=True, slots=True)
+class PaymentMethodExpenseRow:
+    """Pure financial monthly expense totals for one `medio_pago_id` (or `None` if unassigned)."""
+
+    medio_pago_id: int | None
+    gastos_variables_ars: Decimal
+    gastos_fijos_ars: Decimal
+    gastos_fijos_usd: Decimal
+    cuotas_ars: Decimal
+    cuotas_usd: Decimal
+    cantidad_variables: int
+    cantidad_fijos: int
+    cantidad_cuotas: int
+
+
+@dataclass(frozen=True, slots=True)
+class PaymentMethodCommitmentRow:
+    """Pure financial monthly fixed + installment commitments for one `(mes, medio_pago_id)`."""
+
+    mes: date
+    cotizacion_usd: Decimal | None
+    has_commitment: bool
+    medio_pago_id: int | None
+    gastos_fijos_ars: Decimal
+    gastos_fijos_usd: Decimal
+    cuotas_ars: Decimal
+    cuotas_usd: Decimal
+    cantidad_fijos: int
+    cantidad_cuotas: int
+
+
 # Shared CTE fragments avoid duplicating calendar generation, SCD2 deduplication, and FX lookups.
 _MONTHS_CTE = """
     meses AS (
@@ -60,6 +91,7 @@ _EFFECTIVE_FIXED_EXPENSES_CTE = """
         SELECT DISTINCT ON (m.mes, lower(gf.concepto))
             m.mes,
             gf.categoria_id,
+            gf.medio_pago_id,
             gf.moneda,
             gf.monto
         FROM meses AS m
@@ -280,6 +312,149 @@ _MONTH_CLOSING_RATE_SQL = text(
     """
 )
 
+# Pure financial aggregation over expense tables; catalog hydration stays in `payment_methods`.
+_EXPENSES_BY_PAYMENT_METHOD_SQL = text(
+    f"""
+    WITH meses AS (
+        SELECT CAST(:month_start AS date) AS mes
+    ),
+    {_EFFECTIVE_FIXED_EXPENSES_CTE}
+    SELECT
+        u.medio_pago_id,
+        COALESCE(SUM(u.gastos_variables_ars), 0)::numeric(14, 2) AS gastos_variables_ars,
+        COALESCE(SUM(u.gastos_fijos_ars), 0)::numeric(14, 2) AS gastos_fijos_ars,
+        COALESCE(SUM(u.gastos_fijos_usd), 0)::numeric(14, 2) AS gastos_fijos_usd,
+        COALESCE(SUM(u.cuotas_ars), 0)::numeric(14, 2) AS cuotas_ars,
+        COALESCE(SUM(u.cuotas_usd), 0)::numeric(14, 2) AS cuotas_usd,
+        COALESCE(SUM(u.cantidad_variables), 0)::integer AS cantidad_variables,
+        COALESCE(SUM(u.cantidad_fijos), 0)::integer AS cantidad_fijos,
+        COALESCE(SUM(u.cantidad_cuotas), 0)::integer AS cantidad_cuotas
+    FROM (
+        SELECT
+            gv.medio_pago_id,
+            gv.monto AS gastos_variables_ars,
+            0::numeric AS gastos_fijos_ars,
+            0::numeric AS gastos_fijos_usd,
+            0::numeric AS cuotas_ars,
+            0::numeric AS cuotas_usd,
+            1 AS cantidad_variables,
+            0 AS cantidad_fijos,
+            0 AS cantidad_cuotas
+        FROM negocio.gastos_variables AS gv
+        WHERE gv.fecha >= :month_start
+          AND gv.fecha < :next_month_start
+        UNION ALL
+        SELECT
+            fe.medio_pago_id,
+            0::numeric,
+            CASE WHEN fe.moneda = 'ARS' THEN fe.monto ELSE 0::numeric END,
+            CASE WHEN fe.moneda = 'USD' THEN fe.monto ELSE 0::numeric END,
+            0::numeric,
+            0::numeric,
+            0,
+            1,
+            0
+        FROM fijos_efectivos AS fe
+        UNION ALL
+        SELECT
+            vc.medio_pago_id,
+            0::numeric,
+            0::numeric,
+            0::numeric,
+            CASE WHEN vc.moneda = 'ARS' THEN vc.monto ELSE 0::numeric END,
+            CASE WHEN vc.moneda = 'USD' THEN vc.monto ELSE 0::numeric END,
+            0,
+            0,
+            1
+        FROM negocio.v_cuotas_mensuales AS vc
+        WHERE vc.mes = :month_start
+    ) AS u
+    GROUP BY u.medio_pago_id
+    ORDER BY u.medio_pago_id ASC NULLS LAST
+    """
+)
+
+_COMMITMENTS_BY_PAYMENT_METHOD_SQL = text(
+    f"""
+    WITH {_MONTHS_CTE},
+    {_EFFECTIVE_FIXED_EXPENSES_CTE},
+    commitments AS (
+        SELECT
+            u.mes,
+            u.medio_pago_id,
+            COALESCE(SUM(u.gastos_fijos_ars), 0) AS gastos_fijos_ars,
+            COALESCE(SUM(u.gastos_fijos_usd), 0) AS gastos_fijos_usd,
+            COALESCE(SUM(u.cuotas_ars), 0) AS cuotas_ars,
+            COALESCE(SUM(u.cuotas_usd), 0) AS cuotas_usd,
+            COALESCE(SUM(u.cantidad_fijos), 0)::integer AS cantidad_fijos,
+            COALESCE(SUM(u.cantidad_cuotas), 0)::integer AS cantidad_cuotas
+        FROM (
+            -- Filter after SCD2 deduplication so switching payment methods never resurrects
+            -- a superseded version for the same month.
+            SELECT
+                fe.mes,
+                fe.medio_pago_id,
+                CASE WHEN fe.moneda = 'ARS' THEN fe.monto ELSE 0::numeric END AS gastos_fijos_ars,
+                CASE WHEN fe.moneda = 'USD' THEN fe.monto ELSE 0::numeric END AS gastos_fijos_usd,
+                0::numeric AS cuotas_ars,
+                0::numeric AS cuotas_usd,
+                1 AS cantidad_fijos,
+                0 AS cantidad_cuotas
+            FROM fijos_efectivos AS fe
+            WHERE (
+                (CAST(:sin_medio_pago AS boolean) AND fe.medio_pago_id IS NULL)
+                OR (
+                    NOT CAST(:sin_medio_pago AS boolean)
+                    AND (
+                        CAST(:medio_pago_id AS integer) IS NULL
+                        OR fe.medio_pago_id = CAST(:medio_pago_id AS integer)
+                    )
+                )
+            )
+            UNION ALL
+            SELECT
+                vc.mes,
+                vc.medio_pago_id,
+                0::numeric,
+                0::numeric,
+                CASE WHEN vc.moneda = 'ARS' THEN vc.monto ELSE 0::numeric END,
+                CASE WHEN vc.moneda = 'USD' THEN vc.monto ELSE 0::numeric END,
+                0,
+                1
+            FROM negocio.v_cuotas_mensuales AS vc
+            WHERE vc.mes >= :start_month
+              AND vc.mes <= :end_month
+              AND (
+                  (CAST(:sin_medio_pago AS boolean) AND vc.medio_pago_id IS NULL)
+                  OR (
+                      NOT CAST(:sin_medio_pago AS boolean)
+                      AND (
+                          CAST(:medio_pago_id AS integer) IS NULL
+                          OR vc.medio_pago_id = CAST(:medio_pago_id AS integer)
+                      )
+                  )
+              )
+        ) AS u
+        GROUP BY u.mes, u.medio_pago_id
+    )
+    SELECT
+        m.mes,
+        cot.venta AS cotizacion_usd,
+        (c.mes IS NOT NULL) AS has_commitment,
+        c.medio_pago_id,
+        COALESCE(c.gastos_fijos_ars, 0)::numeric(14, 2) AS gastos_fijos_ars,
+        COALESCE(c.gastos_fijos_usd, 0)::numeric(14, 2) AS gastos_fijos_usd,
+        COALESCE(c.cuotas_ars, 0)::numeric(14, 2) AS cuotas_ars,
+        COALESCE(c.cuotas_usd, 0)::numeric(14, 2) AS cuotas_usd,
+        COALESCE(c.cantidad_fijos, 0)::integer AS cantidad_fijos,
+        COALESCE(c.cantidad_cuotas, 0)::integer AS cantidad_cuotas
+    FROM meses AS m
+    LEFT JOIN commitments AS c ON c.mes = m.mes
+    {_SAME_MONTH_CLOSING_RATE_LATERAL}
+    ORDER BY m.mes ASC, c.medio_pago_id ASC NULLS LAST
+    """
+)
+
 
 def fetch_monthly_flows(
     session: Session,
@@ -370,3 +545,71 @@ def fetch_month_closing_rate(
         },
     ).scalar_one_or_none()
     return rate
+
+
+def fetch_expenses_by_payment_method(
+    session: Session,
+    *,
+    month_start: date,
+) -> list[PaymentMethodExpenseRow]:
+    """Fetch single-month expense totals grouped by `medio_pago_id` (including `None`)."""
+    rows = session.execute(
+        _EXPENSES_BY_PAYMENT_METHOD_SQL,
+        {
+            "month_start": month_start,
+            "next_month_start": add_months(month_start, 1),
+        },
+    ).mappings()
+
+    return [
+        PaymentMethodExpenseRow(
+            medio_pago_id=(int(row["medio_pago_id"]) if row["medio_pago_id"] is not None else None),
+            gastos_variables_ars=to_money(row["gastos_variables_ars"]),
+            gastos_fijos_ars=to_money(row["gastos_fijos_ars"]),
+            gastos_fijos_usd=to_money(row["gastos_fijos_usd"]),
+            cuotas_ars=to_money(row["cuotas_ars"]),
+            cuotas_usd=to_money(row["cuotas_usd"]),
+            cantidad_variables=int(row["cantidad_variables"]),
+            cantidad_fijos=int(row["cantidad_fijos"]),
+            cantidad_cuotas=int(row["cantidad_cuotas"]),
+        )
+        for row in rows
+    ]
+
+
+def fetch_commitments_by_payment_method(
+    session: Session,
+    *,
+    start_month: date,
+    end_month: date,
+    rate_type: DollarRateType,
+    medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
+) -> list[PaymentMethodCommitmentRow]:
+    """Fetch contiguous monthly fixed + installment commitments grouped by `medio_pago_id`."""
+    rows = session.execute(
+        _COMMITMENTS_BY_PAYMENT_METHOD_SQL,
+        {
+            "start_month": start_month,
+            "end_month": end_month,
+            "rate_type": rate_type,
+            "medio_pago_id": medio_pago_id,
+            "sin_medio_pago": sin_medio_pago,
+        },
+    ).mappings()
+
+    return [
+        PaymentMethodCommitmentRow(
+            mes=row["mes"],
+            cotizacion_usd=row["cotizacion_usd"],
+            has_commitment=bool(row["has_commitment"]),
+            medio_pago_id=(int(row["medio_pago_id"]) if row["medio_pago_id"] is not None else None),
+            gastos_fijos_ars=to_money(row["gastos_fijos_ars"]),
+            gastos_fijos_usd=to_money(row["gastos_fijos_usd"]),
+            cuotas_ars=to_money(row["cuotas_ars"]),
+            cuotas_usd=to_money(row["cuotas_usd"]),
+            cantidad_fijos=int(row["cantidad_fijos"]),
+            cantidad_cuotas=int(row["cantidad_cuotas"]),
+        )
+        for row in rows
+    ]

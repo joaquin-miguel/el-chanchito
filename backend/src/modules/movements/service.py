@@ -186,8 +186,13 @@ def list_variable_expenses(
     month: int | None = None,
     categoria_id: int | None = None,
     medio_pago_id: int | None = None,
+    sin_medio_pago: bool = False,
 ) -> list[VariableExpense]:
     """List variable expenses for a month (default current ART month), optionally filtered."""
+    payment_methods_service.validate_payment_method_filter(
+        medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
+    )
     start_date, end_date = resolve_month_bounds(year, month)
     return repository.list_variable_expenses_by_date_range(
         session,
@@ -195,6 +200,7 @@ def list_variable_expenses(
         end_date=end_date,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
     )
 
 

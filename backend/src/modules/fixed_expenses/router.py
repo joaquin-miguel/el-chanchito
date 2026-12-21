@@ -36,6 +36,10 @@ def list_fixed_expenses(
     month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
     categoria_id: Annotated[int | None, Query(ge=1)] = None,
     medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
+    sin_medio_pago: Annotated[
+        bool,
+        Query(description="Return only fixed expenses without an assigned payment method."),
+    ] = False,
     include_history: Annotated[bool, Query()] = False,
 ) -> list[FixedExpenseResponse]:
     items = service.list_fixed_expenses(
@@ -44,6 +48,7 @@ def list_fixed_expenses(
         month=month,
         categoria_id=categoria_id,
         medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
         include_history=include_history,
     )
     return [FixedExpenseResponse.model_validate(item) for item in items]

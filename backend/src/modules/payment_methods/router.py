@@ -7,14 +7,25 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, status
 from sqlalchemy.orm import Session
 
+from core.clock import MAX_CALENDAR_YEAR, MIN_CALENDAR_YEAR
 from core.db import get_db
 from core.errors import UNSET
 from modules.payment_methods import service
 from modules.payment_methods.schemas import (
     PaymentMethodCreateRequest,
     PaymentMethodResponse,
+    PaymentMethodsProjectionResponse,
+    PaymentMethodsSummaryResponse,
     PaymentMethodUpdateRequest,
 )
+from modules.payment_methods.service import (
+    DEFAULT_PROJECTION_MONTHS,
+    MAX_PROJECTION_MONTHS,
+    MIN_PROJECTION_MONTHS,
+)
+
+MIN_FILTER_MONTH = 1
+MAX_FILTER_MONTH = 12
 
 payment_methods_router = APIRouter(prefix="/payment-methods", tags=["payment-methods"])
 
@@ -54,6 +65,48 @@ def create_payment_method(
         dia_vencimiento=payload.dia_vencimiento,
     )
     return PaymentMethodResponse.model_validate(payment_method)
+
+
+@payment_methods_router.get(
+    "/summary",
+    response_model=PaymentMethodsSummaryResponse,
+    summary="Live monthly expenses grouped by payment method (variable + fixed + installments)",
+)
+def get_payment_methods_summary(
+    db: Annotated[Session, Depends(get_db)],
+    year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
+    month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
+) -> PaymentMethodsSummaryResponse:
+    return service.get_payment_methods_summary(db, year=year, month=month)
+
+
+@payment_methods_router.get(
+    "/projection",
+    response_model=PaymentMethodsProjectionResponse,
+    summary="Project future monthly statements (active fixed expenses + installments)",
+)
+def get_payment_methods_projection(
+    db: Annotated[Session, Depends(get_db)],
+    year: Annotated[int | None, Query(ge=MIN_CALENDAR_YEAR, le=MAX_CALENDAR_YEAR)] = None,
+    month: Annotated[int | None, Query(ge=MIN_FILTER_MONTH, le=MAX_FILTER_MONTH)] = None,
+    months: Annotated[
+        int,
+        Query(ge=MIN_PROJECTION_MONTHS, le=MAX_PROJECTION_MONTHS),
+    ] = DEFAULT_PROJECTION_MONTHS,
+    medio_pago_id: Annotated[int | None, Query(ge=1)] = None,
+    sin_medio_pago: Annotated[
+        bool,
+        Query(description="Project only commitments without an assigned payment method."),
+    ] = False,
+) -> PaymentMethodsProjectionResponse:
+    return service.get_payment_methods_projection(
+        db,
+        year=year,
+        month=month,
+        months=months,
+        medio_pago_id=medio_pago_id,
+        sin_medio_pago=sin_medio_pago,
+    )
 
 
 @payment_methods_router.patch(
