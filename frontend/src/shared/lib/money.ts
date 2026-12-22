@@ -247,3 +247,59 @@ export function formatRate(rate: string): string {
 export function formatRateForInput(rate: string): string {
   return formatPercentageForInput(rate);
 }
+
+export const REFERENCE_DOLLAR_LABELS: Record<"mep" | "oficial", string> = {
+  mep: "MEP",
+  oficial: "Oficial",
+};
+
+const FX_RATE_SCALE = 10_000n;
+
+/** Round `numerator / denominator` half-away-from-zero strictly in `bigint`. */
+function divRoundHalfUpBigInt(numerator: bigint, denominator: bigint): bigint {
+  const isNegative = numerator < 0n;
+  const absNum = isNegative ? -numerator : numerator;
+  const rounded = (absNum + denominator / 2n) / denominator;
+  return isNegative ? -rounded : rounded;
+}
+
+/**
+ * Convert exact USD cents into exact ARS cents using a 4-decimal FX rate (`NUMERIC(12, 4)`).
+ * Returns `0n` when `usdCents === 0n` (even without a rate) and `null` when non-zero USD lacks a valid rate.
+ */
+export function convertUsdCentsToArsCents(usdCents: bigint, rate: string | null): bigint | null {
+  if (usdCents === 0n) {
+    return 0n;
+  }
+  const trimmed = rate?.trim() ?? "";
+  if (!UNSIGNED_DECIMAL_PATTERN.test(trimmed)) {
+    return null;
+  }
+  const [integerPart = "0", fractionPart = ""] = trimmed.split(".");
+  const rateScaled =
+    BigInt(integerPart) * FX_RATE_SCALE + BigInt(fractionPart.slice(0, 4).padEnd(4, "0"));
+  if (rateScaled <= 0n) {
+    return null;
+  }
+  return divRoundHalfUpBigInt(usdCents * rateScaled, FX_RATE_SCALE);
+}
+
+/** Compact Argentine axis tick formatter (`$1,2M`, `$450k`, `US$1,5k`). */
+export function formatCompactMoneyTick(value: number, currency: CurrencyCode = "ARS"): string {
+  const prefix = CURRENCY_PREFIX[currency];
+  const sign = value < 0 ? "-" : "";
+  const abs = Math.abs(value);
+
+  if (abs >= 1_000_000) {
+    const formatted = (abs / 1_000_000).toFixed(1).replace(/\.0$/, "").replace(".", ",");
+    return `${sign}${prefix}${formatted}M`;
+  }
+  if (abs >= 1_000) {
+    const formatted = (abs / 1_000)
+      .toFixed(abs >= 100_000 ? 0 : 1)
+      .replace(/\.0$/, "")
+      .replace(".", ",");
+    return `${sign}${prefix}${formatted}k`;
+  }
+  return `${sign}${prefix}${Math.round(abs)}`;
+}
