@@ -14,8 +14,16 @@ export {
   type ParsedPaymentMethodFilter,
   type PaymentMethod,
   type PaymentMethodCreate,
+  type PaymentMethodProjectionBreakdown,
+  type PaymentMethodProjectionMonth,
+  type PaymentMethodsProjection,
+  type PaymentMethodsProjectionParams,
+  type PaymentMethodsSummary,
+  type PaymentMethodsSummaryParams,
+  type PaymentMethodSummaryItem,
   type PaymentMethodType,
   type PaymentMethodUpdate,
+  type UnassignedPaymentSummary,
 } from "@/features/payment-methods/api";
 export { PaymentMethodBadge } from "@/features/payment-methods/PaymentMethodBadge";
 export { PaymentMethodFieldSelect } from "@/features/payment-methods/PaymentMethodFieldSelect";
@@ -25,6 +33,8 @@ export { PaymentMethodsManagerCard } from "@/features/payment-methods/PaymentMet
 export {
   paymentMethodKeys,
   useCreatePaymentMethodMutation,
+  usePaymentMethodsProjectionQuery,
   usePaymentMethodsQuery,
+  usePaymentMethodsSummaryQuery,
   useUpdatePaymentMethodMutation,
 } from "@/features/payment-methods/queries";

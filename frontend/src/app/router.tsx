@@ -18,6 +18,11 @@ const FixedExpensesPage = lazy(() =>
     default: mod.FixedExpensesPage,
   })),
 );
+const PaymentMethodsPage = lazy(() =>
+  import("@/features/payment-methods/PaymentMethodsPage").then((mod) => ({
+    default: mod.PaymentMethodsPage,
+  })),
+);
 const TripsPage = lazy(() =>
   import("@/features/trips/TripsPage").then((mod) => ({ default: mod.TripsPage })),
 );
@@ -77,6 +82,14 @@ export function AppRouter() {
               element={
                 <LazyRoute label="Cargando fijos y cuotas…">
                   <FixedExpensesPage />
+                </LazyRoute>
+              }
+            />
+            <Route
+              path="payment-methods"
+              element={
+                <LazyRoute label="Cargando tarjetas…">
+                  <PaymentMethodsPage />
                 </LazyRoute>
               }
             />

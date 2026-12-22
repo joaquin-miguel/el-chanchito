@@ -1,14 +1,90 @@
 import { apiClient } from "@/shared/api/client";
 import { buildApiError } from "@/shared/api/errors";
 import type { components } from "@/shared/api/schema";
+import { formatCents, parseAmountToCents } from "@/shared/lib/money";
 
 export type PaymentMethod = components["schemas"]["PaymentMethodResponse"];
 export type PaymentMethodCreate = components["schemas"]["PaymentMethodCreateRequest"];
 export type PaymentMethodUpdate = components["schemas"]["PaymentMethodUpdateRequest"];
 export type PaymentMethodType = PaymentMethod["tipo"];
+export type PaymentMethodSummaryItem = components["schemas"]["PaymentMethodSummaryItemResponse"];
+export type UnassignedPaymentSummary = components["schemas"]["UnassignedPaymentSummaryResponse"];
+export type PaymentMethodsSummary = components["schemas"]["PaymentMethodsSummaryResponse"];
+export type PaymentMethodProjectionBreakdown =
+  components["schemas"]["PaymentMethodProjectionBreakdownResponse"];
+export type PaymentMethodProjectionMonth =
+  components["schemas"]["PaymentMethodProjectionMonthResponse"];
+export type PaymentMethodsProjection = components["schemas"]["PaymentMethodsProjectionResponse"];
+
+export interface PaymentMethodsSummaryParams {
+  year: number;
+  month: number;
+}
+
+export interface PaymentMethodsProjectionParams {
+  year: number;
+  month: number;
+  months: number;
+  medioPagoId?: number;
+  sinMedioPago?: boolean;
+}
 
 export const PAYMENT_METHOD_NAME_MAX_LENGTH = 60;
 export const UNASSIGNED_PAYMENT_METHOD_FILTER = "unassigned";
+
+export interface StatementDisplayAmount {
+  primary: string;
+  secondary: string | null;
+  isUsdOnly: boolean;
+}
+
+/** Format exact ARS/USD/consolidated cents with honest fallback when USD lacks an FX rate. */
+export function formatStatementCents(
+  arsCents: bigint,
+  usdCents: bigint,
+  arsEqCents: bigint | null,
+): StatementDisplayAmount {
+  const hasArs = arsCents > 0n;
+  const hasUsd = usdCents > 0n;
+
+  if (!hasUsd) {
+    return { primary: formatCents(arsCents, "ARS"), secondary: null, isUsdOnly: false };
+  }
+  if (arsEqCents !== null) {
+    return {
+      primary: formatCents(arsEqCents, "ARS"),
+      secondary: hasArs
+        ? `${formatCents(arsCents, "ARS")} + ${formatCents(usdCents, "USD")}`
+        : `${formatCents(usdCents, "USD")} (valuado en ARS)`,
+      isUsdOnly: false,
+    };
+  }
+  if (!hasArs) {
+    return {
+      primary: formatCents(usdCents, "USD"),
+      secondary: "Sin cotización USD del mes",
+      isUsdOnly: true,
+    };
+  }
+  return {
+    primary: formatCents(arsCents, "ARS"),
+    secondary: `+ ${formatCents(usdCents, "USD")} (sin cotización)`,
+    isUsdOnly: false,
+  };
+}
+
+/** Format API decimal totals handling pure ARS, consolidated ARS eq., pure USD, and unvalued mixed USD. */
+export function formatStatementAmount(
+  totalArs: string,
+  totalUsd: string,
+  totalArsEq: string | null,
+): StatementDisplayAmount {
+  return formatStatementCents(
+    parseAmountToCents(totalArs),
+    parseAmountToCents(totalUsd),
+    totalArsEq !== null ? parseAmountToCents(totalArsEq) : null,
+  );
+}
 
 export const PAYMENT_METHOD_TYPE_LABELS: Record<PaymentMethodType, string> = {
   credito: "Crédito",
@@ -125,6 +201,46 @@ export async function updatePaymentMethod(
       body: payload,
     },
   );
+  if (error || !data) {
+    throw buildApiError(error, response);
+  }
+  return data;
+}
+
+export async function fetchPaymentMethodsSummary(
+  params: PaymentMethodsSummaryParams,
+): Promise<PaymentMethodsSummary> {
+  const { data, error, response } = await apiClient.GET("/api/v1/payment-methods/summary", {
+    params: {
+      query: {
+        year: params.year,
+        month: params.month,
+      },
+    },
+  });
+  if (error || !data) {
+    throw buildApiError(error, response);
+  }
+  return data;
+}
+
+export async function fetchPaymentMethodsProjection(
+  params: PaymentMethodsProjectionParams,
+): Promise<PaymentMethodsProjection> {
+  const { data, error, response } = await apiClient.GET("/api/v1/payment-methods/projection", {
+    params: {
+      query: {
+        year: params.year,
+        month: params.month,
+        months: params.months,
+        ...(params.sinMedioPago
+          ? { sin_medio_pago: true }
+          : params.medioPagoId !== undefined
+            ? { medio_pago_id: params.medioPagoId }
+            : {}),
+      },
+    },
+  });
   if (error || !data) {
     throw buildApiError(error, response);
   }

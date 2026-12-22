@@ -96,6 +96,7 @@ el-chanchito/
 │           ├── movements/
 │           ├── fixed-expenses/      # Pantalla unificada "Fijos y cuotas" (pestaña Fijos + pestaña Cuotas)
 │           ├── installments/        # Panel embebible de cuotas (usado en Fijos y cuotas)
+│           ├── payment-methods/     # Tarjetas y medios de pago (resúmenes visuales, proyección y selectores)
 │           ├── rates/
 │           ├── analytics/
 │           ├── trips/

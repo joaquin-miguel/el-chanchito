@@ -1,9 +1,11 @@
-import { formatCents, parseAmountToCents, type CurrencyCode } from "@/shared/lib/money";
+import {
+  formatCents,
+  formatCompactMoneyTick,
+  parseAmountToCents,
+  REFERENCE_DOLLAR_LABELS,
+} from "@/shared/lib/money";
 
-export const REFERENCE_DOLLAR_LABELS: Record<"mep" | "oficial", string> = {
-  mep: "MEP",
-  oficial: "Oficial",
-};
+export { formatCompactMoneyTick as formatCompactAxisTick, REFERENCE_DOLLAR_LABELS };
 
 const RATE_SCALE = 10_000n;
 const UNSIGNED_DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/;
@@ -85,24 +87,4 @@ export function resolveChartClickIndex(index: number | string | null | undefined
     return Number(index);
   }
   return null;
-}
-
-/** Compact Argentine axis tick formatter (`$1,2M`, `$450k`, `US$1,5k`). */
-export function formatCompactAxisTick(value: number, currency: CurrencyCode): string {
-  const prefix = currency === "USD" ? "US$" : "$";
-  const sign = value < 0 ? "-" : "";
-  const abs = Math.abs(value);
-
-  if (abs >= 1_000_000) {
-    const formatted = (abs / 1_000_000).toFixed(1).replace(/\.0$/, "").replace(".", ",");
-    return `${sign}${prefix}${formatted}M`;
-  }
-  if (abs >= 1_000) {
-    const formatted = (abs / 1_000)
-      .toFixed(abs >= 100_000 ? 0 : 1)
-      .replace(/\.0$/, "")
-      .replace(".", ",");
-    return `${sign}${prefix}${formatted}k`;
-  }
-  return `${sign}${prefix}${Math.round(abs)}`;
 }
