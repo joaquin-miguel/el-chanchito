@@ -1,3 +1,5 @@
+// Intentionally omits `PaymentMethodsManagerCard` (used only inside lazy `SettingsPage`) so
+// eager routes like `DashboardPage` do not pull the management UI into the initial chunk.
 export {
   buildPaymentMethodLabelMap,
   formatPaymentMethodLabel,
@@ -29,7 +31,6 @@ export { PaymentMethodBadge } from "@/features/payment-methods/PaymentMethodBadg
 export { PaymentMethodFieldSelect } from "@/features/payment-methods/PaymentMethodFieldSelect";
 export { PaymentMethodFilterSelect } from "@/features/payment-methods/PaymentMethodFilterSelect";
 export { PaymentMethodFormDialog } from "@/features/payment-methods/PaymentMethodFormDialog";
-export { PaymentMethodsManagerCard } from "@/features/payment-methods/PaymentMethodsManagerCard";
 export {
   paymentMethodKeys,
   useCreatePaymentMethodMutation,

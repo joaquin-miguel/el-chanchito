@@ -62,7 +62,7 @@ export function BudgetsManagerCard() {
   }
 
   return (
-    <Card id="presupuestos" className="scroll-mt-6">
+    <Card>
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
