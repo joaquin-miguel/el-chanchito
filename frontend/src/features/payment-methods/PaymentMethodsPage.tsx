@@ -9,6 +9,7 @@ import {
   Repeat,
   X,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import {
   formatPaymentMethodLabel,
@@ -29,6 +30,7 @@ import {
   usePaymentMethodsProjectionQuery,
   usePaymentMethodsSummaryQuery,
 } from "@/features/payment-methods/queries";
+import { getSettingsTabPath } from "@/features/settings";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { Button } from "@/shared/components/ui/button";
@@ -336,8 +338,14 @@ export function PaymentMethodsPage() {
                       No hay medios de pago activos en este mes
                     </p>
                     <p className="max-w-md text-xs text-muted-foreground">
-                      Agregá una tarjeta, cuenta o efectivo nuevo, o reactivá uno desde
-                      Configuración para seguir tus resúmenes y vencimientos.
+                      Agregá una tarjeta, cuenta o efectivo nuevo, o reactivá uno desde{" "}
+                      <Link
+                        to={getSettingsTabPath("payment-methods")}
+                        className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+                      >
+                        Configuración
+                      </Link>{" "}
+                      para seguir tus resúmenes y vencimientos.
                     </p>
                   </div>
                   <Button type="button" size="sm" onClick={openCreateDialog}>

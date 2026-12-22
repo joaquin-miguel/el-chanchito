@@ -1,3 +1,5 @@
+// Intentionally omits `RatesOverviewCard` (used only inside lazy `SettingsPage`) so
+// eager routes do not pull the rates management UI into the initial chunk.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { analyticsKeys } from "@/features/analytics";

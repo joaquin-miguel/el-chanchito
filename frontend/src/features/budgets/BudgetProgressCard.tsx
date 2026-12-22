@@ -25,6 +25,7 @@ import {
   formatProjectionPercentBadge,
   getCategorySumExceedsGlobal,
 } from "@/features/budgets/format";
+import { getSettingsTabPath } from "@/features/settings";
 import { Button } from "@/shared/components/ui/button";
 import {
   Card,
@@ -385,7 +386,7 @@ export function BudgetProgressCard({
             </div>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link to="/settings#presupuestos">
+            <Link to={getSettingsTabPath("budgets")}>
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               Configurar topes
             </Link>
@@ -444,7 +445,7 @@ export function BudgetProgressCard({
             </Button>
           )}
           <Button variant="outline" size="sm" asChild>
-            <Link to="/settings#presupuestos">
+            <Link to={getSettingsTabPath("budgets")}>
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
               Configurar
             </Link>
