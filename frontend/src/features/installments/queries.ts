@@ -6,11 +6,9 @@ import { paymentMethodKeys } from "@/features/payment-methods";
 import {
   createInstallment,
   deleteInstallment,
-  fetchFutureCalendar,
   fetchInstallmentDetail,
   fetchInstallments,
   updateInstallment,
-  type FutureCalendarParams,
   type InstallmentCreate,
   type InstallmentDetailParams,
   type InstallmentsListParams,
@@ -21,7 +19,6 @@ export const installmentKeys = {
   all: ["installments"] as const,
   list: (params: InstallmentsListParams) => [...installmentKeys.all, "list", params] as const,
   detail: (params: InstallmentDetailParams) => [...installmentKeys.all, "detail", params] as const,
-  calendar: (params: FutureCalendarParams) => [...installmentKeys.all, "calendar", params] as const,
 };
 
 export function useInstallmentsQuery(
@@ -48,17 +45,6 @@ export function useInstallmentDetailQuery(
       return fetchInstallmentDetail(params);
     },
     enabled: (options.enabled ?? true) && params !== null,
-  });
-}
-
-export function useFutureCalendarQuery(
-  params: FutureCalendarParams,
-  options: { enabled?: boolean } = {},
-) {
-  return useQuery({
-    queryKey: installmentKeys.calendar(params),
-    queryFn: () => fetchFutureCalendar(params),
-    enabled: options.enabled ?? true,
   });
 }
 

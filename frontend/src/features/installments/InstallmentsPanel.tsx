@@ -1,15 +1,13 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, Search } from "lucide-react";
+import { AlertCircle, ArrowRight, Search } from "lucide-react";
 
 import { formatCategoryOptionLabel, useCategoriesQuery } from "@/features/categories";
 import type { Installment } from "@/features/installments/api";
-import { FutureCalendarCard } from "@/features/installments/FutureCalendarCard";
 import { InstallmentFormDialog } from "@/features/installments/InstallmentFormDialog";
 import { InstallmentScheduleDialog } from "@/features/installments/InstallmentScheduleDialog";
 import { InstallmentsList } from "@/features/installments/InstallmentsList";
 import {
   useDeleteInstallmentMutation,
-  useFutureCalendarQuery,
   useInstallmentsQuery,
 } from "@/features/installments/queries";
 import {
@@ -17,45 +15,53 @@ import {
   parsePaymentMethodFilter,
   PaymentMethodFilterSelect,
   usePaymentMethodsQuery,
+  type ParsedPaymentMethodFilter,
 } from "@/features/payment-methods";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
-import { MonthSelector } from "@/shared/components/MonthSelector";
+import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Select } from "@/shared/components/ui/select";
-import { useArtToday } from "@/shared/hooks/useArtToday";
 import { formatMonthLabel, type YearMonth } from "@/shared/lib/dates";
 import { formatCents, formatMoney, sumByCurrency } from "@/shared/lib/money";
-import { cn } from "@/shared/lib/utils";
 
-type InstallmentsView = "active" | "calendar" | "all";
+export type InstallmentsView = "active" | "all";
 
-const VIEWS: readonly { value: InstallmentsView; label: string }[] = [
-  { value: "active", label: "Activas del mes" },
-  { value: "calendar", label: "Calendario futuro" },
-  { value: "all", label: "Todas" },
-];
+export interface InstallmentsFilterState {
+  viewMode: InstallmentsView;
+  categoryFilter: string;
+  paymentMethodFilter: string;
+  searchTerm: string;
+}
+
+export interface InstallmentsProjectionTarget extends ParsedPaymentMethodFilter {
+  fallbackLabel?: string;
+}
+
+const VIEWS = [
+  { value: "active" as const, label: "Activas del mes" },
+  { value: "all" as const, label: "Todas" },
+] as const;
 
 export interface InstallmentsPanelProps {
   selectedMonth: YearMonth;
-  onSelectMonth: (month: YearMonth) => void;
+  filters: InstallmentsFilterState;
+  onFiltersChange: (next: InstallmentsFilterState) => void;
   createDialogOpen: boolean;
   onCreateDialogOpenChange: (open: boolean) => void;
+  onGoToProjection?: (target: InstallmentsProjectionTarget) => void;
 }
 
 export function InstallmentsPanel({
   selectedMonth,
-  onSelectMonth,
+  filters,
+  onFiltersChange,
   createDialogOpen,
   onCreateDialogOpenChange,
+  onGoToProjection,
 }: InstallmentsPanelProps) {
-  const { currentMonth: todayMonth } = useArtToday();
-  const [viewMode, setViewMode] = useState<InstallmentsView>("active");
-  const [calendarHorizon, setCalendarHorizon] = useState<number>(12);
-  const [categoryFilter, setCategoryFilter] = useState<string>("");
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const { viewMode, categoryFilter, paymentMethodFilter, searchTerm } = filters;
 
   const [editingItem, setEditingItem] = useState<Installment | null>(null);
   const [scheduleTarget, setScheduleTarget] = useState<Installment | null>(null);
@@ -79,29 +85,14 @@ export function InstallmentsPanel({
     [paymentMethods],
   );
 
-  const listQuery = useInstallmentsQuery(
-    {
-      year: selectedMonth.year,
-      month: selectedMonth.month,
-      categoriaId: selectedCategoryId,
-      medioPagoId: parsedPaymentMethodFilter.medioPagoId,
-      sinMedioPago: parsedPaymentMethodFilter.sinMedioPago,
-      includeAll: viewMode === "all",
-    },
-    { enabled: viewMode !== "calendar" },
-  );
-
-  const calendarQuery = useFutureCalendarQuery(
-    {
-      year: selectedMonth.year,
-      month: selectedMonth.month,
-      months: calendarHorizon,
-      categoriaId: selectedCategoryId,
-      medioPagoId: parsedPaymentMethodFilter.medioPagoId,
-      sinMedioPago: parsedPaymentMethodFilter.sinMedioPago,
-    },
-    { enabled: viewMode === "calendar" },
-  );
+  const listQuery = useInstallmentsQuery({
+    year: selectedMonth.year,
+    month: selectedMonth.month,
+    categoriaId: selectedCategoryId,
+    medioPagoId: parsedPaymentMethodFilter.medioPagoId,
+    sinMedioPago: parsedPaymentMethodFilter.sinMedioPago,
+    includeAll: viewMode === "all",
+  });
 
   const deleteMutation = useDeleteInstallmentMutation();
   const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -136,10 +127,7 @@ export function InstallmentsPanel({
   );
 
   const monthLabel = formatMonthLabel(selectedMonth);
-  const hasActiveFilters =
-    viewMode === "calendar"
-      ? Boolean(categoryFilter || paymentMethodFilter)
-      : Boolean(categoryFilter || paymentMethodFilter || normalizedSearch);
+  const hasActiveFilters = Boolean(categoryFilter || paymentMethodFilter || normalizedSearch);
   const formDialogOpen = createDialogOpen || editingItem !== null;
 
   function openEditForm(item: Installment): void {
@@ -178,38 +166,36 @@ export function InstallmentsPanel({
         </div>
       )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="tablist"
-          aria-label="Vista de cuotas"
-          className="inline-flex rounded-lg border border-border bg-secondary p-1"
-        >
-          {VIEWS.map((view) => (
-            <button
-              key={view.value}
-              type="button"
-              role="tab"
-              aria-selected={viewMode === view.value}
-              onClick={() => setViewMode(view.value)}
-              className={cn(
-                "flex-1 rounded-md px-3 py-2 text-sm font-medium transition-colors cursor-pointer sm:flex-none",
-                viewMode === view.value
-                  ? "bg-card text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {view.label}
-            </button>
-          ))}
-        </div>
-
-        <MonthSelector
-          selectedMonth={selectedMonth}
-          todayMonth={todayMonth}
-          onChange={onSelectMonth}
-          todayButtonPosition="left"
-          className="w-full justify-end sm:w-auto"
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <SegmentedToggle
+          value={viewMode}
+          options={VIEWS}
+          ariaLabel="Vista de cuotas"
+          size="default"
+          className="self-start"
+          onChange={(nextViewMode) => onFiltersChange({ ...filters, viewMode: nextViewMode })}
         />
+
+        {onGoToProjection && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="self-start text-muted-foreground hover:text-foreground sm:self-auto"
+            onClick={() =>
+              onGoToProjection({
+                ...parsedPaymentMethodFilter,
+                fallbackLabel:
+                  parsedPaymentMethodFilter.medioPagoId !== undefined
+                    ? paymentMethodLabelById.get(parsedPaymentMethodFilter.medioPagoId)
+                    : undefined,
+              })
+            }
+          >
+            Ver proyección 6m/12m en Tarjetas
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Button>
+        )}
       </div>
 
       <Card>
@@ -218,7 +204,7 @@ export function InstallmentsPanel({
             <Select
               aria-label="Filtrar por categoría"
               value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
+              onChange={(e) => onFiltersChange({ ...filters, categoryFilter: e.target.value })}
               className="sm:w-44"
             >
               <option value="">Todas las categorías</option>
@@ -231,49 +217,41 @@ export function InstallmentsPanel({
 
             <PaymentMethodFilterSelect
               value={paymentMethodFilter}
-              onChange={setPaymentMethodFilter}
+              onChange={(nextPaymentMethod) =>
+                onFiltersChange({ ...filters, paymentMethodFilter: nextPaymentMethod })
+              }
               paymentMethods={paymentMethods}
               className="sm:w-48"
             />
 
-            {viewMode === "calendar" ? (
-              <Select
-                aria-label="Horizonte del calendario futuro"
-                value={calendarHorizon}
-                onChange={(e) => setCalendarHorizon(Number(e.target.value))}
-                className="sm:w-44"
-              >
-                <option value={6}>Próximos 6 meses</option>
-                <option value={12}>Próximos 12 meses</option>
-                <option value={24}>Próximos 24 meses</option>
-              </Select>
-            ) : (
-              <div className="relative flex-1 sm:max-w-xs">
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  aria-label="Buscar por concepto"
-                  placeholder="Buscar por concepto…"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="pl-9"
-                />
-              </div>
-            )}
+            <div className="relative flex-1 sm:max-w-xs">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Buscar por concepto"
+                placeholder="Buscar por concepto…"
+                value={searchTerm}
+                onChange={(e) => onFiltersChange({ ...filters, searchTerm: e.target.value })}
+                className="pl-9"
+              />
+            </div>
 
             {hasActiveFilters && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setCategoryFilter("");
-                  setPaymentMethodFilter("");
-                  setSearchTerm("");
-                }}
+                onClick={() =>
+                  onFiltersChange({
+                    ...filters,
+                    categoryFilter: "",
+                    paymentMethodFilter: "",
+                    searchTerm: "",
+                  })
+                }
               >
                 Limpiar
               </Button>
@@ -309,31 +287,19 @@ export function InstallmentsPanel({
         </CardContent>
       </Card>
 
-      {viewMode === "calendar" ? (
-        <FutureCalendarCard
-          calendar={calendarQuery.data}
-          isLoading={calendarQuery.isLoading}
-          isError={calendarQuery.isError}
-          onSelectMonth={(month) => {
-            onSelectMonth(month);
-            setViewMode("active");
-          }}
-        />
-      ) : (
-        <InstallmentsList
-          items={filteredItems}
-          categoryNameById={categoryNameById}
-          paymentMethodLabelById={paymentMethodLabelById}
-          isLoading={listQuery.isLoading}
-          isError={listQuery.isError}
-          mode={viewMode}
-          monthLabel={monthLabel}
-          hasActiveFilters={hasActiveFilters}
-          onViewSchedule={setScheduleTarget}
-          onEdit={openEditForm}
-          onDelete={setDeleteTarget}
-        />
-      )}
+      <InstallmentsList
+        items={filteredItems}
+        categoryNameById={categoryNameById}
+        paymentMethodLabelById={paymentMethodLabelById}
+        isLoading={listQuery.isLoading}
+        isError={listQuery.isError}
+        mode={viewMode}
+        monthLabel={monthLabel}
+        hasActiveFilters={hasActiveFilters}
+        onViewSchedule={setScheduleTarget}
+        onEdit={openEditForm}
+        onDelete={setDeleteTarget}
+      />
 
       <InstallmentFormDialog
         open={formDialogOpen}

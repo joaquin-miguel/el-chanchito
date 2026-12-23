@@ -14,7 +14,7 @@ import {
 } from "recharts";
 
 import type { MonthlyEvolution, MonthlyEvolutionPoint } from "@/features/analytics/api";
-import { ChartCard, ChartTooltipBox, SegmentedToggle, type TooltipRow } from "@/features/analytics/ChartCard";
+import { ChartCard, ChartTooltipBox, type TooltipRow } from "@/features/analytics/ChartCard";
 import {
   centsToChartNumber,
   convertArsCentsToUsdCents,
@@ -24,6 +24,7 @@ import {
   toChartNumber,
   toConsolidatedArsCents,
 } from "@/features/analytics/chart-format";
+import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import {
   formatIsoMonthLabel,
   formatShortIsoMonthLabel,

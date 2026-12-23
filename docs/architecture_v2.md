@@ -88,15 +88,15 @@ el-chanchito/
 ├── frontend/
 │   ├── package.json
 │   └── src/
-│       ├── app/                     # Router, providers (TanStack Query, Auth), layout
+│       ├── app/                     # Router, providers (TanStack Query, Auth), layout y páginas compositoras (CardsAndFixedPage)
 │       ├── shared/                  # Cliente API generado de OpenAPI, componentes UI, formateo ARS/USD
 │       └── features/                # Espejo modular del backend
 │           ├── auth/
 │           ├── dashboard/           # Resumen en vivo del mes + carga rápida
 │           ├── movements/
-│           ├── fixed-expenses/      # Pantalla unificada "Fijos y cuotas" (pestaña Fijos + pestaña Cuotas)
-│           ├── installments/        # Panel embebible de cuotas (usado en Fijos y cuotas)
-│           ├── payment-methods/     # Tarjetas y medios de pago (resúmenes visuales, proyección y selectores)
+│           ├── fixed-expenses/      # Panel embebible de gastos fijos con historial SCD2 (compuesto en /cards)
+│           ├── installments/        # Panel embebible de cuotas (compuesto en /cards)
+│           ├── payment-methods/     # Panel embebible de tarjetas/medios de pago (resúmenes, proyección y selectores)
 │           ├── rates/
 │           ├── analytics/
 │           ├── trips/

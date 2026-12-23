@@ -19,7 +19,7 @@ import {
   usePaymentMethodsQuery,
 } from "@/features/payment-methods";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
-import { MonthSelector } from "@/shared/components/MonthSelector";
+import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import { Button } from "@/shared/components/ui/button";
 import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
@@ -33,25 +33,38 @@ import {
 } from "@/shared/lib/dates";
 import { formatCents, formatMoney, sumByCurrency } from "@/shared/lib/money";
 
+export type FixedExpensesViewMode = "monthly" | "all";
+
+export interface FixedExpensesFilterState {
+  viewMode: FixedExpensesViewMode;
+  categoryFilter: string;
+  paymentMethodFilter: string;
+  searchTerm: string;
+}
+
+const VIEW_MODE_OPTIONS = [
+  { value: "monthly" as const, label: "Vigentes del mes" },
+  { value: "all" as const, label: "Todas las vigencias" },
+] as const;
+
 export interface FixedExpensesPanelProps {
   selectedMonth: YearMonth;
-  onSelectMonth: (month: YearMonth) => void;
+  filters: FixedExpensesFilterState;
+  onFiltersChange: (next: FixedExpensesFilterState) => void;
   createDialogOpen: boolean;
   onCreateDialogOpenChange: (open: boolean) => void;
 }
 
 export function FixedExpensesPanel({
   selectedMonth,
-  onSelectMonth,
+  filters,
+  onFiltersChange,
   createDialogOpen,
   onCreateDialogOpenChange,
 }: FixedExpensesPanelProps) {
   const { todayIsoDate: todayIso, currentMonth: todayMonth } = useArtToday();
-  const [showAllVersions, setShowAllVersions] = useState(false);
-
-  const [categoryFilter, setCategoryFilter] = useState<string>("");
-  const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const { viewMode, categoryFilter, paymentMethodFilter, searchTerm } = filters;
+  const showAllVersions = viewMode === "all";
 
   const [editingItem, setEditingItem] = useState<FixedExpense | null>(null);
   const [versionTarget, setVersionTarget] = useState<FixedExpense | null>(null);
@@ -199,9 +212,12 @@ export function FixedExpensesPanel({
   }
 
   function resetFilters(): void {
-    setCategoryFilter("");
-    setPaymentMethodFilter("");
-    setSearchTerm("");
+    onFiltersChange({
+      ...filters,
+      categoryFilter: "",
+      paymentMethodFilter: "",
+      searchTerm: "",
+    });
   }
 
   async function handleConfirmDelete(): Promise<void> {
@@ -246,32 +262,23 @@ export function FixedExpensesPanel({
         </div>
       )}
 
-      {/* Period Navigation + Optional All-Versions Toggle */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {!showAllVersions ? (
-          <MonthSelector
-            selectedMonth={selectedMonth}
-            todayMonth={todayMonth}
-            onChange={onSelectMonth}
-            todayButtonPosition="right"
-          />
-        ) : (
-          <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <CalendarClock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-            <span>Mostrando todas las vigencias (activas, programadas y dadas de baja).</span>
+      {/* Scope Toggle (Monthly vs All SCD2 Versions) */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <SegmentedToggle
+          value={viewMode}
+          options={VIEW_MODE_OPTIONS}
+          ariaLabel="Alcance de gastos fijos"
+          size="default"
+          className="self-start"
+          onChange={(nextViewMode) => onFiltersChange({ ...filters, viewMode: nextViewMode })}
+        />
+
+        {showAllVersions && (
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <CalendarClock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
+            <span>Mostrando activas, programadas y dadas de baja (sin filtro de mes).</span>
           </div>
         )}
-
-        <Button
-          type="button"
-          variant={showAllVersions ? "outline" : "ghost"}
-          size="sm"
-          className="self-start sm:self-auto"
-          onClick={() => setShowAllVersions((prev) => !prev)}
-        >
-          <CalendarClock className="h-4 w-4" aria-hidden="true" />
-          {showAllVersions ? `Volver a ${monthLabel}` : "Ver bajas y todas las vigencias"}
-        </Button>
       </div>
 
       {/* Filters + Live Total Strip */}
@@ -281,7 +288,9 @@ export function FixedExpensesPanel({
             <Select
               aria-label="Filtrar por categoría"
               value={categoryFilter}
-              onChange={(event) => setCategoryFilter(event.target.value)}
+              onChange={(event) =>
+                onFiltersChange({ ...filters, categoryFilter: event.target.value })
+              }
               className="sm:w-48"
             >
               <option value="">Todas las categorías</option>
@@ -294,7 +303,9 @@ export function FixedExpensesPanel({
 
             <PaymentMethodFilterSelect
               value={paymentMethodFilter}
-              onChange={setPaymentMethodFilter}
+              onChange={(nextPaymentMethod) =>
+                onFiltersChange({ ...filters, paymentMethodFilter: nextPaymentMethod })
+              }
               paymentMethods={paymentMethods}
               className="sm:w-48"
             />
@@ -309,7 +320,9 @@ export function FixedExpensesPanel({
                 aria-label="Buscar por concepto"
                 placeholder="Buscar por concepto…"
                 value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
+                onChange={(event) =>
+                  onFiltersChange({ ...filters, searchTerm: event.target.value })
+                }
                 className="pl-9"
               />
             </div>

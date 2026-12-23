@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, EyeOff, Loader2, RotateCcw } from "lucide-react";
 
 import {
   isCardPaymentMethodType,
@@ -80,9 +80,45 @@ function PaymentMethodFormFields({
       : "",
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isTogglingActive, setIsTogglingActive] = useState(false);
 
   const isCard = isCardPaymentMethodType(tipo);
   const isCredit = tipo === "credito";
+
+  const isDirty = isEditing
+    ? nombre.trim().replace(/\s+/g, " ") !== paymentMethod.nombre ||
+      tipo !== paymentMethod.tipo ||
+      (isCard ? lastDigits.trim() || null : null) !== paymentMethod.ultimos_digitos ||
+      (isCredit ? closingDay.trim() : "") !==
+        (paymentMethod.dia_cierre !== null ? String(paymentMethod.dia_cierre) : "") ||
+      (isCredit ? dueDay.trim() : "") !==
+        (paymentMethod.dia_vencimiento !== null ? String(paymentMethod.dia_vencimiento) : "")
+    : false;
+
+  async function handleToggleActive(): Promise<void> {
+    if (!paymentMethod) return;
+    setErrorMessage(null);
+    setIsTogglingActive(true);
+    const nextActive = !paymentMethod.activo;
+    try {
+      await updateMutation.mutateAsync({
+        id: paymentMethod.id_medio_pago,
+        payload: { activo: nextActive },
+      });
+      onClose();
+    } catch (error) {
+      setErrorMessage(
+        getApiErrorMessage(
+          error,
+          nextActive
+            ? "No se pudo reactivar el medio de pago."
+            : "No se pudo desactivar el medio de pago.",
+        ),
+      );
+    } finally {
+      setIsTogglingActive(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -263,22 +299,63 @@ function PaymentMethodFormFields({
         </div>
       )}
 
-      <DialogFooter className="pt-2">
-        <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button type="submit" disabled={isSubmitting}>
-          {isSubmitting ? (
-            <>
+      {isEditing && isDirty && (
+        <p className="text-xs text-muted-foreground">
+          Guardá o cancelá tus cambios para{" "}
+          {paymentMethod.activo ? "desactivar" : "reactivar"} este medio.
+        </p>
+      )}
+
+      <DialogFooter className="gap-2 pt-2 sm:justify-between">
+        {isEditing ? (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting || isDirty}
+            title={
+              isDirty
+                ? `Guardá o descartá tus cambios antes de ${paymentMethod.activo ? "desactivar" : "reactivar"}`
+                : paymentMethod.activo
+                  ? "Oculta el medio en nuevas cargas sin alterar el historial"
+                  : "Vuelve a mostrar el medio en nuevas cargas"
+            }
+            onClick={() => void handleToggleActive()}
+            className={
+              paymentMethod.activo
+                ? "text-muted-foreground hover:text-destructive sm:mr-auto"
+                : "text-muted-foreground hover:text-foreground sm:mr-auto"
+            }
+          >
+            {isTogglingActive ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Guardando…
-            </>
-          ) : isEditing ? (
-            "Guardar cambios"
-          ) : (
-            "Crear medio de pago"
-          )}
-        </Button>
+            ) : paymentMethod.activo ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            )}
+            {paymentMethod.activo ? "Desactivar" : "Reactivar"}
+          </Button>
+        ) : (
+          <span className="hidden sm:block" />
+        )}
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && !isTogglingActive ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Guardando…
+              </>
+            ) : isEditing ? (
+              "Guardar cambios"
+            ) : (
+              "Crear medio de pago"
+            )}
+          </Button>
+        </div>
       </DialogFooter>
     </form>
   );

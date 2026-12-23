@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Loader2, type LucideIcon } from "lucide-react";
 
-import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardContent,
@@ -9,46 +8,6 @@ import {
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
-
-interface SegmentedToggleOption<T extends string | number> {
-  value: T;
-  label: string;
-}
-
-interface SegmentedToggleProps<T extends string | number> {
-  value: T;
-  options: readonly SegmentedToggleOption<T>[];
-  ariaLabel?: string;
-  onChange: (next: T) => void;
-}
-
-export function SegmentedToggle<T extends string | number>({
-  value,
-  options,
-  ariaLabel,
-  onChange,
-}: SegmentedToggleProps<T>) {
-  return (
-    <div
-      role="group"
-      aria-label={ariaLabel}
-      className="flex shrink-0 items-center gap-1 rounded-lg border border-border bg-secondary/50 p-0.5"
-    >
-      {options.map((option) => (
-        <Button
-          key={String(option.value)}
-          type="button"
-          size="sm"
-          variant={value === option.value ? "default" : "ghost"}
-          className="h-7 px-2.5 text-xs"
-          onClick={() => onChange(option.value)}
-        >
-          {option.label}
-        </Button>
-      ))}
-    </div>
-  );
-}
 
 interface ChartCardProps {
   title: string;

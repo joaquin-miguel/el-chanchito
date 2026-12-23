@@ -38,6 +38,7 @@ import {
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import { formatMonthLabel, formatShortDisplayDate } from "@/shared/lib/dates";
 import { formatCents, formatMoney, formatRate, parseAmountToCents } from "@/shared/lib/money";
+import { getCardsTabPath } from "@/shared/lib/routes";
 import { cn } from "@/shared/lib/utils";
 
 const RECENT_EXPENSES_LIMIT = 8;
@@ -581,7 +582,7 @@ export function DashboardPage() {
                   : `${activeInstallments.length} compras en curso en ${monthLabel}.`
                 : `Compras en curso en ${monthLabel}.`
             }
-            linkTo="/fixed-expenses?tab=installments"
+            linkTo={getCardsTabPath("installments")}
             linkLabel="Ver todas"
             isLoading={activeInstallmentsQuery.isLoading}
             loadingLabel="Cargando cuotas…"
@@ -632,11 +633,11 @@ export function DashboardPage() {
               {hiddenInstallmentsCount > 0 && (
                 <div className="mt-3 border-t border-border pt-2.5 text-center">
                   <Link
-                    to="/fixed-expenses?tab=installments"
+                    to={getCardsTabPath("installments")}
                     className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
                   >
                     +{hiddenInstallmentsCount}{" "}
-                    {hiddenInstallmentsCount === 1 ? "compra más" : "compras más"} en Fijos y cuotas
+                    {hiddenInstallmentsCount === 1 ? "compra más" : "compras más"} en Tarjetas y fijos
                   </Link>
                 </div>
               )}
