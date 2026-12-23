@@ -470,7 +470,6 @@ function InstallmentFormFields({
         </Button>
         <Button
           type="submit"
-          variant={isEditing ? "default" : "expense"}
           disabled={isSubmitting || isLoadingCategories || isLoadingPaymentMethods}
         >
           {isSubmitting ? (

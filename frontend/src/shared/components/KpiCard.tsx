@@ -27,8 +27,8 @@ export function KpiCard({
   className,
 }: KpiCardProps) {
   return (
-    <Card className={className}>
-      <CardContent className="flex flex-col justify-between gap-1.5 p-4">
+    <Card className={cn("min-w-0", className)}>
+      <CardContent className="flex min-w-0 flex-col justify-between gap-1.5 p-3 sm:p-4">
         <div className="flex items-center justify-between gap-2">
           <span className="truncate text-xs font-medium text-muted-foreground">{label}</span>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -43,12 +43,19 @@ export function KpiCard({
                 {badge}
               </span>
             )}
-            <Icon className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+            <Icon
+              className={cn(
+                "h-4 w-4 shrink-0 text-muted-foreground",
+                badge && "hidden sm:block",
+              )}
+              aria-hidden="true"
+            />
           </div>
         </div>
         <p
+          title={value}
           className={cn(
-            "text-xl font-semibold tracking-tight tabular-nums text-foreground",
+            "truncate text-[15px] font-semibold tracking-tight tabular-nums text-foreground sm:text-xl",
             valueClassName,
           )}
         >

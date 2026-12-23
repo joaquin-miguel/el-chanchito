@@ -21,7 +21,6 @@ import {
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Select } from "@/shared/components/ui/select";
 import { useArtToday } from "@/shared/hooks/useArtToday";
@@ -282,93 +281,91 @@ export function FixedExpensesPanel({
       </div>
 
       {/* Filters + Live Total Strip */}
-      <Card>
-        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-            <Select
-              aria-label="Filtrar por categoría"
-              value={categoryFilter}
-              onChange={(event) =>
-                onFiltersChange({ ...filters, categoryFilter: event.target.value })
-              }
-              className="sm:w-48"
-            >
-              <option value="">Todas las categorías</option>
-              {categories.map((category) => (
-                <option key={category.id_categoria} value={category.id_categoria}>
-                  {formatCategoryOptionLabel(category)}
-                </option>
-              ))}
-            </Select>
+      <div className="flex flex-col gap-4 rounded-lg border border-border/70 bg-secondary/40 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+          <Select
+            aria-label="Filtrar por categoría"
+            value={categoryFilter}
+            onChange={(event) =>
+              onFiltersChange({ ...filters, categoryFilter: event.target.value })
+            }
+            className="sm:w-48"
+          >
+            <option value="">Todas las categorías</option>
+            {categories.map((category) => (
+              <option key={category.id_categoria} value={category.id_categoria}>
+                {formatCategoryOptionLabel(category)}
+              </option>
+            ))}
+          </Select>
 
-            <PaymentMethodFilterSelect
-              value={paymentMethodFilter}
-              onChange={(nextPaymentMethod) =>
-                onFiltersChange({ ...filters, paymentMethodFilter: nextPaymentMethod })
-              }
-              paymentMethods={paymentMethods}
-              className="sm:w-48"
+          <PaymentMethodFilterSelect
+            value={paymentMethodFilter}
+            onChange={(nextPaymentMethod) =>
+              onFiltersChange({ ...filters, paymentMethodFilter: nextPaymentMethod })
+            }
+            paymentMethods={paymentMethods}
+            className="sm:w-48"
+          />
+
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
             />
+            <Input
+              type="search"
+              aria-label="Buscar por concepto"
+              placeholder="Buscar por concepto…"
+              value={searchTerm}
+              onChange={(event) =>
+                onFiltersChange({ ...filters, searchTerm: event.target.value })
+              }
+              className="pl-9"
+            />
+          </div>
 
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                aria-label="Buscar por concepto"
-                placeholder="Buscar por concepto…"
-                value={searchTerm}
-                onChange={(event) =>
-                  onFiltersChange({ ...filters, searchTerm: event.target.value })
-                }
-                className="pl-9"
-              />
+          {hasActiveFilters && (
+            <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+              Limpiar
+            </Button>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border pt-3 sm:border-t-0 sm:pt-0">
+          {!showAllVersions ? (
+            <div className="flex flex-wrap items-baseline gap-4 sm:justify-end">
+              {(monthlyTotals.hasArs || !monthlyTotals.hasUsd) && (
+                <div className="text-left sm:text-right">
+                  <p className="text-xs text-muted-foreground">
+                    {hasActiveFilters ? "Total filtrado ARS" : "Total mensual ARS"}
+                  </p>
+                  <p className="text-lg font-semibold tabular-nums text-foreground">
+                    {formatCents(monthlyTotals.arsCents, "ARS")}
+                  </p>
+                </div>
+              )}
+              {monthlyTotals.hasUsd && (
+                <div className="text-left sm:text-right">
+                  <p className="text-xs text-muted-foreground">
+                    {hasActiveFilters ? "Total filtrado USD" : "Total mensual USD"}
+                  </p>
+                  <p className="text-lg font-semibold tabular-nums text-primary">
+                    {formatCents(monthlyTotals.usdCents, "USD")}
+                  </p>
+                </div>
+              )}
             </div>
-
-            {hasActiveFilters && (
-              <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
-                Limpiar
-              </Button>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border pt-3 sm:border-t-0 sm:pt-0">
-            {!showAllVersions ? (
-              <div className="flex flex-wrap items-baseline gap-4 sm:justify-end">
-                {(monthlyTotals.hasArs || !monthlyTotals.hasUsd) && (
-                  <div className="text-left sm:text-right">
-                    <p className="text-xs text-muted-foreground">
-                      {hasActiveFilters ? "Total filtrado ARS" : "Total mensual ARS"}
-                    </p>
-                    <p className="text-lg font-semibold tabular-nums text-foreground">
-                      {formatCents(monthlyTotals.arsCents, "ARS")}
-                    </p>
-                  </div>
-                )}
-                {monthlyTotals.hasUsd && (
-                  <div className="text-left sm:text-right">
-                    <p className="text-xs text-muted-foreground">
-                      {hasActiveFilters ? "Total filtrado USD" : "Total mensual USD"}
-                    </p>
-                    <p className="text-lg font-semibold tabular-nums text-primary">
-                      {formatCents(monthlyTotals.usdCents, "USD")}
-                    </p>
-                  </div>
-                )}
-              </div>
-            ) : (
-              <div className="text-left sm:text-right">
-                <p className="text-xs text-muted-foreground">Vigencias registradas</p>
-                <p className="text-sm font-medium text-foreground">
-                  {filteredAllVersions.length} total · {activeVersionsCount} vigentes hoy
-                </p>
-              </div>
-            )}
-          </div>
-        </CardContent>
-      </Card>
+          ) : (
+            <div className="text-left sm:text-right">
+              <p className="text-xs text-muted-foreground">Vigencias registradas</p>
+              <p className="text-sm font-medium text-foreground">
+                {filteredAllVersions.length} total · {activeVersionsCount} vigentes hoy
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
 
       {/* Fixed Expenses Table / Cards */}
       {!showAllVersions ? (

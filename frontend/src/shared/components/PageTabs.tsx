@@ -8,6 +8,7 @@ export interface PageTabItem<T extends string> {
   label: string;
   mobileLabel?: string;
   icon?: LucideIcon;
+  count?: number;
 }
 
 function getPageTabIds(idPrefix: string, value: string) {
@@ -93,7 +94,7 @@ export function PageTabs<T extends string>({
         aria-label={ariaLabel}
         className="flex w-max min-w-full gap-1 border-b border-border"
       >
-        {tabs.map(({ value: tabValue, label, mobileLabel, icon: Icon }, index) => {
+        {tabs.map(({ value: tabValue, label, mobileLabel, icon: Icon, count }, index) => {
           const isSelected = tabValue === value;
           const { tabId, panelId } = getPageTabIds(idPrefix, tabValue);
 
@@ -126,6 +127,11 @@ export function PageTabs<T extends string>({
                 </>
               ) : (
                 <span>{label}</span>
+              )}
+              {count !== undefined && (
+                <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                  ({count})
+                </span>
               )}
             </button>
           );

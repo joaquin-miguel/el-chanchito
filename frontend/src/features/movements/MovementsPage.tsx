@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { AlertCircle, Plus, Search } from "lucide-react";
+import { AlertCircle, Plus, Receipt, Search, TrendingUp } from "lucide-react";
+import { useLocation } from "react-router-dom";
 
 import { formatCategoryOptionLabel, useCategoriesQuery } from "@/features/categories";
 import {
@@ -25,11 +26,12 @@ import {
 } from "@/features/payment-methods";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { MonthSelector } from "@/shared/components/MonthSelector";
+import { PageTabPanel, PageTabs, type PageTabItem } from "@/shared/components/PageTabs";
 import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Select } from "@/shared/components/ui/select";
 import { useArtToday } from "@/shared/hooks/useArtToday";
+import { useUrlTab } from "@/shared/hooks/useUrlTab";
 import {
   formatDisplayDate,
   formatMonthLabel,
@@ -37,29 +39,44 @@ import {
   type YearMonth,
 } from "@/shared/lib/dates";
 import { formatCents, formatMoney, sumAmountsInCents, sumByCurrency } from "@/shared/lib/money";
-import { cn } from "@/shared/lib/utils";
 
 type ActiveTab = "expenses" | "incomes";
+
+function parseMovementsTab(tabParam: string | null): ActiveTab {
+  return tabParam === "incomes" ? "incomes" : "expenses";
+}
 
 type DeleteTarget =
   | { kind: "expense"; item: VariableExpense }
   | { kind: "income"; item: Income };
 
+type OpenMovementDialog = { kind: "expense" | "income"; locationKey: string };
+
 export function MovementsPage() {
   const { todayIsoDate, currentMonth: todayMonth } = useArtToday();
+  const location = useLocation();
   const [selectedMonth, setSelectedMonth] = useState<YearMonth>(todayMonth);
-  const [activeTab, setActiveTab] = useState<ActiveTab>("expenses");
+  const [openDialog, setOpenDialog] = useState<OpenMovementDialog | null>(null);
+  const { activeTab, setActiveTab } = useUrlTab({
+    defaultTab: "expenses",
+    parseTab: parseMovementsTab,
+    onTabChange: () => setOpenDialog(null),
+  });
 
   const [categoryFilter, setCategoryFilter] = useState<string>("");
   const [paymentMethodFilter, setPaymentMethodFilter] = useState<string>("");
+  const [expenseSearchTerm, setExpenseSearchTerm] = useState("");
   const [incomeTypeFilter, setIncomeTypeFilter] = useState<string>("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [incomeSearchTerm, setIncomeSearchTerm] = useState("");
 
-  const [expenseDialogOpen, setExpenseDialogOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<VariableExpense | null>(null);
-  const [incomeDialogOpen, setIncomeDialogOpen] = useState(false);
   const [editingIncome, setEditingIncome] = useState<Income | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+
+  const expenseDialogOpen =
+    openDialog?.kind === "expense" && openDialog.locationKey === location.key;
+  const incomeDialogOpen =
+    openDialog?.kind === "income" && openDialog.locationKey === location.key;
 
   const selectedCategoryId = categoryFilter ? Number.parseInt(categoryFilter, 10) : undefined;
   const parsedPaymentMethodFilter = parsePaymentMethodFilter(paymentMethodFilter);
@@ -96,11 +113,12 @@ export function MovementsPage() {
     [paymentMethods],
   );
 
-  const normalizedSearch = searchTerm.trim().toLowerCase();
+  const normalizedExpenseSearch = expenseSearchTerm.trim().toLowerCase();
+  const normalizedIncomeSearch = incomeSearchTerm.trim().toLowerCase();
 
   const filteredExpenses = useMemo(() => {
     const items = expensesQuery.data ?? [];
-    if (!normalizedSearch) {
+    if (!normalizedExpenseSearch) {
       return items;
     }
     return items.filter((expense) => {
@@ -111,12 +129,12 @@ export function MovementsPage() {
           ? (paymentMethodLabelById.get(expense.medio_pago_id) ?? "").toLowerCase()
           : "";
       return (
-        concept.includes(normalizedSearch) ||
-        categoryName.includes(normalizedSearch) ||
-        methodLabel.includes(normalizedSearch)
+        concept.includes(normalizedExpenseSearch) ||
+        categoryName.includes(normalizedExpenseSearch) ||
+        methodLabel.includes(normalizedExpenseSearch)
       );
     });
-  }, [expensesQuery.data, normalizedSearch, categoryNameById, paymentMethodLabelById]);
+  }, [expensesQuery.data, normalizedExpenseSearch, categoryNameById, paymentMethodLabelById]);
 
   const filteredIncomes = useMemo(() => {
     const items = incomesQuery.data ?? [];
@@ -124,14 +142,14 @@ export function MovementsPage() {
       if (incomeTypeFilter && income.tipo !== incomeTypeFilter) {
         return false;
       }
-      if (!normalizedSearch) {
+      if (!normalizedIncomeSearch) {
         return true;
       }
       const concept = income.concepto.toLowerCase();
       const typeLabel = INCOME_TYPE_LABELS[income.tipo].toLowerCase();
-      return concept.includes(normalizedSearch) || typeLabel.includes(normalizedSearch);
+      return concept.includes(normalizedIncomeSearch) || typeLabel.includes(normalizedIncomeSearch);
     });
-  }, [incomesQuery.data, incomeTypeFilter, normalizedSearch]);
+  }, [incomesQuery.data, incomeTypeFilter, normalizedIncomeSearch]);
 
   const expensesTotalCents = useMemo(
     () => sumAmountsInCents(filteredExpenses.map((expense) => expense.monto)),
@@ -156,22 +174,22 @@ export function MovementsPage() {
 
   function openNewExpense(): void {
     setEditingExpense(null);
-    setExpenseDialogOpen(true);
+    setOpenDialog({ kind: "expense", locationKey: location.key });
   }
 
   function openEditExpense(expense: VariableExpense): void {
     setEditingExpense(expense);
-    setExpenseDialogOpen(true);
+    setOpenDialog({ kind: "expense", locationKey: location.key });
   }
 
   function openNewIncome(): void {
     setEditingIncome(null);
-    setIncomeDialogOpen(true);
+    setOpenDialog({ kind: "income", locationKey: location.key });
   }
 
   function openEditIncome(income: Income): void {
     setEditingIncome(income);
-    setIncomeDialogOpen(true);
+    setOpenDialog({ kind: "income", locationKey: location.key });
   }
 
   async function handleConfirmDelete(): Promise<void> {
@@ -205,36 +223,69 @@ export function MovementsPage() {
     };
   }, [deleteTarget, categoryNameById]);
 
+  const activeSearchTerm = activeTab === "expenses" ? expenseSearchTerm : incomeSearchTerm;
+
   const hasActiveFilters =
     activeTab === "expenses"
-      ? Boolean(categoryFilter || paymentMethodFilter || normalizedSearch)
-      : Boolean(incomeTypeFilter || normalizedSearch);
+      ? Boolean(categoryFilter || paymentMethodFilter || normalizedExpenseSearch)
+      : Boolean(incomeTypeFilter || normalizedIncomeSearch);
 
   function resetFilters(): void {
-    setCategoryFilter("");
-    setPaymentMethodFilter("");
-    setIncomeTypeFilter("");
-    setSearchTerm("");
+    if (activeTab === "expenses") {
+      setCategoryFilter("");
+      setPaymentMethodFilter("");
+      setExpenseSearchTerm("");
+    } else {
+      setIncomeTypeFilter("");
+      setIncomeSearchTerm("");
+    }
   }
+
+  const movementTabs: readonly PageTabItem<ActiveTab>[] = useMemo(
+    () => [
+      {
+        value: "expenses",
+        label: "Gastos variables",
+        mobileLabel: "Gastos",
+        icon: Receipt,
+        count: expensesQuery.data ? filteredExpenses.length : undefined,
+      },
+      {
+        value: "incomes",
+        label: "Ingresos",
+        icon: TrendingUp,
+        count: incomesQuery.data ? filteredIncomes.length : undefined,
+      },
+    ],
+    [expensesQuery.data, filteredExpenses.length, incomesQuery.data, filteredIncomes.length],
+  );
 
   return (
     <section className="space-y-6">
-      {/* Header + Month Selector ("Mes actual" pinned to the left so arrows never shift) */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Header + Month Selector + Primary Create Action */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Movimientos</h1>
           <p className="text-sm text-muted-foreground">
-            Consultá, editá y filtrá tus gastos variables e ingresos por mes.
+            Consultá, editá y filtrá tus gastos variables e ingresos · {monthLabel}.
           </p>
         </div>
 
-        <MonthSelector
-          selectedMonth={selectedMonth}
-          todayMonth={todayMonth}
-          onChange={setSelectedMonth}
-          todayButtonPosition="left"
-          className="w-full justify-end sm:w-auto"
-        />
+        <div className="flex flex-wrap items-center gap-2">
+          <MonthSelector
+            selectedMonth={selectedMonth}
+            todayMonth={todayMonth}
+            onChange={setSelectedMonth}
+            todayButtonPosition="left"
+          />
+          <Button
+            type="button"
+            onClick={activeTab === "expenses" ? openNewExpense : openNewIncome}
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            {activeTab === "expenses" ? "Nuevo gasto" : "Nuevo ingreso"}
+          </Button>
+        </div>
       </div>
 
       {categoriesQuery.isError && (
@@ -259,58 +310,17 @@ export function MovementsPage() {
         </div>
       )}
 
-      {/* Tabs + Primary Create Action */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div
-          role="tablist"
-          aria-label="Tipo de movimiento"
-          className="inline-flex rounded-lg border border-border bg-secondary p-1"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "expenses"}
-            onClick={() => setActiveTab("expenses")}
-            className={cn(
-              "flex-1 rounded-md px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer sm:flex-none",
-              activeTab === "expenses"
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            Gastos variables
-            {expensesQuery.data ? ` (${filteredExpenses.length})` : ""}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "incomes"}
-            onClick={() => setActiveTab("incomes")}
-            className={cn(
-              "flex-1 rounded-md px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer sm:flex-none",
-              activeTab === "incomes"
-                ? "bg-card text-foreground shadow-xs"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            Ingresos
-            {incomesQuery.data ? ` (${filteredIncomes.length})` : ""}
-          </button>
-        </div>
+      <PageTabs
+        tabs={movementTabs}
+        value={activeTab}
+        onChange={setActiveTab}
+        ariaLabel="Tipo de movimiento"
+        idPrefix="movements"
+      />
 
-        <Button
-          type="button"
-          variant={activeTab === "expenses" ? "expense" : "default"}
-          onClick={activeTab === "expenses" ? openNewExpense : openNewIncome}
-        >
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          {activeTab === "expenses" ? "Nuevo gasto" : "Nuevo ingreso"}
-        </Button>
-      </div>
-
-      {/* Filters + Live Total Strip */}
-      <Card>
-        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <PageTabPanel idPrefix="movements" value={activeTab} className="space-y-6">
+        {/* Filters + Live Total Strip */}
+        <div className="flex flex-col gap-4 rounded-lg border border-border/70 bg-secondary/40 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
           <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
             {activeTab === "expenses" ? (
               <>
@@ -358,8 +368,15 @@ export function MovementsPage() {
                 type="search"
                 aria-label="Buscar por concepto"
                 placeholder="Buscar por concepto…"
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
+                value={activeSearchTerm}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  if (activeTab === "expenses") {
+                    setExpenseSearchTerm(next);
+                  } else {
+                    setIncomeSearchTerm(next);
+                  }
+                }}
                 className="pl-9"
               />
             </div>
@@ -402,38 +419,40 @@ export function MovementsPage() {
               </div>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Movement List */}
-      {activeTab === "expenses" ? (
-        <ExpensesList
-          expenses={filteredExpenses}
-          categoryNameById={categoryNameById}
-          paymentMethodLabelById={paymentMethodLabelById}
-          isLoading={expensesQuery.isLoading}
-          isError={expensesQuery.isError}
-          monthLabel={monthLabel}
-          hasActiveFilters={hasActiveFilters}
-          onEdit={openEditExpense}
-          onDelete={(expense) => setDeleteTarget({ kind: "expense", item: expense })}
-        />
-      ) : (
-        <IncomesList
-          incomes={filteredIncomes}
-          isLoading={incomesQuery.isLoading}
-          isError={incomesQuery.isError}
-          monthLabel={monthLabel}
-          hasActiveFilters={hasActiveFilters}
-          onEdit={openEditIncome}
-          onDelete={(income) => setDeleteTarget({ kind: "income", item: income })}
-        />
-      )}
+        {/* Movement List */}
+        {activeTab === "expenses" ? (
+          <ExpensesList
+            expenses={filteredExpenses}
+            categoryNameById={categoryNameById}
+            paymentMethodLabelById={paymentMethodLabelById}
+            isLoading={expensesQuery.isLoading}
+            isError={expensesQuery.isError}
+            monthLabel={monthLabel}
+            hasActiveFilters={hasActiveFilters}
+            onEdit={openEditExpense}
+            onDelete={(expense) => setDeleteTarget({ kind: "expense", item: expense })}
+          />
+        ) : (
+          <IncomesList
+            incomes={filteredIncomes}
+            isLoading={incomesQuery.isLoading}
+            isError={incomesQuery.isError}
+            monthLabel={monthLabel}
+            hasActiveFilters={hasActiveFilters}
+            onEdit={openEditIncome}
+            onDelete={(income) => setDeleteTarget({ kind: "income", item: income })}
+          />
+        )}
+      </PageTabPanel>
 
       {/* Dialogs */}
       <ExpenseFormDialog
         open={expenseDialogOpen}
-        onOpenChange={setExpenseDialogOpen}
+        onOpenChange={(open) =>
+          setOpenDialog(open ? { kind: "expense", locationKey: location.key } : null)
+        }
         expense={editingExpense}
         defaultDate={defaultNewMovementDate}
         categories={categories}
@@ -444,7 +463,9 @@ export function MovementsPage() {
 
       <IncomeFormDialog
         open={incomeDialogOpen}
-        onOpenChange={setIncomeDialogOpen}
+        onOpenChange={(open) =>
+          setOpenDialog(open ? { kind: "income", locationKey: location.key } : null)
+        }
         income={editingIncome}
         defaultDate={defaultNewMovementDate}
       />
