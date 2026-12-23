@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, Check, Loader2, RotateCcw } from "lucide-react";
+import { AlertCircle, Loader2, RotateCcw } from "lucide-react";
 
 import {
   DEFAULT_BUDGET_RULES,
@@ -41,7 +41,6 @@ export function AlertRulesCard() {
 
   // `null` means mirror server values directly (avoids effect-driven state synchronization).
   const [rulesDraft, setRulesDraft] = useState<RulesDraft | null>(null);
-  const [savedFeedback, setSavedFeedback] = useState(false);
 
   const settings = settingsQuery.data;
   const persistedFixed = settings?.regla_fijos_pct ?? DEFAULT_BUDGET_RULES.regla_fijos_pct;
@@ -72,12 +71,10 @@ export function AlertRulesCard() {
     parsedSavings === DEFAULT_BUDGET_RULES.regla_ahorro_pct;
 
   function handleRuleChange(field: keyof RulesDraft, value: string): void {
-    setSavedFeedback(false);
     setRulesDraft({ ...currentDraft, [field]: value });
   }
 
   function handleResetDefaults(): void {
-    setSavedFeedback(false);
     setRulesDraft({
       fixed: String(DEFAULT_BUDGET_RULES.regla_fijos_pct),
       variable: String(DEFAULT_BUDGET_RULES.regla_variables_pct),
@@ -88,7 +85,6 @@ export function AlertRulesCard() {
   function handleSaveRules(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!allRulesValid || !isSumExact || !hasRuleChanges) return;
-    setSavedFeedback(false);
     updateRules.mutate(
       {
         regla_fijos_pct: parsedFixed,
@@ -98,7 +94,6 @@ export function AlertRulesCard() {
       {
         onSuccess: () => {
           setRulesDraft(null);
-          setSavedFeedback(true);
         },
       },
     );
@@ -207,26 +202,18 @@ export function AlertRulesCard() {
                     : `Suma total: ${rulesSum}% (debe ser exactamente 100%)`}
               </p>
 
-              <div className="flex items-center gap-3">
-                {savedFeedback && !hasRuleChanges && (
-                  <span className="inline-flex items-center gap-1 text-xs font-medium text-income">
-                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                    Guardado
-                  </span>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={
+                  !allRulesValid || !isSumExact || !hasRuleChanges || updateRules.isPending
+                }
+              >
+                {updateRules.isPending && (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
                 )}
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={
-                    !allRulesValid || !isSumExact || !hasRuleChanges || updateRules.isPending
-                  }
-                >
-                  {updateRules.isPending && (
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  )}
-                  Guardar límites
-                </Button>
-              </div>
+                Guardar límites
+              </Button>
             </div>
 
             {updateRules.error && (

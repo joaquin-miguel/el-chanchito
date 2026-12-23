@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
@@ -47,13 +48,15 @@ export function useCreateFixedExpenseMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: FixedExpenseCreate) => createFixedExpense(payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Gasto fijo guardado");
+    },
   });
 }
 
@@ -62,13 +65,15 @@ export function useCreateFixedExpenseVersionMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: FixedExpenseVersionCreate }) =>
       createFixedExpenseVersion(id, payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Monto actualizado con nueva vigencia");
+    },
   });
 }
 
@@ -77,13 +82,15 @@ export function useUpdateFixedExpenseMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: FixedExpenseUpdate }) =>
       updateFixedExpense(id, payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Gasto fijo actualizado");
+    },
   });
 }
 
@@ -91,12 +98,14 @@ export function useDeleteFixedExpenseMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteFixedExpense(id),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: fixedExpenseKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Versión de gasto fijo eliminada");
+    },
   });
 }

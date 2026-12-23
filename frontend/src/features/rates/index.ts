@@ -1,6 +1,7 @@
 // Intentionally omits `RatesOverviewCard` (used only inside lazy `SettingsPage`) so
 // eager routes do not pull the rates management UI into the initial chunk.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
@@ -58,14 +59,15 @@ export function useRefreshRatesMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => fetchRatesOverview(true),
-    onSuccess: (overview) => {
+    onSuccess: async (overview) => {
       queryClient.setQueryData(rateKeys.overview(), overview);
-      return Promise.all([
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: [...rateKeys.all, "current"] }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
       ]);
+      toast.success("Cotizaciones actualizadas");
     },
   });
 }

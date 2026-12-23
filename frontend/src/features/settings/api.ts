@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
@@ -54,17 +55,30 @@ export function useUpdateSettingsMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateSettings,
-    onSuccess: (updated, variables) => {
+    onSuccess: async (updated, variables) => {
       queryClient.setQueryData(SETTINGS_KEY, updated);
-      if (variables.dolar_referencia !== undefined) {
-        return Promise.all([
+      const hasDollar = variables.dolar_referencia !== undefined;
+      const hasRules =
+        variables.regla_ahorro_pct !== undefined ||
+        variables.regla_fijos_pct !== undefined ||
+        variables.regla_variables_pct !== undefined;
+
+      if (hasDollar) {
+        await Promise.all([
           queryClient.invalidateQueries({ queryKey: rateKeys.all }),
           queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
           queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
           queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
         ]);
       }
-      return undefined;
+
+      if (hasDollar && !hasRules) {
+        toast.success("Dólar de referencia actualizado");
+      } else if (hasRules && !hasDollar) {
+        toast.success("Reglas de alerta guardadas");
+      } else {
+        toast.success("Preferencias guardadas");
+      }
     },
   });
 }

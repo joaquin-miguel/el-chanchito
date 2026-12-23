@@ -36,7 +36,6 @@ export function GlobalBudgetFormSection({
 }: GlobalBudgetFormSectionProps) {
   // `null` mirrors server values directly until the user modifies an input.
   const [draft, setDraft] = useState<GlobalDraft | null>(null);
-  const [saved, setSaved] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const currentDraft: GlobalDraft = draft ?? {
@@ -46,7 +45,6 @@ export function GlobalBudgetFormSection({
   const isBusy = isSaving || isDeleting;
 
   function handleChange(next: Partial<GlobalDraft>): void {
-    setSaved(false);
     setErrorMessage(null);
     setDraft({ ...currentDraft, ...next });
   }
@@ -54,7 +52,6 @@ export function GlobalBudgetFormSection({
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     setErrorMessage(null);
-    setSaved(false);
 
     const parsed = parseMoneyInput(currentDraft.monto);
     if (!parsed.ok) {
@@ -65,7 +62,6 @@ export function GlobalBudgetFormSection({
     try {
       await onSave({ monto: parsed.value, moneda: currentDraft.moneda });
       setDraft(null);
-      setSaved(true);
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, "No se pudo guardar el tope global mensual."));
     }
@@ -142,10 +138,7 @@ export function GlobalBudgetFormSection({
               size="sm"
               aria-label="Quitar tope global mensual"
               disabled={isBusy}
-              onClick={() => {
-                setSaved(false);
-                onRequestDelete();
-              }}
+              onClick={onRequestDelete}
               className="min-h-11 text-muted-foreground hover:text-destructive sm:h-10 sm:min-h-0"
             >
               <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -159,11 +152,6 @@ export function GlobalBudgetFormSection({
         <p role="alert" className="flex items-center gap-2 text-xs text-destructive">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {errorMessage}
-        </p>
-      )}
-      {saved && (
-        <p className="flex items-center gap-1.5 text-xs font-medium text-income">
-          <Check className="h-3.5 w-3.5" aria-hidden="true" /> Tope global mensual guardado.
         </p>
       )}
     </div>

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { apiClient } from "@/shared/api/client";
 import { buildApiError } from "@/shared/api/errors";
@@ -71,11 +72,15 @@ function unwrap<T>(result: { data?: T; error?: unknown; response: Response }): T
 
 function useTripMutation<TData, TVariables>(
   mutationFn: (variables: TVariables) => Promise<TData>,
+  successMessage: string,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tripKeys.all }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: tripKeys.all });
+      toast.success(successMessage);
+    },
   });
 }
 
@@ -104,19 +109,22 @@ export function useTripDetailQuery(tripId: number | null) {
 }
 
 export function useCreateTripMutation() {
-  return useTripMutation(async (body: TripCreate) =>
-    unwrap(await apiClient.POST("/api/v1/trips", { body })),
+  return useTripMutation(
+    async (body: TripCreate) => unwrap(await apiClient.POST("/api/v1/trips", { body })),
+    "Viaje creado",
   );
 }
 
 export function useUpdateTripMutation() {
-  return useTripMutation(async ({ tripId, payload }: { tripId: number; payload: TripUpdate }) =>
-    unwrap(
-      await apiClient.PATCH("/api/v1/trips/{id_viaje}", {
-        params: { path: { id_viaje: tripId } },
-        body: payload,
-      }),
-    ),
+  return useTripMutation(
+    async ({ tripId, payload }: { tripId: number; payload: TripUpdate }) =>
+      unwrap(
+        await apiClient.PATCH("/api/v1/trips/{id_viaje}", {
+          params: { path: { id_viaje: tripId } },
+          body: payload,
+        }),
+      ),
+    "Viaje actualizado",
   );
 }
 
@@ -126,17 +134,19 @@ export function useDeleteTripMutation() {
       params: { path: { id_viaje: tripId } },
     });
     if (error) throw buildApiError(error, response);
-  });
+  }, "Viaje eliminado");
 }
 
 export function useCreateTripItemMutation() {
-  return useTripMutation(async ({ tripId, payload }: { tripId: number; payload: TripItemCreate }) =>
-    unwrap(
-      await apiClient.POST("/api/v1/trips/{id_viaje}/items", {
-        params: { path: { id_viaje: tripId } },
-        body: payload,
-      }),
-    ),
+  return useTripMutation(
+    async ({ tripId, payload }: { tripId: number; payload: TripItemCreate }) =>
+      unwrap(
+        await apiClient.POST("/api/v1/trips/{id_viaje}/items", {
+          params: { path: { id_viaje: tripId } },
+          body: payload,
+        }),
+      ),
+    "Ítem agregado al viaje",
   );
 }
 
@@ -149,15 +159,19 @@ export function useUpdateTripItemMutation() {
           body: payload,
         }),
       ),
+    "Ítem actualizado",
   );
 }
 
 export function useDeleteTripItemMutation() {
-  return useTripMutation(async ({ tripId, itemId }: { tripId: number; itemId: number }) => {
-    const { error, response } = await apiClient.DELETE(
-      "/api/v1/trips/{id_viaje}/items/{id_viaje_item}",
-      { params: { path: { id_viaje: tripId, id_viaje_item: itemId } } },
-    );
-    if (error) throw buildApiError(error, response);
-  });
+  return useTripMutation(
+    async ({ tripId, itemId }: { tripId: number; itemId: number }) => {
+      const { error, response } = await apiClient.DELETE(
+        "/api/v1/trips/{id_viaje}/items/{id_viaje_item}",
+        { params: { path: { id_viaje: tripId, id_viaje_item: itemId } } },
+      );
+      if (error) throw buildApiError(error, response);
+    },
+    "Ítem eliminado",
+  );
 }
