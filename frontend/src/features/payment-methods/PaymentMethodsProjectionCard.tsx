@@ -16,7 +16,7 @@ import type {
   PaymentMethodProjectionMonth,
   PaymentMethodsProjection,
 } from "@/features/payment-methods/api";
-import { Button } from "@/shared/components/ui/button";
+import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import {
   Card,
   CardContent,
@@ -41,7 +41,10 @@ import {
 } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 
-const HORIZON_OPTIONS = [6, 12] as const;
+const HORIZON_OPTIONS = [
+  { value: 6, label: "6m" },
+  { value: 12, label: "12m" },
+] as const;
 const MAX_TOOLTIP_METHODS = 4;
 
 interface PaymentMethodsProjectionCardProps {
@@ -246,24 +249,13 @@ export function PaymentMethodsProjectionCard({
           </CardDescription>
         </div>
 
-        <div
-          role="group"
-          aria-label="Horizonte de proyección"
-          className="flex shrink-0 items-center gap-1 self-start rounded-lg border border-border bg-secondary/50 p-0.5"
-        >
-          {HORIZON_OPTIONS.map((horizon) => (
-            <Button
-              key={horizon}
-              type="button"
-              size="sm"
-              variant={months === horizon ? "default" : "ghost"}
-              className="h-7 px-2.5 text-xs"
-              onClick={() => onChangeMonths(horizon)}
-            >
-              {horizon}m
-            </Button>
-          ))}
-        </div>
+        <SegmentedToggle
+          value={months}
+          options={HORIZON_OPTIONS}
+          ariaLabel="Horizonte de proyección"
+          className="self-start"
+          onChange={onChangeMonths}
+        />
       </CardHeader>
 
       <CardContent>

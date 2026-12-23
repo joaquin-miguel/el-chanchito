@@ -7,8 +7,6 @@ export type InstallmentDetail = components["schemas"]["InstallmentDetailResponse
 export type InstallmentCreate = components["schemas"]["InstallmentCreateRequest"];
 export type InstallmentUpdate = components["schemas"]["InstallmentUpdateRequest"];
 export type InstallmentScheduleEntry = components["schemas"]["InstallmentScheduleEntryResponse"];
-export type FutureCalendar = components["schemas"]["FutureCalendarResponse"];
-export type FutureCalendarMonth = components["schemas"]["FutureCalendarMonthResponse"];
 
 export type InstallmentCurrency = Installment["moneda"];
 export type InstallmentStatus = Installment["status"];
@@ -39,15 +37,6 @@ export interface InstallmentDetailParams {
   id: number;
   year: number;
   month: number;
-}
-
-export interface FutureCalendarParams {
-  year: number;
-  month: number;
-  months: number;
-  categoriaId?: number;
-  medioPagoId?: number;
-  sinMedioPago?: boolean;
 }
 
 export function getInstallmentErrorMessage(error: unknown, fallback: string): string {
@@ -89,32 +78,6 @@ export async function fetchInstallmentDetail({
     params: {
       path: { id_cuota: id },
       query: { year, month },
-    },
-  });
-  if (error || !data) {
-    throw buildApiError(error, response);
-  }
-  return data;
-}
-
-export async function fetchFutureCalendar({
-  year,
-  month,
-  months,
-  categoriaId,
-  medioPagoId,
-  sinMedioPago,
-}: FutureCalendarParams): Promise<FutureCalendar> {
-  const { data, error, response } = await apiClient.GET("/api/v1/installments/calendar", {
-    params: {
-      query: {
-        year,
-        month,
-        months,
-        ...(categoriaId !== undefined ? { categoria_id: categoriaId } : {}),
-        ...(medioPagoId !== undefined ? { medio_pago_id: medioPagoId } : {}),
-        ...(sinMedioPago ? { sin_medio_pago: true } : {}),
-      },
     },
   });
   if (error || !data) {

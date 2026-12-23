@@ -1,10 +1,11 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { AppLayout } from "@/app/AppLayout";
 import { LoginPage, ProtectedRoute } from "@/features/auth";
 import { DashboardPage } from "@/features/dashboard";
+import { getCardsTabPath } from "@/shared/lib/routes";
 
 // Keep LoginPage and DashboardPage eager for fast PWA launch; lazy-load secondary routes on demand.
 const AnalyticsPage = lazy(() =>
@@ -13,14 +14,9 @@ const AnalyticsPage = lazy(() =>
 const MovementsPage = lazy(() =>
   import("@/features/movements/MovementsPage").then((mod) => ({ default: mod.MovementsPage })),
 );
-const FixedExpensesPage = lazy(() =>
-  import("@/features/fixed-expenses/FixedExpensesPage").then((mod) => ({
-    default: mod.FixedExpensesPage,
-  })),
-);
-const PaymentMethodsPage = lazy(() =>
-  import("@/features/payment-methods/PaymentMethodsPage").then((mod) => ({
-    default: mod.PaymentMethodsPage,
+const CardsAndFixedPage = lazy(() =>
+  import("@/app/pages/CardsAndFixedPage").then((mod) => ({
+    default: mod.CardsAndFixedPage,
   })),
 );
 const TripsPage = lazy(() =>
@@ -52,6 +48,28 @@ function LazyRoute({ label, children }: LazyRouteProps) {
   return <Suspense fallback={<RouteLoadingFallback label={label} />}>{children}</Suspense>;
 }
 
+/** Preserve bookmarks to `/fixed-expenses` and `/fixed-expenses?tab=installments` after unifying into `/cards`. */
+function LegacyFixedExpensesRedirect() {
+  const { search } = useLocation();
+  const tab = new URLSearchParams(search).get("tab");
+  const target =
+    tab === "installments" ? getCardsTabPath("installments") : getCardsTabPath("fixed");
+  return <Navigate to={target} replace />;
+}
+
+/** Redirect legacy `/settings?tab=payment-methods` links to `/cards` before mounting SettingsPage. */
+function SettingsRoute() {
+  const { search } = useLocation();
+  if (new URLSearchParams(search).get("tab") === "payment-methods") {
+    return <Navigate to={getCardsTabPath()} replace />;
+  }
+  return (
+    <LazyRoute label="Cargando configuración…">
+      <SettingsPage />
+    </LazyRoute>
+  );
+}
+
 export function AppRouter() {
   return (
     <BrowserRouter>
@@ -78,21 +96,15 @@ export function AppRouter() {
               }
             />
             <Route
-              path="fixed-expenses"
+              path="cards"
               element={
-                <LazyRoute label="Cargando fijos y cuotas…">
-                  <FixedExpensesPage />
+                <LazyRoute label="Cargando tarjetas y fijos…">
+                  <CardsAndFixedPage />
                 </LazyRoute>
               }
             />
-            <Route
-              path="payment-methods"
-              element={
-                <LazyRoute label="Cargando tarjetas…">
-                  <PaymentMethodsPage />
-                </LazyRoute>
-              }
-            />
+            <Route path="fixed-expenses" element={<LegacyFixedExpensesRedirect />} />
+            <Route path="payment-methods" element={<Navigate to={getCardsTabPath()} replace />} />
             <Route
               path="trips"
               element={
@@ -101,14 +113,7 @@ export function AppRouter() {
                 </LazyRoute>
               }
             />
-            <Route
-              path="settings"
-              element={
-                <LazyRoute label="Cargando configuración…">
-                  <SettingsPage />
-                </LazyRoute>
-              }
-            />
+            <Route path="settings" element={<SettingsRoute />} />
           </Route>
         </Route>
 

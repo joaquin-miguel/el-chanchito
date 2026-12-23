@@ -7,7 +7,6 @@ import {
   type CategoryScope,
   type SelectedCategoryFilter,
 } from "@/features/analytics/CategoryExpensesChartCard";
-import { SegmentedToggle } from "@/features/analytics/ChartCard";
 import {
   centsToChartNumber,
   REFERENCE_DOLLAR_LABELS,
@@ -22,6 +21,7 @@ import { SavingsEvolutionCard } from "@/features/analytics/SavingsEvolutionCard"
 import { BudgetProgressCard, useBudgetStatusQuery } from "@/features/budgets";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { MonthSelector } from "@/shared/components/MonthSelector";
+import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import {
   formatMonthLabel,

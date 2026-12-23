@@ -1,5 +1,5 @@
-// Intentionally omits `PaymentMethodsManagerCard` (used only inside lazy `SettingsPage`) so
-// eager routes like `DashboardPage` do not pull the management UI into the initial chunk.
+// Intentionally omits `PaymentMethodsPanel` (lazy-loaded via `app/pages/CardsAndFixedPage`) so
+// eager routes like `DashboardPage` do not pull Recharts or summary UI into the initial chunk.
 export {
   buildPaymentMethodLabelMap,
   formatPaymentMethodLabel,

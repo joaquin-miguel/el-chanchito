@@ -11,7 +11,7 @@ import {
 } from "recharts";
 
 import type { CategoryBreakdown, CategoryExpenseItem } from "@/features/analytics/api";
-import { ChartCard, ChartTooltipBox, SegmentedToggle, type TooltipRow } from "@/features/analytics/ChartCard";
+import { ChartCard, ChartTooltipBox, type TooltipRow } from "@/features/analytics/ChartCard";
 import {
   centsToChartNumber,
   convertArsToUsdCents,
@@ -20,6 +20,7 @@ import {
   resolveChartClickIndex,
   toChartNumber,
 } from "@/features/analytics/chart-format";
+import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import {
   formatMoney,
   formatPercentageDisplay,

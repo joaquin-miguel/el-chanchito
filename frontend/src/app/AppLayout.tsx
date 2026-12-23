@@ -6,7 +6,6 @@ import {
   LayoutDashboard,
   LogOut,
   Plane,
-  Repeat,
   Settings,
   type LucideIcon,
 } from "lucide-react";
@@ -30,10 +29,9 @@ interface NavItem {
 const NAV_ITEMS: readonly NavItem[] = [
   { to: "/", label: "Inicio", icon: LayoutDashboard, end: true, showInMobileBottom: true },
   { to: "/movements", label: "Movimientos", mobileLabel: "Movs.", icon: ArrowLeftRight, showInMobileBottom: true },
-  { to: "/fixed-expenses", label: "Fijos y cuotas", mobileLabel: "Fijos", icon: Repeat, showInMobileBottom: true },
-  { to: "/payment-methods", label: "Tarjetas", icon: CreditCard, showInMobileBottom: false },
+  { to: "/cards", label: "Tarjetas y fijos", mobileLabel: "Tarjetas", icon: CreditCard, showInMobileBottom: true },
   { to: "/analytics", label: "Análisis", icon: BarChart3, showInMobileBottom: true },
-  { to: "/trips", label: "Viajes", icon: Plane, showInMobileBottom: true },
+  { to: "/trips", label: "Viajes", icon: Plane, showInMobileBottom: false },
   { to: "/settings", label: "Configuración", icon: Settings, showInMobileBottom: false },
 ];
 
@@ -133,20 +131,6 @@ export function AppLayout() {
               {user?.username ?? ""}
             </span>
             <NavLink
-              to="/payment-methods"
-              aria-label="Tarjetas y medios de pago"
-              className={({ isActive }) =>
-                cn(
-                  "inline-flex h-11 w-11 items-center justify-center rounded-md transition-colors",
-                  isActive
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground",
-                )
-              }
-            >
-              <CreditCard className="h-5 w-5" aria-hidden="true" />
-            </NavLink>
-            <NavLink
               to="/settings"
               aria-label="Configuración"
               className={({ isActive }) =>
@@ -193,7 +177,7 @@ export function AppLayout() {
         aria-label="Navegación móvil"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] backdrop-blur md:hidden"
       >
-        <div className="grid grid-cols-5">
+        <div className="grid grid-cols-4">
           {MOBILE_BOTTOM_NAV_ITEMS.map(({ to, label, mobileLabel, icon: Icon, end }) => (
             <NavLink
               key={to}
