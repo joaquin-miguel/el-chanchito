@@ -407,7 +407,6 @@ export function DashboardPage() {
           </Button>
           <Button
             type="button"
-            variant="expense"
             className="hidden md:inline-flex"
             onClick={() => handleQuickDialogOpenChange(true)}
           >
@@ -430,7 +429,7 @@ export function DashboardPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
         <KpiCard
           label="Ingresos"
           value={kpiUnavailable || !incomeDisplay ? "—" : incomeDisplay.value}
@@ -649,7 +648,6 @@ export function DashboardPage() {
       {/* Thumb-reachable quick expense CTA for <5s mobile entry from Inicio */}
       <Button
         type="button"
-        variant="expense"
         size="lg"
         aria-label="Carga rápida de gasto"
         onClick={() => handleQuickDialogOpenChange(true)}

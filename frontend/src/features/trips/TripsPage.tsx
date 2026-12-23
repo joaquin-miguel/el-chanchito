@@ -32,13 +32,7 @@ import { getApiErrorMessage } from "@/shared/api/errors";
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { Button } from "@/shared/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/shared/components/ui/card";
+import { Card, CardContent } from "@/shared/components/ui/card";
 import { Label } from "@/shared/components/ui/label";
 import { Select } from "@/shared/components/ui/select";
 import { useArtToday } from "@/shared/hooks/useArtToday";
@@ -244,61 +238,59 @@ export function TripsPage() {
         </Card>
       ) : (
         <>
-          <Card>
-            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end">
-              <div className="space-y-1.5 sm:w-44">
-                <Label htmlFor="trip-year-filter" className="text-xs text-muted-foreground">
-                  Año
-                </Label>
-                <Select
-                  id="trip-year-filter"
-                  value={effectiveYearFilter}
-                  onChange={(event) => setYearFilter(event.target.value)}
-                >
-                  <option value={ALL_YEARS_FILTER}>Todos los años ({trips.length})</option>
-                  {yearOptions.map(({ year, count }) => (
-                    <option key={year} value={year}>
-                      {year} ({count})
-                    </option>
-                  ))}
-                </Select>
-              </div>
+          <div className="flex flex-col gap-3 rounded-lg border border-border/70 bg-secondary/40 p-3.5 sm:flex-row sm:items-end sm:p-4">
+            <div className="space-y-1.5 sm:w-44">
+              <Label htmlFor="trip-year-filter" className="text-xs text-muted-foreground">
+                Año
+              </Label>
+              <Select
+                id="trip-year-filter"
+                value={effectiveYearFilter}
+                onChange={(event) => setYearFilter(event.target.value)}
+              >
+                <option value={ALL_YEARS_FILTER}>Todos los años ({trips.length})</option>
+                {yearOptions.map(({ year, count }) => (
+                  <option key={year} value={year}>
+                    {year} ({count})
+                  </option>
+                ))}
+              </Select>
+            </div>
 
-              <div className="flex-1 space-y-1.5">
-                <Label htmlFor="trip-selector" className="text-xs text-muted-foreground">
-                  Viaje ({filteredTrips.length})
-                </Label>
-                <Select
-                  id="trip-selector"
-                  value={activeTripId !== null ? String(activeTripId) : ""}
-                  onChange={(event) => {
-                    const nextId = Number.parseInt(event.target.value, 10);
-                    if (Number.isFinite(nextId)) {
-                      setSelectedTripId(nextId);
-                    }
-                  }}
-                >
-                  {filteredTrips.map((trip) => (
-                    <option key={trip.id_viaje} value={trip.id_viaje}>
-                      {trip.nombre} · {trip.destino} ({formatDisplayDate(trip.fecha_inicio)})
-                    </option>
-                  ))}
-                </Select>
-              </div>
+            <div className="flex-1 space-y-1.5">
+              <Label htmlFor="trip-selector" className="text-xs text-muted-foreground">
+                Viaje ({filteredTrips.length})
+              </Label>
+              <Select
+                id="trip-selector"
+                value={activeTripId !== null ? String(activeTripId) : ""}
+                onChange={(event) => {
+                  const nextId = Number.parseInt(event.target.value, 10);
+                  if (Number.isFinite(nextId)) {
+                    setSelectedTripId(nextId);
+                  }
+                }}
+              >
+                {filteredTrips.map((trip) => (
+                  <option key={trip.id_viaje} value={trip.id_viaje}>
+                    {trip.nombre} · {trip.destino} ({formatDisplayDate(trip.fecha_inicio)})
+                  </option>
+                ))}
+              </Select>
+            </div>
 
-              {effectiveYearFilter !== ALL_YEARS_FILTER && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="self-start sm:self-end"
-                  onClick={() => setYearFilter(ALL_YEARS_FILTER)}
-                >
-                  Ver todos
-                </Button>
-              )}
-            </CardContent>
-          </Card>
+            {effectiveYearFilter !== ALL_YEARS_FILTER && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="self-start sm:self-end"
+                onClick={() => setYearFilter(ALL_YEARS_FILTER)}
+              >
+                Ver todos
+              </Button>
+            )}
+          </div>
 
           {detailQuery.isLoading ? (
             <LoadingCard label="Cargando detalle del viaje…" />
@@ -307,14 +299,16 @@ export function TripsPage() {
               message={getApiErrorMessage(detailQuery.error, "No se pudo cargar el detalle del viaje.")}
             />
           ) : detail && plan ? (
-            <Card>
-              <CardHeader className="flex flex-col gap-3 space-y-0 sm:flex-row sm:items-start sm:justify-between">
+            <div className="space-y-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="text-lg">{detail.nombre}</CardTitle>
+                    <h2 className="text-lg font-semibold tracking-tight text-foreground">
+                      {detail.nombre}
+                    </h2>
                     <FeasibilityPill plan={plan} />
                   </div>
-                  <CardDescription className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     <span className="inline-flex items-center gap-1">
                       <MapPin className="h-3.5 w-3.5" aria-hidden="true" /> {detail.destino}
                     </span>
@@ -327,7 +321,7 @@ export function TripsPage() {
                         {rateLabel} {formatRate(detail.cotizacion_usd)}
                       </span>
                     )}
-                  </CardDescription>
+                  </p>
                   {detail.notas && (
                     <p className="pt-1 text-xs text-muted-foreground">{detail.notas}</p>
                   )}
@@ -369,151 +363,149 @@ export function TripsPage() {
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </Button>
                 </div>
-              </CardHeader>
+              </div>
 
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                  <KpiCard
-                    label="Total estimado"
-                    value={plan.total_ars !== null ? formatMoney(plan.total_ars, "ARS") : "—"}
-                    hint={
-                      plan.reservado_ars !== null && plan.estimado_ars !== null
-                        ? `Res. ${formatMoney(plan.reservado_ars, "ARS")} · Est. ${formatMoney(plan.estimado_ars, "ARS")}`
-                        : "Falta cotización USD"
-                    }
-                    icon={Wallet}
-                  />
-                  <KpiCard
-                    label="Pagado"
-                    value={plan.pagado_ars !== null ? formatMoney(plan.pagado_ars, "ARS") : "—"}
-                    hint={
-                      plan.progreso_pct !== null
-                        ? `${formatPercentageDisplay(plan.progreso_pct)} completado`
-                        : "Sin valuación"
-                    }
-                    icon={CheckCircle2}
-                    valueClassName="text-income"
-                  />
-                  <KpiCard
-                    label="Pendiente"
-                    value={plan.pendiente_ars !== null ? formatMoney(plan.pendiente_ars, "ARS") : "—"}
-                    hint={
-                      plan.meses_restantes === 0
-                        ? "Mes de salida alcanzado"
-                        : plan.meses_restantes === 1
-                          ? "Falta 1 mes para salir"
-                          : `Faltan ${plan.meses_restantes} meses para salir`
-                    }
-                    icon={Clock}
-                  />
-                  <KpiCard
-                    label="Ahorro mensual necesario"
-                    value={
-                      plan.ahorro_mensual_necesario_ars !== null
-                        ? formatMoney(plan.ahorro_mensual_necesario_ars, "ARS")
-                        : "—"
-                    }
-                    hint={formatSavingsHint(plan)}
-                    icon={PiggyBank}
-                    valueClassName={
-                      plan.es_alcanzable === null
-                        ? "text-muted-foreground"
-                        : plan.es_alcanzable
-                          ? "text-income"
-                          : "text-expense"
-                    }
-                  />
-                </div>
+              <div className="grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-4">
+                <KpiCard
+                  label="Total estimado"
+                  value={plan.total_ars !== null ? formatMoney(plan.total_ars, "ARS") : "—"}
+                  hint={
+                    plan.reservado_ars !== null && plan.estimado_ars !== null
+                      ? `Res. ${formatMoney(plan.reservado_ars, "ARS")} · Est. ${formatMoney(plan.estimado_ars, "ARS")}`
+                      : "Falta cotización USD"
+                  }
+                  icon={Wallet}
+                />
+                <KpiCard
+                  label="Pagado"
+                  value={plan.pagado_ars !== null ? formatMoney(plan.pagado_ars, "ARS") : "—"}
+                  hint={
+                    plan.progreso_pct !== null
+                      ? `${formatPercentageDisplay(plan.progreso_pct)} completado`
+                      : "Sin valuación"
+                  }
+                  icon={CheckCircle2}
+                  valueClassName="text-income"
+                />
+                <KpiCard
+                  label="Pendiente"
+                  value={plan.pendiente_ars !== null ? formatMoney(plan.pendiente_ars, "ARS") : "—"}
+                  hint={
+                    plan.meses_restantes === 0
+                      ? "Mes de salida alcanzado"
+                      : plan.meses_restantes === 1
+                        ? "Falta 1 mes para salir"
+                        : `Faltan ${plan.meses_restantes} meses para salir`
+                  }
+                  icon={Clock}
+                />
+                <KpiCard
+                  label="Ahorro mensual necesario"
+                  value={
+                    plan.ahorro_mensual_necesario_ars !== null
+                      ? formatMoney(plan.ahorro_mensual_necesario_ars, "ARS")
+                      : "—"
+                  }
+                  hint={formatSavingsHint(plan)}
+                  icon={PiggyBank}
+                  valueClassName={
+                    plan.es_alcanzable === null
+                      ? "text-muted-foreground"
+                      : plan.es_alcanzable
+                        ? "text-income"
+                        : "text-expense"
+                  }
+                />
+              </div>
 
-                <div className="rounded-lg border border-border">
-                  <div className="flex items-center justify-between border-b border-border bg-secondary/40 px-4 py-2.5">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      Ítems del presupuesto ({detail.items.length})
+              <Card className="overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border bg-secondary/40 px-4 py-2.5">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Ítems del presupuesto ({detail.items.length})
+                  </span>
+                  {plan.capacidad_ahorro_mensual_ars !== null && (
+                    <span className="text-xs tabular-nums text-muted-foreground">
+                      Capacidad actual:{" "}
+                      <strong className="text-foreground">
+                        {formatMoney(plan.capacidad_ahorro_mensual_ars, "ARS")}/mes
+                      </strong>
                     </span>
-                    {plan.capacidad_ahorro_mensual_ars !== null && (
-                      <span className="text-xs tabular-nums text-muted-foreground">
-                        Capacidad actual:{" "}
-                        <strong className="text-foreground">
-                          {formatMoney(plan.capacidad_ahorro_mensual_ars, "ARS")}/mes
-                        </strong>
-                      </span>
-                    )}
-                  </div>
-
-                  {detail.items.length === 0 ? (
-                    <div className="py-8 text-center text-sm text-muted-foreground">
-                      Todavía no cargaste ítems en este viaje. Usá{" "}
-                      <strong className="text-foreground">Agregar ítem</strong> para empezar.
-                    </div>
-                  ) : (
-                    <ul className="divide-y divide-border">
-                      {detail.items.map((item) => (
-                        <li
-                          key={item.id_viaje_item}
-                          className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-                        >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span
-                                className={cn(
-                                  "rounded-full px-2 py-0.5 text-[11px] font-medium",
-                                  STATUS_BADGE[item.estado],
-                                )}
-                              >
-                                {TRIP_STATUS_LABELS[item.estado]}
-                              </span>
-                              <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                                {item.categoria}
-                              </span>
-                              <span className="truncate text-sm font-medium text-foreground">
-                                {item.concepto}
-                              </span>
-                            </div>
-                            <p className="text-xs tabular-nums text-muted-foreground">
-                              {formatTripMoney(item.monto, item.moneda)} ·{" "}
-                              {formatRateProvenance(item, rateLabel)}
-                            </p>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-3 sm:justify-end">
-                            <span className="text-sm font-semibold tabular-nums text-foreground">
-                              {item.monto_ars !== null
-                                ? formatMoney(item.monto_ars, "ARS")
-                                : "Sin cotización"}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8"
-                                aria-label="Editar ítem"
-                                onClick={() => {
-                                  setEditingItem(item);
-                                  setItemDialogOpen(true);
-                                }}
-                              >
-                                <Pencil className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="h-8 w-8 text-destructive hover:text-destructive"
-                                aria-label="Eliminar ítem"
-                                onClick={() => setDeleteTarget({ kind: "item", item })}
-                              >
-                                <Trash2 className="h-4 w-4" aria-hidden="true" />
-                              </Button>
-                            </div>
-                          </div>
-                        </li>
-                      ))}
-                    </ul>
                   )}
                 </div>
-              </CardContent>
-            </Card>
+
+                {detail.items.length === 0 ? (
+                  <div className="py-8 text-center text-sm text-muted-foreground">
+                    Todavía no cargaste ítems en este viaje. Usá{" "}
+                    <strong className="text-foreground">Agregar ítem</strong> para empezar.
+                  </div>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {detail.items.map((item) => (
+                      <li
+                        key={item.id_viaje_item}
+                        className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={cn(
+                                "rounded-full px-2 py-0.5 text-[11px] font-medium",
+                                STATUS_BADGE[item.estado],
+                              )}
+                            >
+                              {TRIP_STATUS_LABELS[item.estado]}
+                            </span>
+                            <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                              {item.categoria}
+                            </span>
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {item.concepto}
+                            </span>
+                          </div>
+                          <p className="text-xs tabular-nums text-muted-foreground">
+                            {formatTripMoney(item.monto, item.moneda)} ·{" "}
+                            {formatRateProvenance(item, rateLabel)}
+                          </p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-3 sm:justify-end">
+                          <span className="text-sm font-semibold tabular-nums text-foreground">
+                            {item.monto_ars !== null
+                              ? formatMoney(item.monto_ars, "ARS")
+                              : "Sin cotización"}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8"
+                              aria-label="Editar ítem"
+                              onClick={() => {
+                                setEditingItem(item);
+                                setItemDialogOpen(true);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 text-destructive hover:text-destructive"
+                              aria-label="Eliminar ítem"
+                              onClick={() => setDeleteTarget({ kind: "item", item })}
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </Button>
+                          </div>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            </div>
           ) : null}
         </>
       )}

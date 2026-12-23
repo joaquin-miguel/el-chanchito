@@ -20,7 +20,6 @@ import {
 import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import { Button } from "@/shared/components/ui/button";
-import { Card, CardContent } from "@/shared/components/ui/card";
 import { Input } from "@/shared/components/ui/input";
 import { Select } from "@/shared/components/ui/select";
 import { formatMonthLabel, type YearMonth } from "@/shared/lib/dates";
@@ -198,94 +197,92 @@ export function InstallmentsPanel({
         )}
       </div>
 
-      <Card>
-        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
-            <Select
-              aria-label="Filtrar por categoría"
-              value={categoryFilter}
-              onChange={(e) => onFiltersChange({ ...filters, categoryFilter: e.target.value })}
-              className="sm:w-44"
-            >
-              <option value="">Todas las categorías</option>
-              {categories.map((cat) => (
-                <option key={cat.id_categoria} value={cat.id_categoria}>
-                  {formatCategoryOptionLabel(cat)}
-                </option>
-              ))}
-            </Select>
+      <div className="flex flex-col gap-4 rounded-lg border border-border/70 bg-secondary/40 p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+        <div className="flex flex-1 flex-col gap-3 sm:flex-row sm:items-center">
+          <Select
+            aria-label="Filtrar por categoría"
+            value={categoryFilter}
+            onChange={(e) => onFiltersChange({ ...filters, categoryFilter: e.target.value })}
+            className="sm:w-44"
+          >
+            <option value="">Todas las categorías</option>
+            {categories.map((cat) => (
+              <option key={cat.id_categoria} value={cat.id_categoria}>
+                {formatCategoryOptionLabel(cat)}
+              </option>
+            ))}
+          </Select>
 
-            <PaymentMethodFilterSelect
-              value={paymentMethodFilter}
-              onChange={(nextPaymentMethod) =>
-                onFiltersChange({ ...filters, paymentMethodFilter: nextPaymentMethod })
-              }
-              paymentMethods={paymentMethods}
-              className="sm:w-48"
+          <PaymentMethodFilterSelect
+            value={paymentMethodFilter}
+            onChange={(nextPaymentMethod) =>
+              onFiltersChange({ ...filters, paymentMethodFilter: nextPaymentMethod })
+            }
+            paymentMethods={paymentMethods}
+            className="sm:w-48"
+          />
+
+          <div className="relative flex-1 sm:max-w-xs">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
             />
-
-            <div className="relative flex-1 sm:max-w-xs">
-              <Search
-                className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                aria-label="Buscar por concepto"
-                placeholder="Buscar por concepto…"
-                value={searchTerm}
-                onChange={(e) => onFiltersChange({ ...filters, searchTerm: e.target.value })}
-                className="pl-9"
-              />
-            </div>
-
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() =>
-                  onFiltersChange({
-                    ...filters,
-                    categoryFilter: "",
-                    paymentMethodFilter: "",
-                    searchTerm: "",
-                  })
-                }
-              >
-                Limpiar
-              </Button>
-            )}
+            <Input
+              type="search"
+              aria-label="Buscar por concepto"
+              placeholder="Buscar por concepto…"
+              value={searchTerm}
+              onChange={(e) => onFiltersChange({ ...filters, searchTerm: e.target.value })}
+              className="pl-9"
+            />
           </div>
 
-          {viewMode === "active" && (
-            <div className="flex flex-wrap items-baseline gap-4 border-t border-border pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
-              {(monthlyTotals.hasArs || !monthlyTotals.hasUsd) && (
-                <div className="text-left sm:text-right">
-                  <p className="text-xs text-muted-foreground">Cuotas {monthLabel} (ARS)</p>
-                  <p className="text-lg font-semibold tabular-nums text-foreground">
-                    {formatCents(monthlyTotals.arsCents, "ARS")}
-                  </p>
-                </div>
-              )}
-              {monthlyTotals.hasUsd && (
-                <div className="text-left sm:text-right">
-                  <p className="text-xs text-muted-foreground">Cuotas {monthLabel} (USD)</p>
-                  <p className="text-lg font-semibold tabular-nums text-primary">
-                    {formatCents(monthlyTotals.usdCents, "USD")}
-                  </p>
-                </div>
-              )}
-            </div>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() =>
+                onFiltersChange({
+                  ...filters,
+                  categoryFilter: "",
+                  paymentMethodFilter: "",
+                  searchTerm: "",
+                })
+              }
+            >
+              Limpiar
+            </Button>
           )}
+        </div>
 
-          {viewMode === "all" && (
-            <p className="border-t border-border pt-3 text-sm text-muted-foreground sm:border-t-0 sm:pt-0">
-              {filteredItems.length} compras registradas
-            </p>
-          )}
-        </CardContent>
-      </Card>
+        {viewMode === "active" && (
+          <div className="flex flex-wrap items-baseline gap-4 border-t border-border pt-3 sm:justify-end sm:border-t-0 sm:pt-0">
+            {(monthlyTotals.hasArs || !monthlyTotals.hasUsd) && (
+              <div className="text-left sm:text-right">
+                <p className="text-xs text-muted-foreground">Cuotas {monthLabel} (ARS)</p>
+                <p className="text-lg font-semibold tabular-nums text-foreground">
+                  {formatCents(monthlyTotals.arsCents, "ARS")}
+                </p>
+              </div>
+            )}
+            {monthlyTotals.hasUsd && (
+              <div className="text-left sm:text-right">
+                <p className="text-xs text-muted-foreground">Cuotas {monthLabel} (USD)</p>
+                <p className="text-lg font-semibold tabular-nums text-primary">
+                  {formatCents(monthlyTotals.usdCents, "USD")}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {viewMode === "all" && (
+          <p className="border-t border-border pt-3 text-sm text-muted-foreground sm:border-t-0 sm:pt-0">
+            {filteredItems.length} compras registradas
+          </p>
+        )}
+      </div>
 
       <InstallmentsList
         items={filteredItems}

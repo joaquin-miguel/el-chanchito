@@ -300,7 +300,6 @@ function QuickExpenseFormBody({ defaultDate, onClose }: QuickExpenseFormBodyProp
         </Button>
         <Button
           type="submit"
-          variant="expense"
           size="lg"
           disabled={createExpenseMutation.isPending || isLoadingCategories}
           className="md:h-10 md:px-4 md:text-sm"
