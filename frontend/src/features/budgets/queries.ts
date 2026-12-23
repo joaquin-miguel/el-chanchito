@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import {
   deleteCategoryBudget,
@@ -39,7 +40,10 @@ export function useUpsertGlobalBudgetMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: BudgetUpsert) => upsertGlobalBudget(payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      toast.success("Tope mensual guardado");
+    },
   });
 }
 
@@ -47,7 +51,10 @@ export function useDeleteGlobalBudgetMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => deleteGlobalBudget(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      toast.success("Tope mensual eliminado");
+    },
   });
 }
 
@@ -56,7 +63,10 @@ export function useUpsertCategoryBudgetMutation() {
   return useMutation({
     mutationFn: ({ categoriaId, payload }: { categoriaId: number; payload: BudgetUpsert }) =>
       upsertCategoryBudget(categoriaId, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      toast.success("Presupuesto de categoría guardado");
+    },
   });
 }
 
@@ -64,6 +74,9 @@ export function useDeleteCategoryBudgetMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (categoriaId: number) => deleteCategoryBudget(categoriaId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: budgetKeys.all });
+      toast.success("Presupuesto de categoría eliminado");
+    },
   });
 }

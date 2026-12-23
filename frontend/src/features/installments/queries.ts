@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
@@ -52,13 +53,15 @@ export function useCreateInstallmentMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: InstallmentCreate) => createInstallment(payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Compra en cuotas guardada");
+    },
   });
 }
 
@@ -67,13 +70,15 @@ export function useUpdateInstallmentMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: InstallmentUpdate }) =>
       updateInstallment(id, payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Compra en cuotas actualizada");
+    },
   });
 }
 
@@ -81,12 +86,14 @@ export function useDeleteInstallmentMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteInstallment(id),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: installmentKeys.all }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Compra en cuotas eliminada");
+    },
   });
 }

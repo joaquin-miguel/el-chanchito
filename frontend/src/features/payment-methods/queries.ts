@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import {
   createPaymentMethod,
@@ -23,11 +24,12 @@ export const paymentMethodKeys = {
     [...paymentMethodKeys.all, "projection", params] as const,
 };
 
-export function usePaymentMethodsQuery() {
+export function usePaymentMethodsQuery(options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: paymentMethodKeys.list(),
     queryFn: fetchPaymentMethods,
     staleTime: PAYMENT_METHODS_STALE_TIME_MS,
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -49,8 +51,9 @@ export function useCreatePaymentMethodMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: PaymentMethodCreate) => createPaymentMethod(payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all });
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all });
+      toast.success("Medio de pago creado");
     },
   });
 }
@@ -60,8 +63,15 @@ export function useUpdatePaymentMethodMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: PaymentMethodUpdate }) =>
       updatePaymentMethod(id, payload),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all });
+    onSuccess: async (_updated, variables) => {
+      await queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all });
+      if (variables.payload.activo === false) {
+        toast.success("Medio de pago desactivado");
+      } else if (variables.payload.activo === true) {
+        toast.success("Medio de pago reactivado");
+      } else {
+        toast.success("Medio de pago actualizado");
+      }
     },
   });
 }

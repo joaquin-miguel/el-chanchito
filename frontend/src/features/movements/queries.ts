@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { analyticsKeys } from "@/features/analytics";
 import { budgetKeys } from "@/features/budgets/queries";
@@ -39,14 +40,16 @@ export function useCreateExpenseMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: VariableExpenseCreate) => createExpense(payload),
-    onSuccess: () =>
+    onSuccess: async () => {
       // Invalidate all monthly expense views, live analytics, and budget progress immediately.
-      Promise.all([
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Gasto guardado");
+    },
   });
 }
 
@@ -55,13 +58,15 @@ export function useUpdateExpenseMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: VariableExpenseUpdate }) =>
       updateExpense(id, payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Gasto actualizado");
+    },
   });
 }
 
@@ -69,13 +74,15 @@ export function useDeleteExpenseMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteExpense(id),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.expenses() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
         queryClient.invalidateQueries({ queryKey: budgetKeys.all }),
         queryClient.invalidateQueries({ queryKey: paymentMethodKeys.all }),
-      ]),
+      ]);
+      toast.success("Gasto eliminado");
+    },
   });
 }
 
@@ -90,11 +97,13 @@ export function useCreateIncomeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: IncomeCreate) => createIncome(payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.incomes() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
-      ]),
+      ]);
+      toast.success("Ingreso guardado");
+    },
   });
 }
 
@@ -103,11 +112,13 @@ export function useUpdateIncomeMutation() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: number; payload: IncomeUpdate }) =>
       updateIncome(id, payload),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.incomes() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
-      ]),
+      ]);
+      toast.success("Ingreso actualizado");
+    },
   });
 }
 
@@ -115,10 +126,12 @@ export function useDeleteIncomeMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => deleteIncome(id),
-    onSuccess: () =>
-      Promise.all([
+    onSuccess: async () => {
+      await Promise.all([
         queryClient.invalidateQueries({ queryKey: movementKeys.incomes() }),
         queryClient.invalidateQueries({ queryKey: analyticsKeys.all }),
-      ]),
+      ]);
+      toast.success("Ingreso eliminado");
+    },
   });
 }

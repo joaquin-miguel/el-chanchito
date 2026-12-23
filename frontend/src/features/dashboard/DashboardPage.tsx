@@ -1,8 +1,9 @@
-import { useMemo, type ReactNode } from "react";
+import { lazy, Suspense, useMemo, useState, type ReactNode } from "react";
 import {
   AlertCircle,
   ArrowRight,
   BarChart3,
+  ChevronRight,
   CreditCard,
   Loader2,
   PiggyBank,
@@ -21,8 +22,13 @@ import {
 } from "@/features/analytics";
 import { BudgetProgressCard, useBudgetStatusQuery } from "@/features/budgets";
 import { useCategoriesQuery } from "@/features/categories";
-import { useInstallmentsQuery } from "@/features/installments";
-import { useExpensesQuery } from "@/features/movements";
+import { useInstallmentsQuery, type Installment } from "@/features/installments";
+import {
+  useDeleteExpenseMutation,
+  useExpensesQuery,
+  type VariableExpense,
+} from "@/features/movements";
+import { usePaymentMethodsQuery } from "@/features/payment-methods";
 import { DEFAULT_BUDGET_RULES, useSettingsQuery, type BudgetRules } from "@/features/settings";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { Button } from "@/shared/components/ui/button";
@@ -34,13 +40,30 @@ import {
   CardTitle,
 } from "@/shared/components/ui/card";
 import { useArtToday } from "@/shared/hooks/useArtToday";
-import { formatMonthLabel, formatShortDisplayDate } from "@/shared/lib/dates";
+import { formatDisplayDate, formatMonthLabel, formatShortDisplayDate } from "@/shared/lib/dates";
 import { formatCents, formatMoney, formatRate, parseAmountToCents } from "@/shared/lib/money";
 import { getCardsTabPath } from "@/shared/lib/routes";
 import { cn } from "@/shared/lib/utils";
 
 const RECENT_EXPENSES_LIMIT = 8;
 const ACTIVE_INSTALLMENTS_LIMIT = 8;
+
+// Load row-detail dialogs on demand so initial `/` PWA entry stays lean.
+const ExpenseFormDialog = lazy(() =>
+  import("@/features/movements/ExpenseFormDialog").then((mod) => ({
+    default: mod.ExpenseFormDialog,
+  })),
+);
+const InstallmentScheduleDialog = lazy(() =>
+  import("@/features/installments/InstallmentScheduleDialog").then((mod) => ({
+    default: mod.InstallmentScheduleDialog,
+  })),
+);
+const ConfirmDeleteDialog = lazy(() =>
+  import("@/shared/components/ConfirmDeleteDialog").then((mod) => ({
+    default: mod.ConfirmDeleteDialog,
+  })),
+);
 
 interface KpiDisplay {
   value: string;
@@ -307,19 +330,28 @@ function DashboardFeedCard({
 export function DashboardPage() {
   const { currentMonth } = useArtToday();
   const monthLabel = formatMonthLabel(currentMonth);
+  const [editingExpense, setEditingExpense] = useState<VariableExpense | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<VariableExpense | null>(null);
+  const [scheduleTarget, setScheduleTarget] = useState<Installment | null>(null);
 
   const summaryQuery = useAnalyticsSummaryQuery(currentMonth);
   const budgetStatusQuery = useBudgetStatusQuery(currentMonth);
   const settingsQuery = useSettingsQuery();
   const categoriesQuery = useCategoriesQuery();
+  const paymentMethodsQuery = usePaymentMethodsQuery({ enabled: editingExpense !== null });
   const expensesQuery = useExpensesQuery(currentMonth);
   const activeInstallmentsQuery = useInstallmentsQuery({
     year: currentMonth.year,
     month: currentMonth.month,
     includeAll: false,
   });
+  const deleteExpenseMutation = useDeleteExpenseMutation();
 
   const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
+  const paymentMethods = useMemo(
+    () => paymentMethodsQuery.data ?? [],
+    [paymentMethodsQuery.data],
+  );
   const expenses = useMemo(() => expensesQuery.data ?? [], [expensesQuery.data]);
   const activeInstallments = useMemo(
     () => activeInstallmentsQuery.data ?? [],
@@ -366,6 +398,15 @@ export function DashboardPage() {
   const recentExpenses = expenses.slice(0, RECENT_EXPENSES_LIMIT);
   const visibleInstallments = activeInstallments.slice(0, ACTIVE_INSTALLMENTS_LIMIT);
   const hiddenInstallmentsCount = Math.max(0, activeInstallments.length - visibleInstallments.length);
+
+  const deleteDialogDescription = useMemo(() => {
+    if (!deleteTarget) return "";
+    const label =
+      deleteTarget.concepto ??
+      categoryNameById.get(deleteTarget.categoria_id) ??
+      "Gasto variable";
+    return `¿Seguro que querés eliminar "${label}" por ${formatMoney(deleteTarget.monto, "ARS")} del ${formatDisplayDate(deleteTarget.fecha)}? Esta acción no se puede deshacer.`;
+  }, [deleteTarget, categoryNameById]);
 
   return (
     <section className="space-y-6">
@@ -501,7 +542,7 @@ export function DashboardPage() {
         <div className="lg:col-span-6">
           <DashboardFeedCard
             title="Últimos gastos del mes"
-            description="Actualización automática al guardar."
+            description="Tocá un gasto para editarlo o eliminarlo."
             linkTo="/movements"
             linkLabel="Ver todos"
             isLoading={expensesQuery.isLoading}
@@ -517,26 +558,35 @@ export function DashboardPage() {
                 const categoryName =
                   categoryNameById.get(expense.categoria_id) ?? `#${expense.categoria_id}`;
                 return (
-                  <li
-                    key={expense.id_gasto_variable}
-                    className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="inline-flex shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                          {categoryName}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          {formatShortDisplayDate(expense.fecha)}
-                        </span>
+                  <li key={expense.id_gasto_variable}>
+                    <button
+                      type="button"
+                      onClick={() => setEditingExpense(expense)}
+                      className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                            {categoryName}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {formatShortDisplayDate(expense.fecha)}
+                          </span>
+                        </div>
+                        {expense.concepto && (
+                          <p className="truncate text-sm text-foreground">{expense.concepto}</p>
+                        )}
                       </div>
-                      {expense.concepto && (
-                        <p className="truncate text-sm text-foreground">{expense.concepto}</p>
-                      )}
-                    </div>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
-                      {formatMoney(expense.monto, "ARS")}
-                    </span>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="text-sm font-semibold tabular-nums text-foreground">
+                          {formatMoney(expense.monto, "ARS")}
+                        </span>
+                        <ChevronRight
+                          className="h-4 w-4 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                          aria-hidden="true"
+                        />
+                      </div>
+                    </button>
                   </li>
                 );
               })}
@@ -550,8 +600,8 @@ export function DashboardPage() {
             description={
               activeInstallmentsQuery.data
                 ? activeInstallments.length === 1
-                  ? `1 compra en curso en ${monthLabel}.`
-                  : `${activeInstallments.length} compras en curso en ${monthLabel}.`
+                  ? `1 compra en curso · Tocá para ver cronograma.`
+                  : `${activeInstallments.length} compras en curso · Tocá para ver cronograma.`
                 : `Compras en curso en ${monthLabel}.`
             }
             linkTo={getCardsTabPath("installments")}
@@ -571,33 +621,42 @@ export function DashboardPage() {
                     categoryNameById.get(installment.categoria_id) ??
                     `#${installment.categoria_id}`;
                   return (
-                    <li
-                      key={installment.id_cuota}
-                      className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex items-center gap-2">
-                          <span className="inline-flex shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                            {categoryName}
-                          </span>
-                          {installment.cuota_actual !== null && (
-                            <span className="text-xs tabular-nums text-muted-foreground">
-                              Cuota {installment.cuota_actual}/{installment.cant_cuotas}
-                            </span>
-                          )}
-                        </div>
-                        <p className="truncate text-sm text-foreground">{installment.concepto}</p>
-                      </div>
-                      <span
-                        className={cn(
-                          "shrink-0 text-sm font-semibold tabular-nums",
-                          installment.moneda === "USD" ? "text-primary" : "text-foreground",
-                        )}
+                    <li key={installment.id_cuota}>
+                      <button
+                        type="button"
+                        onClick={() => setScheduleTarget(installment)}
+                        className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        {installment.monto_cuota_actual !== null
-                          ? formatMoney(installment.monto_cuota_actual, installment.moneda)
-                          : "—"}
-                      </span>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex shrink-0 rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                              {categoryName}
+                            </span>
+                            {installment.cuota_actual !== null && (
+                              <span className="text-xs tabular-nums text-muted-foreground">
+                                Cuota {installment.cuota_actual}/{installment.cant_cuotas}
+                              </span>
+                            )}
+                          </div>
+                          <p className="truncate text-sm text-foreground">{installment.concepto}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <span
+                            className={cn(
+                              "text-sm font-semibold tabular-nums",
+                              installment.moneda === "USD" ? "text-primary" : "text-foreground",
+                            )}
+                          >
+                            {installment.monto_cuota_actual !== null
+                              ? formatMoney(installment.monto_cuota_actual, installment.moneda)
+                              : "—"}
+                          </span>
+                          <ChevronRight
+                            className="h-4 w-4 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      </button>
                     </li>
                   );
                 })}
@@ -617,6 +676,59 @@ export function DashboardPage() {
           </DashboardFeedCard>
         </div>
       </div>
+
+      {editingExpense !== null && (
+        <Suspense fallback={null}>
+          <ExpenseFormDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setEditingExpense(null);
+            }}
+            expense={editingExpense}
+            categories={categories}
+            isLoadingCategories={categoriesQuery.isLoading}
+            paymentMethods={paymentMethods}
+            isLoadingPaymentMethods={paymentMethodsQuery.isLoading}
+            onDelete={(expense) => {
+              setEditingExpense(null);
+              setDeleteTarget(expense);
+            }}
+          />
+        </Suspense>
+      )}
+
+      {scheduleTarget !== null && (
+        <Suspense fallback={null}>
+          <InstallmentScheduleDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setScheduleTarget(null);
+            }}
+            installment={scheduleTarget}
+            referenceMonth={currentMonth}
+            categoryName={
+              categoryNameById.get(scheduleTarget.categoria_id) ??
+              `#${scheduleTarget.categoria_id}`
+            }
+          />
+        </Suspense>
+      )}
+
+      {deleteTarget !== null && (
+        <Suspense fallback={null}>
+          <ConfirmDeleteDialog
+            open
+            onOpenChange={(open) => {
+              if (!open) setDeleteTarget(null);
+            }}
+            title="Eliminar gasto variable"
+            description={deleteDialogDescription}
+            onConfirm={async () => {
+              await deleteExpenseMutation.mutateAsync(deleteTarget.id_gasto_variable);
+            }}
+          />
+        </Suspense>
+      )}
     </section>
   );
 }

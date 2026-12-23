@@ -133,7 +133,7 @@ export default defineConfig(({ mode }) => {
                 name: "vendor-ui",
                 // Exclude `lucide-react` so route-only icons stay in their lazy chunks and
                 // icon edits never invalidate this immutable Radix/CSS vendor chunk.
-                test: /[\\/]node_modules[\\/](@radix-ui|class-variance-authority|clsx|tailwind-merge)[\\/]/,
+                test: /[\\/]node_modules[\\/](@radix-ui|class-variance-authority|clsx|tailwind-merge|sonner)[\\/]/,
                 priority: 20,
               },
               {

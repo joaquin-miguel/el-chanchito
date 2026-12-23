@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Trash2 } from "lucide-react";
 
 import {
   formatCategoryOptionLabel,
@@ -52,6 +52,7 @@ interface ExpenseFormDialogProps {
   isLoadingCategories?: boolean;
   paymentMethods: readonly PaymentMethod[];
   isLoadingPaymentMethods?: boolean;
+  onDelete?: (expense: VariableExpense) => void;
 }
 
 interface ExpenseFormFieldsProps {
@@ -61,6 +62,7 @@ interface ExpenseFormFieldsProps {
   isLoadingCategories: boolean;
   paymentMethods: readonly PaymentMethod[];
   isLoadingPaymentMethods: boolean;
+  onDelete?: (expense: VariableExpense) => void;
   onClose: () => void;
 }
 
@@ -71,6 +73,7 @@ function ExpenseFormFields({
   isLoadingCategories,
   paymentMethods,
   isLoadingPaymentMethods,
+  onDelete,
   onClose,
 }: ExpenseFormFieldsProps) {
   const createMutation = useCreateExpenseMutation();
@@ -242,25 +245,42 @@ function ExpenseFormFields({
         />
       </div>
 
-      <DialogFooter className="pt-2">
-        <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
-          Cancelar
-        </Button>
-        <Button
-          type="submit"
-          disabled={isSubmitting || isLoadingCategories || isLoadingPaymentMethods}
-        >
-          {isSubmitting ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              Guardando…
-            </>
-          ) : isEditing ? (
-            "Guardar cambios"
-          ) : (
-            "Guardar gasto"
-          )}
-        </Button>
+      <DialogFooter className="gap-2 pt-2 sm:justify-between">
+        {isEditing && onDelete ? (
+          <Button
+            type="button"
+            variant="ghost"
+            disabled={isSubmitting}
+            onClick={() => onDelete(expense)}
+            className="text-muted-foreground hover:text-destructive sm:mr-auto"
+          >
+            <Trash2 className="h-4 w-4" aria-hidden="true" />
+            Eliminar
+          </Button>
+        ) : (
+          <span className="hidden sm:block" />
+        )}
+
+        <div className="flex flex-col-reverse gap-2 sm:flex-row">
+          <Button type="button" variant="outline" disabled={isSubmitting} onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button
+            type="submit"
+            disabled={isSubmitting || isLoadingCategories || isLoadingPaymentMethods}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                Guardando…
+              </>
+            ) : isEditing ? (
+              "Guardar cambios"
+            ) : (
+              "Guardar gasto"
+            )}
+          </Button>
+        </div>
       </DialogFooter>
     </form>
   );
@@ -275,6 +295,7 @@ export function ExpenseFormDialog({
   isLoadingCategories = false,
   paymentMethods,
   isLoadingPaymentMethods = false,
+  onDelete,
 }: ExpenseFormDialogProps) {
   const formKey = expense
     ? `edit-expense-${expense.id_gasto_variable}`
@@ -301,6 +322,7 @@ export function ExpenseFormDialog({
             isLoadingCategories={isLoadingCategories}
             paymentMethods={paymentMethods}
             isLoadingPaymentMethods={isLoadingPaymentMethods}
+            onDelete={onDelete}
             onClose={() => onOpenChange(false)}
           />
         )}
