@@ -18,6 +18,7 @@ import {
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { PageTabPanel, PageTabs, type PageTabItem } from "@/shared/components/PageTabs";
 import { Button } from "@/shared/components/ui/button";
+import { useSelectedMonth } from "@/shared/context/selected-month-context";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import { useUrlTab } from "@/shared/hooks/useUrlTab";
 import { formatMonthLabel, shiftYearMonth, type YearMonth } from "@/shared/lib/dates";
@@ -80,9 +81,13 @@ function isMonthInWindow(target: YearMonth, start: YearMonth, months: number): b
  */
 export function CardsAndFixedPage() {
   const { currentMonth: todayMonth } = useArtToday();
+  const { selectedMonth, setSelectedMonth } = useSelectedMonth();
   const location = useLocation();
-  const [selectedMonth, setSelectedMonth] = useState<YearMonth>(todayMonth);
-  const [projectionStartMonth, setProjectionStartMonth] = useState<YearMonth>(todayMonth);
+  const [projectionStartMonth, setProjectionStartMonth] = useState<YearMonth>(() =>
+    isMonthInWindow(selectedMonth, todayMonth, DEFAULT_PROJECTION_MONTHS)
+      ? todayMonth
+      : selectedMonth,
+  );
   const [projectionMonths, setProjectionMonths] = useState<number>(DEFAULT_PROJECTION_MONTHS);
   const [selectedScope, setSelectedScope] = useState<ProjectionScope>({ kind: "all" });
   const [fixedFilters, setFixedFilters] = useState<FixedExpensesFilterState>(INITIAL_FIXED_FILTERS);
@@ -101,6 +106,14 @@ export function CardsAndFixedPage() {
   const isCreateDialogOpen = createModalLocationKey === location.key;
   const monthLabel = formatMonthLabel(selectedMonth);
   const isShowingAllFixedVersions = activeTab === "fixed" && fixedFilters.viewMode === "all";
+  // Guard against overnight ART month rollovers advancing `selectedMonth` outside the stored window.
+  const effectiveProjectionStartMonth = isMonthInWindow(
+    selectedMonth,
+    projectionStartMonth,
+    projectionMonths,
+  )
+    ? projectionStartMonth
+    : selectedMonth;
 
   function handleCreateDialogOpenChange(open: boolean): void {
     setCreateModalLocationKey(open ? location.key : null);
@@ -181,7 +194,7 @@ export function CardsAndFixedPage() {
         {activeTab === "cards" && (
           <PaymentMethodsPanel
             selectedMonth={selectedMonth}
-            projectionStartMonth={projectionStartMonth}
+            projectionStartMonth={effectiveProjectionStartMonth}
             projectionMonths={projectionMonths}
             selectedScope={selectedScope}
             onSelectMonthFromProjection={setSelectedMonth}

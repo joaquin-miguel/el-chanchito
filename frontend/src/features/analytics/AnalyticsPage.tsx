@@ -22,6 +22,7 @@ import { BudgetProgressCard, useBudgetStatusQuery } from "@/features/budgets";
 import { KpiCard } from "@/shared/components/KpiCard";
 import { MonthSelector } from "@/shared/components/MonthSelector";
 import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
+import { useSelectedMonth } from "@/shared/context/selected-month-context";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import {
   formatMonthLabel,
@@ -57,10 +58,28 @@ function isMonthInWindow(target: YearMonth, anchor: YearMonth, months: number): 
 
 export function AnalyticsPage() {
   const { currentMonth } = useArtToday();
+  const { selectedMonth, setSelectedMonth } = useSelectedMonth();
 
-  const [selectedMonth, setSelectedMonth] = useState<YearMonth>(currentMonth);
   const [evolutionMonths, setEvolutionMonths] = useState(DEFAULT_EVOLUTION_MONTHS);
-  const [evolutionAnchorMonth, setEvolutionAnchorMonth] = useState<YearMonth>(currentMonth);
+  const [evolutionAnchorMonth, setEvolutionAnchorMonth] = useState<YearMonth>(() => {
+    if (isMonthInWindow(selectedMonth, currentMonth, DEFAULT_EVOLUTION_MONTHS)) {
+      return currentMonth;
+    }
+    if (toMonthIndex(selectedMonth) > toMonthIndex(currentMonth)) {
+      return selectedMonth;
+    }
+    return shiftYearMonth(selectedMonth, DEFAULT_EVOLUTION_MONTHS - 1);
+  });
+  // Guard against overnight ART month rollovers advancing `selectedMonth` outside the stored window.
+  const effectiveEvolutionAnchorMonth = isMonthInWindow(
+    selectedMonth,
+    evolutionAnchorMonth,
+    evolutionMonths,
+  )
+    ? evolutionAnchorMonth
+    : toMonthIndex(selectedMonth) > toMonthIndex(evolutionAnchorMonth)
+      ? selectedMonth
+      : shiftYearMonth(selectedMonth, evolutionMonths - 1);
   const [selectedCategory, setSelectedCategory] = useState<SelectedCategoryFilter | null>(null);
   const [currency, setCurrency] = useState<CurrencyCode>("ARS");
   const [categoryScope, setCategoryScope] = useState<CategoryScope>("month");
@@ -78,7 +97,7 @@ export function AnalyticsPage() {
 
   const summaryQuery = useAnalyticsSummaryQuery({ ...selectedMonth, ...categoryFilterParam });
   const evolutionQuery = useAnalyticsEvolutionQuery({
-    ...evolutionAnchorMonth,
+    ...effectiveEvolutionAnchorMonth,
     months: evolutionMonths,
     ...categoryFilterParam,
   });

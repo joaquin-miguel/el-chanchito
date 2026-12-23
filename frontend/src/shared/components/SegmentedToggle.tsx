@@ -11,6 +11,8 @@ interface SegmentedToggleProps<T extends string | number> {
   options: readonly SegmentedToggleOption<T>[];
   ariaLabel?: string;
   size?: "compact" | "default";
+  fullWidth?: boolean;
+  disabled?: boolean;
   className?: string;
   onChange: (next: T) => void;
 }
@@ -20,6 +22,8 @@ export function SegmentedToggle<T extends string | number>({
   options,
   ariaLabel,
   size = "compact",
+  fullWidth = false,
+  disabled = false,
   className,
   onChange,
 }: SegmentedToggleProps<T>) {
@@ -29,6 +33,7 @@ export function SegmentedToggle<T extends string | number>({
       aria-label={ariaLabel}
       className={cn(
         "inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-secondary/50 p-0.5",
+        fullWidth && "flex w-full",
         className,
       )}
     >
@@ -39,8 +44,10 @@ export function SegmentedToggle<T extends string | number>({
           size="sm"
           variant={value === option.value ? "default" : "ghost"}
           aria-pressed={value === option.value}
+          disabled={disabled}
           className={cn(
             size === "compact" ? "h-7 px-2.5 text-xs" : "h-9 px-3 text-xs sm:h-8",
+            fullWidth && "flex-1",
           )}
           onClick={() => onChange(option.value)}
         >
