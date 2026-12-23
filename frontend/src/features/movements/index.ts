@@ -1,5 +1,5 @@
-// Intentionally omits `MovementsPage` (lazy-loaded in `app/router.tsx`) so other features can
-// import hooks, types, and shared helpers without pulling the full page into the main chunk.
+// Intentionally omits `MovementsPage` and `QuickMovementDialog` so other features can import
+// hooks, types, and shared helpers without pulling page or modal UI into their chunks.
 export type {
   ExpenseListParams,
   Income,

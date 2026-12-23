@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -6,13 +6,12 @@ import {
   CreditCard,
   Loader2,
   PiggyBank,
-  Plus,
   Receipt,
   Repeat,
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link } from "react-router-dom";
 
 import {
   REFERENCE_DOLLAR_LABELS,
@@ -22,7 +21,6 @@ import {
 } from "@/features/analytics";
 import { BudgetProgressCard, useBudgetStatusQuery } from "@/features/budgets";
 import { useCategoriesQuery } from "@/features/categories";
-import { QuickExpenseDialog } from "@/features/dashboard/QuickExpenseDialog";
 import { useInstallmentsQuery } from "@/features/installments";
 import { useExpensesQuery } from "@/features/movements";
 import { DEFAULT_BUDGET_RULES, useSettingsQuery, type BudgetRules } from "@/features/settings";
@@ -307,23 +305,8 @@ function DashboardFeedCard({
 }
 
 export function DashboardPage() {
-  const { todayIsoDate, currentMonth } = useArtToday();
+  const { currentMonth } = useArtToday();
   const monthLabel = formatMonthLabel(currentMonth);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const [manualQuickOpen, setManualQuickOpen] = useState(false);
-
-  // Support PWA home-screen shortcut `/?quick=1` without triggering state updates inside an effect.
-  const isQuickShortcutActive = searchParams.get("quick") === "1";
-  const quickDialogOpen = manualQuickOpen || isQuickShortcutActive;
-
-  function handleQuickDialogOpenChange(open: boolean): void {
-    setManualQuickOpen(open);
-    if (!open && isQuickShortcutActive) {
-      const nextParams = new URLSearchParams(searchParams);
-      nextParams.delete("quick");
-      setSearchParams(nextParams, { replace: true });
-    }
-  }
 
   const summaryQuery = useAnalyticsSummaryQuery(currentMonth);
   const budgetStatusQuery = useBudgetStatusQuery(currentMonth);
@@ -398,22 +381,12 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" asChild>
-            <Link to="/analytics">
-              <BarChart3 className="h-4 w-4" aria-hidden="true" />
-              Ver análisis
-            </Link>
-          </Button>
-          <Button
-            type="button"
-            className="hidden md:inline-flex"
-            onClick={() => handleQuickDialogOpenChange(true)}
-          >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Carga rápida
-          </Button>
-        </div>
+        <Button variant="outline" asChild>
+          <Link to="/analytics">
+            <BarChart3 className="h-4 w-4" aria-hidden="true" />
+            Ver análisis
+          </Link>
+        </Button>
       </div>
 
       {summaryQuery.isError && (
@@ -644,24 +617,6 @@ export function DashboardPage() {
           </DashboardFeedCard>
         </div>
       </div>
-
-      {/* Thumb-reachable quick expense CTA for <5s mobile entry from Inicio */}
-      <Button
-        type="button"
-        size="lg"
-        aria-label="Carga rápida de gasto"
-        onClick={() => handleQuickDialogOpenChange(true)}
-        className="fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 h-14 rounded-full px-5 shadow-lg md:hidden"
-      >
-        <Plus className="h-5 w-5" aria-hidden="true" />
-        <span>Gasto</span>
-      </Button>
-
-      <QuickExpenseDialog
-        open={quickDialogOpen}
-        onOpenChange={handleQuickDialogOpenChange}
-        defaultDate={todayIsoDate}
-      />
     </section>
   );
 }

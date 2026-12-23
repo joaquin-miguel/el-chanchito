@@ -30,13 +30,13 @@ import { PageTabPanel, PageTabs, type PageTabItem } from "@/shared/components/Pa
 import { Button } from "@/shared/components/ui/button";
 import { Input } from "@/shared/components/ui/input";
 import { Select } from "@/shared/components/ui/select";
+import { useSelectedMonth } from "@/shared/context/selected-month-context";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import { useUrlTab } from "@/shared/hooks/useUrlTab";
 import {
   formatDisplayDate,
   formatMonthLabel,
   formatYearMonthStartIso,
-  type YearMonth,
 } from "@/shared/lib/dates";
 import { formatCents, formatMoney, sumAmountsInCents, sumByCurrency } from "@/shared/lib/money";
 
@@ -54,8 +54,8 @@ type OpenMovementDialog = { kind: "expense" | "income"; locationKey: string };
 
 export function MovementsPage() {
   const { todayIsoDate, currentMonth: todayMonth } = useArtToday();
+  const { selectedMonth, setSelectedMonth } = useSelectedMonth();
   const location = useLocation();
-  const [selectedMonth, setSelectedMonth] = useState<YearMonth>(todayMonth);
   const [openDialog, setOpenDialog] = useState<OpenMovementDialog | null>(null);
   const { activeTab, setActiveTab } = useUrlTab({
     defaultTab: "expenses",
