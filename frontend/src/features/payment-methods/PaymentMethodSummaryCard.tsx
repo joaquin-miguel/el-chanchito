@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Banknote, CircleDashed, CreditCard, Landmark, Pencil } from "lucide-react";
+import { Banknote, CircleDashed, CreditCard, Pencil } from "lucide-react";
 
 import {
   formatStatementAmount,
@@ -15,14 +15,12 @@ import { cn } from "@/shared/lib/utils";
 const TYPE_ICON: Record<PaymentMethodType, typeof CreditCard> = {
   credito: CreditCard,
   debito: CreditCard,
-  transferencia: Landmark,
   efectivo: Banknote,
 };
 
 const TYPE_ICON_BADGE_CLASS: Record<PaymentMethodType, string> = {
   credito: "bg-primary text-primary-foreground",
   debito: "bg-accent text-accent-foreground",
-  transferencia: "bg-secondary text-secondary-foreground",
   efectivo: "bg-secondary text-secondary-foreground",
 };
 
