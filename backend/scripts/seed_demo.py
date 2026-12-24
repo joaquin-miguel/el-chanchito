@@ -293,7 +293,6 @@ def _build_payment_methods() -> tuple[DemoPaymentMethodRow, ...]:
         DemoPaymentMethodRow("Visa Galicia", "credito", "4821", 24, 5),
         DemoPaymentMethodRow("Mastercard BBVA", "credito", "9034", 18, 2),
         DemoPaymentMethodRow("Débito Santander", "debito", "1176", None, None),
-        DemoPaymentMethodRow("Transferencia bancaria", "transferencia", None, None, None),
         DemoPaymentMethodRow("Efectivo", "efectivo", None, None, None),
     )
 
@@ -315,7 +314,7 @@ def _build_fixed_expenses(current_month: date) -> tuple[DemoFixedExpenseRow, ...
             "ARS",
             m7,
             m3 - one_day,
-            "Transferencia bancaria",
+            "Débito Santander",
         ),
         DemoFixedExpenseRow(
             "Alquiler departamento",
@@ -324,7 +323,7 @@ def _build_fixed_expenses(current_month: date) -> tuple[DemoFixedExpenseRow, ...
             "ARS",
             m3,
             None,
-            "Transferencia bancaria",
+            "Débito Santander",
         ),
         DemoFixedExpenseRow(
             "Expensas",
@@ -333,7 +332,7 @@ def _build_fixed_expenses(current_month: date) -> tuple[DemoFixedExpenseRow, ...
             "ARS",
             m7,
             m1 - one_day,
-            "Transferencia bancaria",
+            "Débito Santander",
         ),
         DemoFixedExpenseRow(
             "Expensas",
@@ -342,7 +341,7 @@ def _build_fixed_expenses(current_month: date) -> tuple[DemoFixedExpenseRow, ...
             "ARS",
             m1,
             None,
-            "Transferencia bancaria",
+            "Débito Santander",
         ),
         DemoFixedExpenseRow(
             "Prepaga",
@@ -464,7 +463,7 @@ def _build_variable_expenses(
         (8, "Farmacia", "Salud", Decimal("27600.00"), "Visa Galicia"),
         (10, "Cena con amigos", "Salidas y ocio", Decimal("46500.00"), "Visa Galicia"),
         (12, "Supermercado quincenal", "Comida", Decimal("128500.00"), "Mastercard BBVA"),
-        (14, "Luz y gas", "Servicios", Decimal("54200.00"), "Transferencia bancaria"),
+        (14, "Luz y gas", "Servicios", Decimal("54200.00"), "Débito Santander"),
         (16, None, "Transporte", Decimal("16000.00"), "Efectivo"),
         (19, "Curso online / libros", "Educación", Decimal("38000.00"), "Mastercard BBVA"),
         (22, "Verdulería y carnicería", "Comida", Decimal("74800.00"), "Efectivo"),

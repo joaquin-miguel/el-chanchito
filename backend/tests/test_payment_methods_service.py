@@ -88,6 +88,14 @@ def test_create_payment_method_rejects_card_and_credit_only_metadata_on_incompat
             ultimos_digitos="9999",
         )
     assert cash_exc.value.code == "invalid_card_metadata"
+
+    with pytest.raises(ValidationDomainError) as removed_type_exc:
+        service.create_payment_method(
+            session,
+            nombre="Transferencia",
+            tipo="transferencia",
+        )
+    assert removed_type_exc.value.code == "invalid_payment_method_type"
     assert commits == []
 
 

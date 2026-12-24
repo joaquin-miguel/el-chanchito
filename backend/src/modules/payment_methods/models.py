@@ -15,12 +15,11 @@ LAST_DIGITS_LENGTH = 4
 MIN_BILLING_DAY = 1
 MAX_BILLING_DAY = 31
 
-PaymentMethodType = Literal["credito", "debito", "efectivo", "transferencia"]
+PaymentMethodType = Literal["credito", "debito", "efectivo"]
 VALID_PAYMENT_METHOD_TYPES: tuple[PaymentMethodType, ...] = (
     "credito",
     "debito",
     "efectivo",
-    "transferencia",
 )
 CARD_PAYMENT_METHOD_TYPES: tuple[PaymentMethodType, ...] = ("credito", "debito")
 
@@ -32,7 +31,7 @@ class PaymentMethod(Base):
     __table_args__ = (
         CheckConstraint("btrim(nombre) <> ''", name="nombre_not_blank"),
         CheckConstraint(
-            "tipo IN ('credito', 'debito', 'efectivo', 'transferencia')",
+            "tipo IN ('credito', 'debito', 'efectivo')",
             name="valid_tipo",
         ),
         CheckConstraint(

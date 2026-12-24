@@ -378,7 +378,7 @@ export function PaymentMethodFormDialog({
           <DialogDescription>
             {paymentMethod
               ? "Actualizá los datos de la tarjeta o medio sin alterar tus movimientos históricos."
-              : "Agregá tus tarjetas de crédito, débito, cuentas bancarias o efectivo."}
+              : "Agregá tus tarjetas de crédito, débito o efectivo."}
           </DialogDescription>
         </DialogHeader>
 

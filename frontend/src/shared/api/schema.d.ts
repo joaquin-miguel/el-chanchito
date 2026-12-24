@@ -1646,10 +1646,10 @@ export interface components {
             nombre: string;
             /**
              * Tipo
-             * @description Payment method type: credito, debito, efectivo, or transferencia.
+             * @description Payment method type: credito, debito, or efectivo.
              * @enum {string}
              */
-            tipo: "credito" | "debito" | "efectivo" | "transferencia";
+            tipo: "credito" | "debito" | "efectivo";
             /**
              * Ultimos Digitos
              * @description Optional 4-digit card suffix (allowed only for credito/debito).
@@ -1676,7 +1676,7 @@ export interface components {
             /** Nombre */
             nombre: string | null;
             /** Tipo */
-            tipo: ("credito" | "debito" | "efectivo" | "transferencia") | null;
+            tipo: ("credito" | "debito" | "efectivo") | null;
             /** Ultimos Digitos */
             ultimos_digitos: string | null;
             /** Gastos Fijos Ars */
@@ -1744,7 +1744,7 @@ export interface components {
              * Tipo
              * @enum {string}
              */
-            tipo: "credito" | "debito" | "efectivo" | "transferencia";
+            tipo: "credito" | "debito" | "efectivo";
             /** Ultimos Digitos */
             ultimos_digitos: string | null;
             /** Dia Cierre */
@@ -1767,7 +1767,7 @@ export interface components {
              * Tipo
              * @enum {string}
              */
-            tipo: "credito" | "debito" | "efectivo" | "transferencia";
+            tipo: "credito" | "debito" | "efectivo";
             /** Ultimos Digitos */
             ultimos_digitos: string | null;
             /** Dia Cierre */
@@ -1809,7 +1809,7 @@ export interface components {
             /** Nombre */
             nombre?: string | null;
             /** Tipo */
-            tipo?: ("credito" | "debito" | "efectivo" | "transferencia") | null;
+            tipo?: ("credito" | "debito" | "efectivo") | null;
             /** Ultimos Digitos */
             ultimos_digitos?: string | null;
             /** Dia Cierre */

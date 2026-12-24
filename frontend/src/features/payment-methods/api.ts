@@ -89,14 +89,12 @@ export function formatStatementAmount(
 export const PAYMENT_METHOD_TYPE_LABELS: Record<PaymentMethodType, string> = {
   credito: "Crédito",
   debito: "Débito",
-  transferencia: "Transferencia",
   efectivo: "Efectivo",
 };
 
 export const PAYMENT_METHOD_TYPE_OPTIONS: readonly { value: PaymentMethodType; label: string }[] = [
   { value: "credito", label: "Tarjeta de crédito" },
   { value: "debito", label: "Tarjeta de débito" },
-  { value: "transferencia", label: "Transferencia bancaria" },
   { value: "efectivo", label: "Efectivo" },
 ];
 

@@ -28,7 +28,7 @@ class PaymentMethodCreateRequest(BaseModel):
         description="Display name (unique case-insensitively, e.g. 'Visa Galicia').",
     )
     tipo: PaymentMethodType = Field(
-        description="Payment method type: credito, debito, efectivo, or transferencia.",
+        description="Payment method type: credito, debito, or efectivo.",
     )
     ultimos_digitos: str | None = Field(
         default=None,
