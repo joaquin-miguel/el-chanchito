@@ -17,6 +17,7 @@ import type {
   PaymentMethodsProjection,
 } from "@/features/payment-methods/api";
 import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
+import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardContent,
@@ -41,6 +42,13 @@ import {
 } from "@/shared/lib/money";
 import { cn } from "@/shared/lib/utils";
 
+export type ProjectionFilterMode = "credit" | "all";
+
+const SCOPE_MODE_OPTIONS = [
+  { value: "credit" as const, label: "Solo tarjetas" },
+  { value: "all" as const, label: "Todos" },
+] as const;
+
 const HORIZON_OPTIONS = [
   { value: 6, label: "6m" },
   { value: 12, label: "12m" },
@@ -53,9 +61,12 @@ interface PaymentMethodsProjectionCardProps {
   selectedMonthIso: string;
   filterLabel: string | null;
   isSingleScopeFiltered: boolean;
+  scopeMode: ProjectionFilterMode;
+  hasCommitmentsInAll: boolean;
   isLoading: boolean;
   isError: boolean;
   onChangeMonths: (months: number) => void;
+  onChangeScopeMode: (mode: ProjectionFilterMode) => void;
   onSelectMonth: (month: YearMonth) => void;
 }
 
@@ -117,10 +128,12 @@ function ProjectionTooltip({
   datum,
   rateLabel,
   showMethodBreakdown,
+  breakdownHeading,
 }: {
   datum: ProjectionDatum;
   rateLabel: string;
   showMethodBreakdown: boolean;
+  breakdownHeading: string;
 }) {
   const { raw } = datum;
   const visibleMethods = showMethodBreakdown ? raw.por_medio.slice(0, MAX_TOOLTIP_METHODS) : [];
@@ -160,7 +173,7 @@ function ProjectionTooltip({
 
       {visibleMethods.length > 0 && (
         <div className="mt-2 space-y-1 border-t border-border pt-2 tabular-nums">
-          <p className="text-[11px] font-medium text-muted-foreground">Por medio</p>
+          <p className="text-[11px] font-medium text-muted-foreground">{breakdownHeading}</p>
           {visibleMethods.map((entry) => (
             <div key={entry.medio_pago_id ?? "unassigned"} className="flex items-center justify-between gap-3 text-[11px]">
               <span className="truncate text-muted-foreground">{formatBreakdownName(entry)}</span>
@@ -192,12 +205,16 @@ export function PaymentMethodsProjectionCard({
   selectedMonthIso,
   filterLabel,
   isSingleScopeFiltered,
+  scopeMode,
+  hasCommitmentsInAll,
   isLoading,
   isError,
   onChangeMonths,
+  onChangeScopeMode,
   onSelectMonth,
 }: PaymentMethodsProjectionCardProps) {
   const rateLabel = projection ? REFERENCE_DOLLAR_LABELS[projection.dolar_referencia] : "MEP";
+  const isCreditOnlyMode = !isSingleScopeFiltered && scopeMode === "credit";
 
   const { chartData, totalArsCents, totalUsdCents, unvaluedUsdMonths, hasPlottedArs, isEmpty } =
     useMemo(() => {
@@ -241,21 +258,35 @@ export function PaymentMethodsProjectionCard({
       <CardHeader className="flex flex-col gap-3 space-y-0 pb-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="space-y-1">
           <CardTitle className="text-base">
-            Proyección de resúmenes futuros{filterLabel ? ` · ${filterLabel}` : ""}
+            {filterLabel
+              ? `Proyección de resúmenes futuros · ${filterLabel}`
+              : isCreditOnlyMode
+                ? "Proyección de resúmenes de tarjetas"
+                : "Proyección de compromisos futuros"}
           </CardTitle>
           <CardDescription>
-            Compromisos de gastos fijos vigentes y cuotas activas · Hacé clic en un mes para
-            inspeccionar sus tarjetas.
+            {isCreditOnlyMode
+              ? "Gastos fijos vigentes y cuotas activas en tarjetas de crédito · Hacé clic en un mes para inspeccionar tus tarjetas."
+              : "Compromisos de gastos fijos vigentes y cuotas activas · Hacé clic en un mes para inspeccionar."}
           </CardDescription>
         </div>
 
-        <SegmentedToggle
-          value={months}
-          options={HORIZON_OPTIONS}
-          ariaLabel="Horizonte de proyección"
-          className="self-start"
-          onChange={onChangeMonths}
-        />
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {!isSingleScopeFiltered && (
+            <SegmentedToggle
+              value={scopeMode}
+              options={SCOPE_MODE_OPTIONS}
+              ariaLabel="Alcance de proyección"
+              onChange={onChangeScopeMode}
+            />
+          )}
+          <SegmentedToggle
+            value={months}
+            options={HORIZON_OPTIONS}
+            ariaLabel="Horizonte de proyección"
+            onChange={onChangeMonths}
+          />
+        </div>
       </CardHeader>
 
       <CardContent>
@@ -269,13 +300,25 @@ export function PaymentMethodsProjectionCard({
             No se pudo cargar la proyección de resúmenes futuros.
           </p>
         ) : isEmpty ? (
-          <div className="flex h-56 flex-col items-center justify-center gap-2 text-center text-muted-foreground">
+          <div className="flex h-56 flex-col items-center justify-center gap-2.5 text-center text-muted-foreground">
             <CalendarRange className="h-8 w-8 opacity-40" aria-hidden="true" />
-            <p className="text-sm">
+            <p className="max-w-md text-sm">
               {filterLabel
                 ? `Sin gastos fijos ni cuotas proyectadas para ${filterLabel} en los próximos ${months} meses.`
-                : `Sin gastos fijos ni cuotas proyectadas en los próximos ${months} meses.`}
+                : isCreditOnlyMode
+                  ? `Sin gastos fijos ni cuotas proyectadas en tarjetas de crédito en los próximos ${months} meses.`
+                  : `Sin gastos fijos ni cuotas proyectadas en los próximos ${months} meses.`}
             </p>
+            {isCreditOnlyMode && hasCommitmentsInAll && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onChangeScopeMode("all")}
+              >
+                Ver todos los compromisos
+              </Button>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
@@ -360,6 +403,7 @@ export function PaymentMethodsProjectionCard({
                               datum={datum}
                               rateLabel={rateLabel}
                               showMethodBreakdown={!isSingleScopeFiltered}
+                              breakdownHeading={isCreditOnlyMode ? "Por tarjeta" : "Por medio"}
                             />
                           );
                         }}

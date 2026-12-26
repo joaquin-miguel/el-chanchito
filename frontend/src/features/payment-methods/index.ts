@@ -16,6 +16,7 @@ export {
   type ParsedPaymentMethodFilter,
   type PaymentMethod,
   type PaymentMethodCreate,
+  type PaymentMethodPreferredGroup,
   type PaymentMethodProjectionBreakdown,
   type PaymentMethodProjectionMonth,
   type PaymentMethodsProjection,

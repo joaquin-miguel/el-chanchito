@@ -237,6 +237,7 @@ export function QuickExpenseForm({
             value={effectiveSelectedPaymentMethodId}
             onChange={setSelectedPaymentMethodId}
             paymentMethods={activePaymentMethods}
+            preferredGroup="non-credit"
             disabled={isSubmitting}
           />
         )}
