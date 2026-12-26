@@ -5,6 +5,8 @@ import {
   BarChart3,
   ChevronRight,
   CreditCard,
+  Eye,
+  EyeOff,
   Loader2,
   PiggyBank,
   Receipt,
@@ -41,12 +43,39 @@ import {
 } from "@/shared/components/ui/card";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import { formatDisplayDate, formatMonthLabel, formatShortDisplayDate } from "@/shared/lib/dates";
-import { formatCents, formatMoney, formatRate, parseAmountToCents } from "@/shared/lib/money";
+import {
+  formatCents,
+  formatMoney,
+  formatRate,
+  parseAmountToCents,
+  type CurrencyCode,
+} from "@/shared/lib/money";
 import { getCardsTabPath } from "@/shared/lib/routes";
 import { cn } from "@/shared/lib/utils";
 
 const RECENT_EXPENSES_LIMIT = 8;
 const ACTIVE_INSTALLMENTS_LIMIT = 8;
+const KPI_PRIVACY_STORAGE_KEY = "el-chanchito:dashboard-kpi-privacy";
+const MASKED_AMOUNT: Record<CurrencyCode, string> = {
+  ARS: "$ •••••",
+  USD: "US$ •••••",
+};
+
+function readStoredKpiPrivacy(): boolean {
+  try {
+    return window.localStorage.getItem(KPI_PRIVACY_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function formatKpiCents(cents: bigint, currency: CurrencyCode, masked: boolean): string {
+  return masked ? MASKED_AMOUNT[currency] : formatCents(cents, currency);
+}
+
+function formatKpiMoney(amount: string, currency: CurrencyCode, masked: boolean): string {
+  return masked ? MASKED_AMOUNT[currency] : formatMoney(amount, currency);
+}
 
 // Load row-detail dialogs on demand so initial `/` PWA entry stays lean.
 const ExpenseFormDialog = lazy(() =>
@@ -201,6 +230,7 @@ function buildConsolidatedCard(
   amountUsd: string,
   rate: string | null,
   defaultHint: string,
+  masked: boolean,
 ): KpiDisplay {
   const arsCents = parseAmountToCents(amountArs);
   const usdCents = parseAmountToCents(amountUsd);
@@ -208,21 +238,24 @@ function buildConsolidatedCard(
   if (rate !== null) {
     const consolidatedCents = toConsolidatedArsCents(amountArs, amountUsd, rate);
     return {
-      value: formatCents(consolidatedCents, "ARS"),
-      hint: usdCents > 0n ? `Incluye ${formatCents(usdCents, "USD")}` : defaultHint,
+      value: formatKpiCents(consolidatedCents, "ARS", masked),
+      hint: usdCents > 0n ? `Incluye ${formatKpiCents(usdCents, "USD", masked)}` : defaultHint,
     };
   }
   if (arsCents === 0n && usdCents > 0n) {
-    return { value: formatMoney(amountUsd, "USD"), hint: "Solo en USD" };
+    return { value: formatKpiMoney(amountUsd, "USD", masked), hint: "Solo en USD" };
   }
   if (usdCents > 0n) {
-    return { value: formatMoney(amountArs, "ARS"), hint: `+ ${formatMoney(amountUsd, "USD")}` };
+    return {
+      value: formatKpiMoney(amountArs, "ARS", masked),
+      hint: `+ ${formatKpiMoney(amountUsd, "USD", masked)}`,
+    };
   }
-  return { value: formatMoney(amountArs, "ARS"), hint: defaultHint };
+  return { value: formatKpiMoney(amountArs, "ARS", masked), hint: defaultHint };
 }
 
 /** Combine fixed expenses + active installments strictly in `bigint` cents. */
-function buildFixedPlusInstallmentsCard(summary: MonthlySummary): KpiDisplay {
+function buildFixedPlusInstallmentsCard(summary: MonthlySummary, masked: boolean): KpiDisplay {
   const fixedArsCents = parseAmountToCents(summary.gastos_fijos_ars);
   const fixedUsdCents = parseAmountToCents(summary.gastos_fijos_usd);
   const installmentsArsCents = parseAmountToCents(summary.cuotas_ars);
@@ -244,22 +277,25 @@ function buildFixedPlusInstallmentsCard(summary: MonthlySummary): KpiDisplay {
       summary.cotizacion_usd,
     );
     return {
-      value: formatCents(totalCommittedCents, "ARS"),
-      hint: `Fijos ${formatCents(fixedEqCents, "ARS")} · Cuotas ${formatCents(installmentsEqCents, "ARS")}`,
+      value: formatKpiCents(totalCommittedCents, "ARS", masked),
+      hint: `Fijos ${formatKpiCents(fixedEqCents, "ARS", masked)} · Cuotas ${formatKpiCents(installmentsEqCents, "ARS", masked)}`,
     };
   }
 
   const totalArsCents = fixedArsCents + installmentsArsCents;
   const totalUsdCents = fixedUsdCents + installmentsUsdCents;
   if (totalArsCents === 0n && totalUsdCents > 0n) {
-    return { value: formatCents(totalUsdCents, "USD"), hint: "Solo en USD" };
+    return { value: formatKpiCents(totalUsdCents, "USD", masked), hint: "Solo en USD" };
   }
   if (totalUsdCents > 0n) {
-    return { value: formatCents(totalArsCents, "ARS"), hint: `+ ${formatCents(totalUsdCents, "USD")}` };
+    return {
+      value: formatKpiCents(totalArsCents, "ARS", masked),
+      hint: `+ ${formatKpiCents(totalUsdCents, "USD", masked)}`,
+    };
   }
   return {
-    value: formatCents(totalArsCents, "ARS"),
-    hint: `Fijos ${formatCents(fixedArsCents, "ARS")} · Cuotas ${formatCents(installmentsArsCents, "ARS")}`,
+    value: formatKpiCents(totalArsCents, "ARS", masked),
+    hint: `Fijos ${formatKpiCents(fixedArsCents, "ARS", masked)} · Cuotas ${formatKpiCents(installmentsArsCents, "ARS", masked)}`,
   };
 }
 
@@ -330,9 +366,20 @@ function DashboardFeedCard({
 export function DashboardPage() {
   const { currentMonth } = useArtToday();
   const monthLabel = formatMonthLabel(currentMonth);
+  const [isKpiPrivate, setIsKpiPrivate] = useState<boolean>(readStoredKpiPrivacy);
   const [editingExpense, setEditingExpense] = useState<VariableExpense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<VariableExpense | null>(null);
   const [scheduleTarget, setScheduleTarget] = useState<Installment | null>(null);
+
+  function handleToggleKpiPrivacy(): void {
+    const next = !isKpiPrivate;
+    setIsKpiPrivate(next);
+    try {
+      window.localStorage.setItem(KPI_PRIVACY_STORAGE_KEY, next ? "1" : "0");
+    } catch {
+      // Ignore storage errors (e.g. restricted private mode); in-memory state still toggles.
+    }
+  }
 
   const summaryQuery = useAnalyticsSummaryQuery(currentMonth);
   const budgetStatusQuery = useBudgetStatusQuery(currentMonth);
@@ -371,9 +418,12 @@ export function DashboardPage() {
         summary.ingresos_usd,
         summary.cotizacion_usd,
         "Ingresos del mes",
+        isKpiPrivate,
       )
     : null;
-  const fixedExpenseDisplay = summary ? buildFixedPlusInstallmentsCard(summary) : null;
+  const fixedExpenseDisplay = summary
+    ? buildFixedPlusInstallmentsCard(summary, isKpiPrivate)
+    : null;
   const variableExpenseHint = expensesQuery.isLoading
     ? "Cargando…"
     : expensesQuery.isError
@@ -389,10 +439,10 @@ export function DashboardPage() {
   const surplusArsAmount = summary ? (summary.sobrante_ars_eq ?? summary.sobrante_ars) : null;
   const surplusHint = summary
     ? summary.sobrante_usd_eq !== null
-      ? `≈ ${formatMoney(summary.sobrante_usd_eq, "USD")} (${REFERENCE_DOLLAR_LABELS[summary.dolar_referencia]})`
+      ? `≈ ${formatKpiMoney(summary.sobrante_usd_eq, "USD", isKpiPrivate)} (${REFERENCE_DOLLAR_LABELS[summary.dolar_referencia]})`
       : parseAmountToCents(summary.sobrante_usd) !== 0n
-        ? `USD nativo: ${formatMoney(summary.sobrante_usd, "USD")}`
-        : `Egresos totales: ${formatMoney(summary.total_egresos_ars, "ARS")}`
+        ? `USD nativo: ${formatKpiMoney(summary.sobrante_usd, "USD", isKpiPrivate)}`
+        : `Egresos totales: ${formatKpiMoney(summary.total_egresos_ars, "ARS", isKpiPrivate)}`
     : "Calculando…";
 
   const recentExpenses = expenses.slice(0, RECENT_EXPENSES_LIMIT);
@@ -422,12 +472,32 @@ export function DashboardPage() {
           </p>
         </div>
 
-        <Button variant="outline" asChild>
-          <Link to="/analytics">
-            <BarChart3 className="h-4 w-4" aria-hidden="true" />
-            Ver análisis
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-pressed={isKpiPrivate}
+            aria-label="Ocultar montos de los KPIs"
+            title={isKpiPrivate ? "Mostrar montos de los KPIs" : "Ocultar montos de los KPIs"}
+            onClick={handleToggleKpiPrivacy}
+            className={cn(
+              isKpiPrivate && "border-ring/40 bg-accent text-accent-foreground hover:bg-accent/80",
+            )}
+          >
+            {isKpiPrivate ? (
+              <EyeOff className="h-4 w-4" aria-hidden="true" />
+            ) : (
+              <Eye className="h-4 w-4" aria-hidden="true" />
+            )}
+          </Button>
+          <Button variant="outline" asChild>
+            <Link to="/analytics">
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+              Ver análisis
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {summaryQuery.isError && (
@@ -449,6 +519,7 @@ export function DashboardPage() {
           value={kpiUnavailable || !incomeDisplay ? "—" : incomeDisplay.value}
           hint={summaryQuery.isError ? "Error al cargar" : (incomeDisplay?.hint ?? "Cargando…")}
           icon={TrendingUp}
+          masked={!kpiUnavailable && Boolean(incomeDisplay) && isKpiPrivate}
           valueClassName={kpiUnavailable ? "text-muted-foreground" : "text-income"}
         />
         <KpiCard
@@ -458,6 +529,7 @@ export function DashboardPage() {
             summaryQuery.isError ? "Error al cargar" : (fixedExpenseDisplay?.hint ?? "Cargando…")
           }
           icon={Repeat}
+          masked={!kpiUnavailable && Boolean(fixedExpenseDisplay) && isKpiPrivate}
           badge={!kpiUnavailable ? (thresholds?.fixedBadge ?? undefined) : undefined}
           badgeTitle={!kpiUnavailable ? (thresholds?.fixedTitle ?? undefined) : undefined}
           badgeClassName={
@@ -478,9 +550,12 @@ export function DashboardPage() {
         />
         <KpiCard
           label="Gasto variable"
-          value={kpiUnavailable ? "—" : formatMoney(summary.gastos_variables_ars, "ARS")}
+          value={
+            kpiUnavailable ? "—" : formatKpiMoney(summary.gastos_variables_ars, "ARS", isKpiPrivate)
+          }
           hint={summaryQuery.isError ? "Error al cargar" : variableExpenseHint}
           icon={Receipt}
+          masked={!kpiUnavailable && isKpiPrivate}
           badge={!kpiUnavailable ? (thresholds?.variableBadge ?? undefined) : undefined}
           badgeTitle={!kpiUnavailable ? (thresholds?.variableTitle ?? undefined) : undefined}
           badgeClassName={
@@ -501,9 +576,14 @@ export function DashboardPage() {
         />
         <KpiCard
           label="Sobrante / Ahorro"
-          value={kpiUnavailable || !surplusArsAmount ? "—" : formatMoney(surplusArsAmount, "ARS")}
+          value={
+            kpiUnavailable || !surplusArsAmount
+              ? "—"
+              : formatKpiMoney(surplusArsAmount, "ARS", isKpiPrivate)
+          }
           hint={summaryQuery.isError ? "Datos incompletos" : surplusHint}
           icon={PiggyBank}
+          masked={!kpiUnavailable && Boolean(surplusArsAmount) && isKpiPrivate}
           badge={!kpiUnavailable ? (thresholds?.savingsBadge ?? undefined) : undefined}
           badgeTitle={!kpiUnavailable ? (thresholds?.savingsTitle ?? undefined) : undefined}
           badgeClassName={

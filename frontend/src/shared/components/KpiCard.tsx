@@ -12,6 +12,7 @@ interface KpiCardProps {
   badge?: string;
   badgeClassName?: string;
   badgeTitle?: string;
+  masked?: boolean;
   className?: string;
 }
 
@@ -24,6 +25,7 @@ export function KpiCard({
   badge,
   badgeClassName,
   badgeTitle,
+  masked = false,
   className,
 }: KpiCardProps) {
   return (
@@ -53,13 +55,20 @@ export function KpiCard({
           </div>
         </div>
         <p
-          title={value}
+          title={masked ? undefined : value}
           className={cn(
             "truncate text-[15px] font-semibold tracking-tight tabular-nums text-foreground sm:text-xl",
             valueClassName,
           )}
         >
-          {value}
+          {masked ? (
+            <>
+              <span aria-hidden="true">{value}</span>
+              <span className="sr-only">Monto oculto</span>
+            </>
+          ) : (
+            value
+          )}
         </p>
         <p className="truncate text-xs text-muted-foreground">{hint}</p>
       </CardContent>
