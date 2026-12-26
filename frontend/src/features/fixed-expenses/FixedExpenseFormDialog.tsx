@@ -303,6 +303,7 @@ function FixedExpenseFormFields({
           onChange={setSelectedPaymentMethodId}
           paymentMethods={paymentMethods}
           currentPaymentMethodId={fixedExpense?.medio_pago_id}
+          preferredGroup="credit"
           disabled={isSubmitting}
           isLoading={isLoadingPaymentMethods}
         />

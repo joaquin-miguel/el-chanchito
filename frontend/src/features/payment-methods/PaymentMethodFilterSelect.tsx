@@ -1,5 +1,6 @@
 import {
   formatPaymentMethodOptionLabel,
+  partitionPaymentMethodsByCredit,
   UNASSIGNED_PAYMENT_METHOD_FILTER,
   type PaymentMethod,
 } from "@/features/payment-methods/api";
@@ -20,6 +21,9 @@ export function PaymentMethodFilterSelect({
   paymentMethods,
   className,
 }: PaymentMethodFilterSelectProps) {
+  const { credit, other } = partitionPaymentMethodsByCredit(paymentMethods);
+  const showGroups = credit.length > 0 && other.length > 0;
+
   return (
     <Select
       aria-label="Filtrar por medio de pago"
@@ -29,11 +33,30 @@ export function PaymentMethodFilterSelect({
     >
       <option value="">Todos los medios</option>
       <option value={UNASSIGNED_PAYMENT_METHOD_FILTER}>Sin medio asignado</option>
-      {paymentMethods.map((method) => (
-        <option key={method.id_medio_pago} value={method.id_medio_pago}>
-          {formatPaymentMethodOptionLabel(method)}
-        </option>
-      ))}
+      {showGroups ? (
+        <>
+          <optgroup label="Tarjetas de crédito">
+            {credit.map((method) => (
+              <option key={method.id_medio_pago} value={method.id_medio_pago}>
+                {formatPaymentMethodOptionLabel(method)}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Débito y efectivo">
+            {other.map((method) => (
+              <option key={method.id_medio_pago} value={method.id_medio_pago}>
+                {formatPaymentMethodOptionLabel(method)}
+              </option>
+            ))}
+          </optgroup>
+        </>
+      ) : (
+        paymentMethods.map((method) => (
+          <option key={method.id_medio_pago} value={method.id_medio_pago}>
+            {formatPaymentMethodOptionLabel(method)}
+          </option>
+        ))
+      )}
     </Select>
   );
 }

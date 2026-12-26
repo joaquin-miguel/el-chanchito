@@ -345,6 +345,7 @@ function InstallmentFormFields({
         onChange={(value) => updateField("paymentMethodId", value)}
         paymentMethods={paymentMethods}
         currentPaymentMethodId={installment?.medio_pago_id}
+        preferredGroup="credit"
         disabled={isSubmitting}
         isLoading={isLoadingPaymentMethods}
       />

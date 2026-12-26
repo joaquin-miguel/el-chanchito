@@ -11,8 +11,10 @@ import {
   type InstallmentsFilterState,
   type InstallmentsProjectionTarget,
 } from "@/features/installments/InstallmentsPanel";
+import { UNASSIGNED_PAYMENT_METHOD_FILTER } from "@/features/payment-methods";
 import {
   PaymentMethodsPanel,
+  type ProjectionFilterMode,
   type ProjectionScope,
 } from "@/features/payment-methods/PaymentMethodsPanel";
 import { MonthSelector } from "@/shared/components/MonthSelector";
@@ -89,6 +91,7 @@ export function CardsAndFixedPage() {
       : selectedMonth,
   );
   const [projectionMonths, setProjectionMonths] = useState<number>(DEFAULT_PROJECTION_MONTHS);
+  const [projectionScopeMode, setProjectionScopeMode] = useState<ProjectionFilterMode>("credit");
   const [selectedScope, setSelectedScope] = useState<ProjectionScope>({ kind: "all" });
   const [fixedFilters, setFixedFilters] = useState<FixedExpensesFilterState>(INITIAL_FIXED_FILTERS);
   const [installmentsFilters, setInstallmentsFilters] = useState<InstallmentsFilterState>(
@@ -154,6 +157,16 @@ export function CardsAndFixedPage() {
     setActiveTab("cards");
   }
 
+  function handleInspectUnassignedInstallments(): void {
+    setInstallmentsFilters({
+      viewMode: "active",
+      categoryFilter: "",
+      paymentMethodFilter: UNASSIGNED_PAYMENT_METHOD_FILTER,
+      searchTerm: "",
+    });
+    setActiveTab("installments");
+  }
+
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -196,10 +209,13 @@ export function CardsAndFixedPage() {
             selectedMonth={selectedMonth}
             projectionStartMonth={effectiveProjectionStartMonth}
             projectionMonths={projectionMonths}
+            projectionScopeMode={projectionScopeMode}
             selectedScope={selectedScope}
             onSelectMonthFromProjection={setSelectedMonth}
             onChangeProjectionMonths={handleChangeProjectionMonths}
+            onChangeProjectionScopeMode={setProjectionScopeMode}
             onChangeScope={setSelectedScope}
+            onInspectUnassignedInstallments={handleInspectUnassignedInstallments}
             createDialogOpen={isCreateDialogOpen}
             onCreateDialogOpenChange={handleCreateDialogOpenChange}
           />

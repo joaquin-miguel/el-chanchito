@@ -226,6 +226,7 @@ function ExpenseFormFields({
         onChange={setSelectedPaymentMethodId}
         paymentMethods={paymentMethods}
         currentPaymentMethodId={expense?.medio_pago_id}
+        preferredGroup="non-credit"
         disabled={isSubmitting}
         isLoading={isLoadingPaymentMethods}
       />
