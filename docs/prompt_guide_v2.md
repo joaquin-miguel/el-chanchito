@@ -189,7 +189,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [x] **(UX/UI · armonía visual y KPIs móvil)** Migrar tabs de `Movimientos` a `PageTabs` underline, unificar CTAs primarios en carbón (terracota solo para alertas/excesos), reducir card-itis en `Viajes` y barras de filtros, y calibrar `KpiCard` 2×2 en móvil ARS (manteniendo `Análisis` compacto en una sola pantalla desktop).
 - [x] **(UX/UI · carga rápida global, `+` central móvil, mes compartido y scroll-to-top)** Promover carga rápida a modal global `Gasto | Ingreso` accesible desde la sidebar y botón central `+` en barra inferior móvil (`Inicio · Movs. · [ + ] · Tarjetas · Análisis`), persistir el mes seleccionado en sesión entre vistas de consulta y resetear scroll al cambiar de ruta.
 - [x] **(UX/UI · toasts de confirmación e `Inicio` interactivo)** Incorporar toasts livianos (`sonner`) al crear/editar/borrar/guardar preferencias y hacer clicables las listas de `Inicio` (editar/eliminar gastos recientes y abrir cronograma de cuotas activas).
-- [ ] **(Modo privacidad · "ojito")** *(Último escalón)* Agregar toggle en Inicio/Movimientos para ocultar montos al abrir la app en público.
+- [x] **(Modo privacidad · "ojito")** *(Último escalón)* Agregar toggle en Inicio para ocultar los montos de los 4 KPIs principales (persistido en `localStorage`) al abrir la app en público.
 
 #### Bot de Telegram
 - [ ] **(Mensajes de Telegram)** Revisar y mejorar la redacción, tono y formato de las respuestas del bot.
