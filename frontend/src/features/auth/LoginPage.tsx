@@ -11,7 +11,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
@@ -123,7 +122,6 @@ export function LoginPage() {
         <Card>
           <CardHeader>
             <CardTitle>Iniciar sesión</CardTitle>
-            <CardDescription>Ingresá con tu cuenta personal para acceder.</CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -192,9 +190,9 @@ export function LoginPage() {
             <div className="flex items-start gap-2.5">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
               <div className="space-y-1">
-                <p className="font-medium text-foreground">Acceso a la instancia Demo</p>
+                <p className="font-medium text-foreground">Instancia Demo</p>
                 <p className="text-xs text-muted-foreground">
-                  Explorá la app con 8 meses de datos sintéticos usando estas credenciales públicas:
+                  Credenciales públicas con datos de ejemplo:
                 </p>
               </div>
             </div>
@@ -229,13 +227,11 @@ export function LoginPage() {
           </div>
         )}
 
-        <p className="min-h-4 text-center text-xs text-muted-foreground">
-          {demoHint
-            ? activeDemoCredentials
-              ? "Instancia de demostración con datos sintéticos"
-              : "Instancia privada de uso personal"
-            : null}
-        </p>
+        {!isDemoInstance && (
+          <p className="min-h-4 text-center text-xs text-muted-foreground">
+            {demoHint ? "Instancia privada de uso personal" : null}
+          </p>
+        )}
       </div>
       {isDemoInstance && (
         <DemoFooter className="mt-6 w-full max-w-sm border-t border-border/70 pt-4" />

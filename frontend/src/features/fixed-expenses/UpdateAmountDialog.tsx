@@ -339,10 +339,9 @@ export function UpdateAmountDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Actualizar monto (nueva vigencia)</DialogTitle>
+          <DialogTitle>Actualizar monto</DialogTitle>
           <DialogDescription>
-            Conserva el monto anterior para el histórico y abre una nueva vigencia sin
-            solapamientos.
+            Cierra la vigencia actual y abre una nueva sin pisar el historial.
           </DialogDescription>
         </DialogHeader>
 

@@ -200,9 +200,7 @@ export function TripFormDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{trip ? "Editar viaje" : "Nuevo viaje"}</DialogTitle>
-          <DialogDescription>
-            Planificación aislada del gasto mensual, con cálculo automático de ahorro.
-          </DialogDescription>
+          {!trip && <DialogDescription>No afecta tus egresos mensuales.</DialogDescription>}
         </DialogHeader>
         {open && (
           <TripForm

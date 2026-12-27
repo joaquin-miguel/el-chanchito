@@ -157,7 +157,7 @@ export function CategoryExpensesChartCard({
   return (
     <ChartCard
       title="Gastos por categoría"
-      description={`${periodLabel} · Hacé clic en una categoría para filtrar el tablero.`}
+      description={`${periodLabel} · Clic para filtrar.`}
       headerControl={
         <SegmentedToggle
           value={scope}

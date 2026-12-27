@@ -259,16 +259,12 @@ export function PaymentMethodsProjectionCard({
         <div className="space-y-1">
           <CardTitle className="text-base">
             {filterLabel
-              ? `Proyección de resúmenes futuros · ${filterLabel}`
+              ? `Proyección · ${filterLabel}`
               : isCreditOnlyMode
-                ? "Proyección de resúmenes de tarjetas"
-                : "Proyección de compromisos futuros"}
+                ? "Proyección de tarjetas"
+                : "Proyección de compromisos"}
           </CardTitle>
-          <CardDescription>
-            {isCreditOnlyMode
-              ? "Gastos fijos vigentes y cuotas activas en tarjetas de crédito · Hacé clic en un mes para inspeccionar tus tarjetas."
-              : "Compromisos de gastos fijos vigentes y cuotas activas · Hacé clic en un mes para inspeccionar."}
-          </CardDescription>
+          <CardDescription>Fijos y cuotas · Clic en un mes para verlo.</CardDescription>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 self-start">

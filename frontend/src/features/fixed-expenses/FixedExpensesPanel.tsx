@@ -275,7 +275,7 @@ export function FixedExpensesPanel({
         {showAllVersions && (
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <CalendarClock className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden="true" />
-            <span>Mostrando activas, programadas y dadas de baja (sin filtro de mes).</span>
+            <span>Sin filtro de mes: activas, programadas y finalizadas.</span>
           </div>
         )}
       </div>

@@ -326,7 +326,7 @@ export function PaymentMethodsPanel({
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <KpiCard
-          label={`Total en tarjetas (${monthLabel})`}
+          label="Total en tarjetas"
           value={summaryQuery.isError || !kpis ? "—" : kpis.totalValue}
           hint={summaryQuery.isError ? "Error al cargar" : (kpis?.totalHint ?? "Cargando…")}
           icon={CreditCard}
@@ -425,13 +425,13 @@ export function PaymentMethodsPanel({
               <span className="text-xs text-muted-foreground">
                 {summary.cotizacion_usd
                   ? `· ${rateLabel} ${formatRate(summary.cotizacion_usd)}`
-                  : "· Sin cotización USD registrada"}
+                  : "· Sin cotización USD"}
               </span>
             )}
           </div>
           {summary && creditItems.length > 0 && (
             <p className="text-xs text-muted-foreground">
-              Hacé clic en una tarjeta para filtrar la proyección futura.
+              Clic en una tarjeta para filtrar la proyección.
             </p>
           )}
         </div>
@@ -453,12 +453,12 @@ export function PaymentMethodsPanel({
                 />
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-foreground">
-                    No hay tarjetas de crédito activas en este mes
+                    Sin tarjetas de crédito activas
                   </p>
                   <p className="max-w-md text-xs text-muted-foreground">
                     {hasInactiveCreditCards
-                      ? "Agregá una tarjeta de crédito nueva o reactivá una desactivada más abajo para seguir tus resúmenes y cuotas."
-                      : "Agregá tus tarjetas de crédito para seguir cuánto viene en cada resumen y proyectar tus vencimientos."}
+                      ? "Agregá una nueva o reactivá una desactivada abajo."
+                      : "Agregá una tarjeta para ver su resumen y proyección."}
                   </p>
                 </div>
                 <Button type="button" size="sm" onClick={() => onCreateDialogOpenChange(true)}>

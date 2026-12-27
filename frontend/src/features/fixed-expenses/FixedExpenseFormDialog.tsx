@@ -25,7 +25,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -400,11 +399,6 @@ export function FixedExpenseFormDialog({
           <DialogTitle>
             {fixedExpense ? "Editar gasto fijo" : "Nuevo gasto fijo"}
           </DialogTitle>
-          <DialogDescription>
-            {fixedExpense
-              ? "Corregí datos o definí una fecha de baja para esta vigencia."
-              : "Registrá un gasto mensual recurrente en ARS o USD con su fecha de vigencia."}
-          </DialogDescription>
         </DialogHeader>
 
         {open && (

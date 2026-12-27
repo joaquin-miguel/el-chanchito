@@ -9,7 +9,6 @@ import type { PaymentMethod } from "@/features/payment-methods";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
@@ -51,9 +50,6 @@ export function InstallmentFormDialog({
           <DialogTitle>
             {installment ? "Editar compra en cuotas" : "Nueva compra en cuotas"}
           </DialogTitle>
-          <DialogDescription>
-            El cronograma al centavo se calcula al vuelo según tus términos.
-          </DialogDescription>
         </DialogHeader>
 
         {open && (

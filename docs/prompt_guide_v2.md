@@ -190,7 +190,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [x] **(UX/UI · carga rápida global, `+` central móvil, mes compartido y scroll-to-top)** Promover carga rápida a modal global `Gasto | Ingreso` accesible desde la sidebar y botón central `+` en barra inferior móvil (`Inicio · Movs. · [ + ] · Tarjetas · Análisis`), persistir el mes seleccionado en sesión entre vistas de consulta y resetear scroll al cambiar de ruta.
 - [x] **(UX/UI · toasts de confirmación e `Inicio` interactivo)** Incorporar toasts livianos (`sonner`) al crear/editar/borrar/guardar preferencias y hacer clicables las listas de `Inicio` (editar/eliminar gastos recientes y abrir cronograma de cuotas activas).
 - [x] **(Modo privacidad · "ojito")** *(Último escalón)* Agregar toggle en Inicio para ocultar los montos de los 4 KPIs principales (persistido en `localStorage`) al abrir la app en público.
-- [ ] **(Auditoría de copy · títulos y subtítulos)** Revisar los textos, subtítulos y descripciones de toda la aplicación para distinguir cuáles realmente aportan contexto útil y cuáles son relleno visual que conviene simplificar o eliminar.
+- [x] **(Auditoría de copy · títulos y subtítulos)** Revisar los textos, subtítulos y descripciones de toda la aplicación para distinguir cuáles realmente aportan contexto útil y cuáles son relleno visual que conviene simplificar o eliminar.
 
 #### Bot de Telegram
 - [ ] **(Mensajes de Telegram)** Revisar y mejorar la redacción, tono y formato de las respuestas del bot.

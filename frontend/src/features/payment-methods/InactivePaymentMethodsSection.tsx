@@ -62,10 +62,7 @@ export function InactivePaymentMethodsSection({
         onClick={() => setIsExpanded((prev) => !prev)}
         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9"
       >
-        <span>
-          Medios desactivados ({inactiveMethods.length}) — ocultos en nuevas cargas, visibles en el
-          historial
-        </span>
+        <span>Medios desactivados ({inactiveMethods.length})</span>
         <ChevronDown
           className={cn("h-4 w-4 shrink-0 transition-transform", isExpanded && "rotate-180")}
           aria-hidden="true"

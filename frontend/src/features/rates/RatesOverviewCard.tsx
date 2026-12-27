@@ -11,7 +11,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
@@ -35,11 +34,8 @@ export function RatesOverviewCard() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3">
-        <div>
-          <CardTitle className="text-base">Cotizaciones USD</CardTitle>
-          <CardDescription>Caché de 5 min, snapshot diario y fallback automático.</CardDescription>
-        </div>
+      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
+        <CardTitle className="text-base">Cotizaciones USD</CardTitle>
         <Button
           type="button"
           variant="outline"

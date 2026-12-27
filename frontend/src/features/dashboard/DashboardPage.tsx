@@ -30,6 +30,7 @@ import {
   formatMaskedMoney,
   formatSharePercent,
   resolveDashboardFlow,
+  type DashboardThresholdStatus,
   type ResolvedDashboardFlow,
 } from "@/features/dashboard/summary-flow";
 import { useInstallmentsQuery, type Installment } from "@/features/installments";
@@ -45,7 +46,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
@@ -87,19 +87,6 @@ const ConfirmDeleteDialog = lazy(() =>
 interface KpiDisplay {
   value: string;
   hint: string;
-}
-
-interface DashboardThresholdStatus {
-  fixedBadge: string | null;
-  fixedTitle: string | null;
-  variableBadge: string | null;
-  variableTitle: string | null;
-  savingsBadge: string | null;
-  savingsTitle: string | null;
-  fixedExceeded: boolean;
-  variableExceeded: boolean;
-  savingsMetGoal: boolean;
-  savingsNegative: boolean;
 }
 
 /** Evaluate user-configured % thresholds strictly in `bigint` cents (zero floating-point). */
@@ -243,7 +230,6 @@ function buildFixedPlusInstallmentsCard(
 
 interface DashboardFeedCardProps {
   title: string;
-  description: string;
   linkTo: string;
   linkLabel: string;
   isLoading: boolean;
@@ -258,7 +244,6 @@ interface DashboardFeedCardProps {
 
 function DashboardFeedCard({
   title,
-  description,
   linkTo,
   linkLabel,
   isLoading,
@@ -273,10 +258,7 @@ function DashboardFeedCard({
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0">
-        <div>
-          <CardTitle className="text-base">{title}</CardTitle>
-          <CardDescription>{description}</CardDescription>
-        </div>
+        <CardTitle className="text-base">{title}</CardTitle>
         <Button variant="ghost" size="sm" asChild>
           <Link to={linkTo}>
             {linkLabel}
@@ -413,11 +395,10 @@ export function DashboardPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Inicio</h1>
           <p className="text-sm text-muted-foreground">
-            Resumen en vivo de {monthLabel}
+            {monthLabel}
             {summary?.cotizacion_usd
               ? ` · ${REFERENCE_DOLLAR_LABELS[summary.dolar_referencia]} ${formatRate(summary.cotizacion_usd)}`
               : ""}
-            .
           </p>
         </div>
 
@@ -427,12 +408,8 @@ export function DashboardPage() {
             variant="outline"
             size="icon"
             aria-pressed={isKpiPrivate}
-            aria-label="Ocultar montos de KPIs y barras"
-            title={
-              isKpiPrivate
-                ? "Mostrar montos de KPIs y barras"
-                : "Ocultar montos de KPIs y barras"
-            }
+            aria-label="Ocultar montos de KPIs"
+            title={isKpiPrivate ? "Mostrar montos de KPIs" : "Ocultar montos de KPIs"}
             onClick={handleToggleKpiPrivacy}
             className={cn(
               isKpiPrivate && "border-ring/40 bg-accent text-accent-foreground hover:bg-accent/80",
@@ -484,11 +461,6 @@ export function DashboardPage() {
             }
             icon={Repeat}
             masked={!kpiUnavailable && Boolean(fixedExpenseDisplay) && isKpiPrivate}
-            badge={!kpiUnavailable ? (thresholds?.fixedBadge ?? undefined) : undefined}
-            badgeTitle={!kpiUnavailable ? (thresholds?.fixedTitle ?? undefined) : undefined}
-            badgeClassName={
-              thresholds?.fixedExceeded ? "bg-expense/15 text-expense" : undefined
-            }
             valueClassName={
               kpiUnavailable
                 ? "text-muted-foreground"
@@ -512,11 +484,6 @@ export function DashboardPage() {
             hint={summaryQuery.isError ? "Error al cargar" : variableExpenseHint}
             icon={Receipt}
             masked={!kpiUnavailable && isKpiPrivate}
-            badge={!kpiUnavailable ? (thresholds?.variableBadge ?? undefined) : undefined}
-            badgeTitle={!kpiUnavailable ? (thresholds?.variableTitle ?? undefined) : undefined}
-            badgeClassName={
-              thresholds?.variableExceeded ? "bg-expense/15 text-expense" : undefined
-            }
             valueClassName={
               kpiUnavailable
                 ? "text-muted-foreground"
@@ -540,15 +507,6 @@ export function DashboardPage() {
             hint={summaryQuery.isError ? "Datos incompletos" : surplusHint}
             icon={PiggyBank}
             masked={!kpiUnavailable && Boolean(surplusArsAmount) && isKpiPrivate}
-            badge={!kpiUnavailable ? (thresholds?.savingsBadge ?? undefined) : undefined}
-            badgeTitle={!kpiUnavailable ? (thresholds?.savingsTitle ?? undefined) : undefined}
-            badgeClassName={
-              thresholds?.savingsNegative
-                ? "bg-expense/15 text-expense"
-                : thresholds?.savingsMetGoal
-                  ? "bg-income/15 text-income"
-                  : undefined
-            }
             valueClassName={
               kpiUnavailable
                 ? "text-muted-foreground"
@@ -568,6 +526,7 @@ export function DashboardPage() {
 
         <IncomeVsExpensesCard
           flow={dashboardFlow}
+          thresholds={thresholds}
           monthLabel={monthLabel}
           isLoading={summaryQuery.isLoading}
           isError={summaryQuery.isError}
@@ -586,8 +545,7 @@ export function DashboardPage() {
       <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-6">
           <DashboardFeedCard
-            title="Últimos gastos del mes"
-            description="Tocá un gasto para editarlo o eliminarlo."
+            title="Últimos gastos"
             linkTo="/movements"
             linkLabel="Ver todos"
             isLoading={expensesQuery.isLoading}
@@ -641,13 +599,10 @@ export function DashboardPage() {
 
         <div className="lg:col-span-6">
           <DashboardFeedCard
-            title="Cuotas activas del mes"
-            description={
-              activeInstallmentsQuery.data
-                ? activeInstallments.length === 1
-                  ? `1 compra en curso · Tocá para ver cronograma.`
-                  : `${activeInstallments.length} compras en curso · Tocá para ver cronograma.`
-                : `Compras en curso en ${monthLabel}.`
+            title={
+              activeInstallmentsQuery.data && activeInstallments.length > 0
+                ? `Cuotas activas (${activeInstallments.length})`
+                : "Cuotas activas"
             }
             linkTo={getCardsTabPath("installments")}
             linkLabel="Ver todas"

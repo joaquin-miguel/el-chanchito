@@ -18,7 +18,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -276,9 +275,6 @@ export function TripItemFormDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{item ? "Editar ítem del viaje" : "Nuevo ítem del viaje"}</DialogTitle>
-          <DialogDescription>
-            Cargá gastos estimados, reservados o pagados en cualquiera de las 6 monedas.
-          </DialogDescription>
         </DialogHeader>
         {open && (
           <TripItemForm
