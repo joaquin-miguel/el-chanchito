@@ -211,7 +211,7 @@ Cuando quieras pedir una tarea nueva que no esté en la lista de abajo:
 - [ ] **(Viajes · seguimiento de ahorro real)** Evolucionar `Viajes` para trackear mes a mes el ahorro real acumulado contra la meta del viaje e integrarlo al sobrante del ecosistema.
 - [ ] **(Análisis · pestañas con gráficos adicionales)** Sumar pestañas en `Análisis` para incorporar nuevos gráficos manteniendo el tablero principal en una sola pantalla desktop sin scroll.
 - [ ] **(Gráfico chanchito)** Mejorar el diseño y la visualización del gráfico del chanchito.
-- [ ] **(Inicio · barras ingresos vs egresos)** Sumar en `Inicio` un gráfico visual de barras comparando ingresos y egresos del mes.
+- [x] **(Inicio · barras ingresos vs egresos)** Sumar en `Inicio` un gráfico visual compacto de barras (`Ingresos`, `Fijos y cuotas` y `Gasto variable`) respetando el modo privacidad.
 - [ ] **(Carga asistida / importación de resúmenes)** A futuro, evaluar importación de resúmenes CSV/PDF de tarjeta o Mercado Pago (descartando scraping bancario frágil por ausencia de Open Banking personal en Argentina).
 - *(Descartado por foco: sección de promociones bancarias estilo `cuidaelmango.com`, para no dispersar el foco en análisis de datos personales.)*
 
