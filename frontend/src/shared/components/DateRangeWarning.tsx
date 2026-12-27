@@ -4,7 +4,7 @@ interface DateRangeWarningProps {
   visible: boolean;
 }
 
-/** Non-blocking warning shown when a movement date is more than 1 year away from today ART. */
+/** Non-blocking warning shown when a date is more than 1 year away from today ART. */
 export function DateRangeWarning({ visible }: DateRangeWarningProps) {
   if (!visible) {
     return null;

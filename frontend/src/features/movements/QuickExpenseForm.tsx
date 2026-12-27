@@ -3,7 +3,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 
 import { selectSelectableCategories, useCategoriesQuery } from "@/features/categories";
 import type { VariableExpenseCreate } from "@/features/movements/api";
-import { DateRangeWarning } from "@/features/movements/DateRangeWarning";
+import { DateRangeWarning } from "@/shared/components/DateRangeWarning";
 import { QuickDateEditor, QuickDateToggle } from "@/features/movements/QuickDateControls";
 import {
   parseOptionalPaymentMethodId,

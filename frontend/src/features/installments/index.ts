@@ -1,4 +1,11 @@
-// Intentionally omits `InstallmentsPanel` (lazy-loaded via `app/pages/CardsAndFixedPage`) so
-// eager routes like `DashboardPage` do not pull the management UI into the main chunk.
-export type { Installment } from "@/features/installments/api";
-export { useInstallmentsQuery } from "@/features/installments/queries";
+// Intentionally omits `InstallmentsPanel` and `InstallmentFormDialog` (lazy-loaded via
+// `app/pages/CardsAndFixedPage`) so eager routes do not pull the management UI into the main chunk.
+export type { Installment, InstallmentCreate } from "@/features/installments/api";
+export {
+  InstallmentFormFields,
+  type InstallmentFormFieldsProps,
+} from "@/features/installments/InstallmentFormFields";
+export {
+  useCreateInstallmentMutation,
+  useInstallmentsQuery,
+} from "@/features/installments/queries";
