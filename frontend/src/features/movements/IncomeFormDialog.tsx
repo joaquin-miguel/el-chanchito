@@ -12,7 +12,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -249,11 +248,6 @@ export function IncomeFormDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{income ? "Editar ingreso" : "Nuevo ingreso"}</DialogTitle>
-          <DialogDescription>
-            {income
-              ? "Modificá los datos del ingreso seleccionado."
-              : "Registrá un ingreso en pesos argentinos o dólares."}
-          </DialogDescription>
         </DialogHeader>
 
         {open && (

@@ -38,11 +38,8 @@ export function SettingsPage() {
 
   return (
     <section className="space-y-6">
-      <header className="space-y-1">
+      <header>
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">Configuración</h1>
-        <p className="text-sm text-muted-foreground">
-          Preferencias generales, presupuestos y categorías.
-        </p>
       </header>
 
       <PageTabs

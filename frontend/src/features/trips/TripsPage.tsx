@@ -201,12 +201,7 @@ export function TripsPage() {
   return (
     <section className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Viajes</h1>
-          <p className="text-sm text-muted-foreground">
-            Presupuestos multimoneda y plan de ahorro cruzado con tu capacidad mensual.
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Viajes</h1>
         <Button type="button" onClick={openNewTripDialog}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Nuevo viaje
@@ -224,10 +219,9 @@ export function TripsPage() {
           <CardContent className="flex flex-col items-center justify-center gap-3 py-12 text-center">
             <Plane className="h-9 w-9 text-muted-foreground/50" aria-hidden="true" />
             <div className="space-y-1">
-              <p className="text-sm font-medium text-foreground">Todavía no tenés viajes armados</p>
+              <p className="text-sm font-medium text-foreground">Todavía no tenés viajes</p>
               <p className="text-xs text-muted-foreground">
-                Creá tu primer viaje para estimar costos en varias monedas y saber cuánto ahorrar
-                por mes.
+                Estimá costos en distintas monedas y calculá cuánto ahorrar por mes.
               </p>
             </div>
             <Button type="button" size="sm" onClick={openNewTripDialog}>

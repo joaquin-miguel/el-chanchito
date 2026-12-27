@@ -34,9 +34,7 @@ export function ReferenceDollarCard() {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Dólar de referencia</CardTitle>
-        <CardDescription>
-          Se usa por defecto en cotizaciones, análisis, tarjetas y viajes.
-        </CardDescription>
+        <CardDescription>Referencia para valuar montos en USD en toda la app.</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {settingsQuery.isLoading ? (

@@ -105,7 +105,7 @@ export function AlertRulesCard() {
         <div>
           <CardTitle className="text-base">Límites de alerta en Inicio</CardTitle>
           <CardDescription>
-            Definí tus porcentajes sobre el ingreso mensual (los 3 deben sumar exactamente 100%).
+            Porcentajes sobre el ingreso mensual (deben sumar 100%).
           </CardDescription>
         </div>
         {settings && !isDefaultDraft && (
@@ -144,7 +144,7 @@ export function AlertRulesCard() {
                   className="tabular-nums"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Rojo suave si fijos + cuotas superan este %.
+                  Alerta si fijos + cuotas superan este %.
                 </p>
               </div>
 
@@ -163,7 +163,7 @@ export function AlertRulesCard() {
                   className="tabular-nums"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Rojo suave si los variables superan este %.
+                  Alerta si los variables superan este %.
                 </p>
               </div>
 
@@ -182,7 +182,7 @@ export function AlertRulesCard() {
                   className="tabular-nums"
                 />
                 <p className="text-xs text-muted-foreground">
-                  Verde si el sobrante es igual o mayor a este %.
+                  Se destaca si el ahorro alcanza este %.
                 </p>
               </div>
             </div>

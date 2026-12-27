@@ -10,7 +10,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -90,10 +89,6 @@ export function ConceptHistoryDialog({
             <History className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
             <span>Historial de {concepto ?? "gasto fijo"}</span>
           </DialogTitle>
-          <DialogDescription>
-            Evolución cronológica de vigencias y montos registrados (de la más reciente a la más
-            antigua).
-          </DialogDescription>
         </DialogHeader>
 
         {isLoading ? (

@@ -18,7 +18,6 @@ import { ConfirmDeleteDialog } from "@/shared/components/ConfirmDeleteDialog";
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/shared/components/ui/card";
@@ -63,17 +62,11 @@ export function BudgetsManagerCard() {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
-        <div>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Target className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            Tope de gasto mensual y presupuestos
-          </CardTitle>
-          <CardDescription>
-            Definí un tope global de egresos para obligarte a ahorrar y topes opcionales por
-            categoría (en ARS o USD).
-          </CardDescription>
-        </div>
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
+        <CardTitle className="flex items-center gap-2 text-base">
+          <Target className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+          Presupuestos mensuales
+        </CardTitle>
         {(globalBudget || categoryBudgets.length > 0) && (
           <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground">
             {globalBudget ? "Tope global activo" : "Sin tope global"}

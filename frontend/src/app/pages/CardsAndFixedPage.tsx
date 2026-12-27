@@ -23,7 +23,7 @@ import { Button } from "@/shared/components/ui/button";
 import { useSelectedMonth } from "@/shared/context/selected-month-context";
 import { useArtToday } from "@/shared/hooks/useArtToday";
 import { useUrlTab } from "@/shared/hooks/useUrlTab";
-import { formatMonthLabel, shiftYearMonth, type YearMonth } from "@/shared/lib/dates";
+import { shiftYearMonth, type YearMonth } from "@/shared/lib/dates";
 import type { CardsAndFixedTab } from "@/shared/lib/routes";
 
 const DEFAULT_PROJECTION_MONTHS = 6;
@@ -107,8 +107,6 @@ export function CardsAndFixedPage() {
   });
 
   const isCreateDialogOpen = createModalLocationKey === location.key;
-  const monthLabel = formatMonthLabel(selectedMonth);
-  const isShowingAllFixedVersions = activeTab === "fixed" && fixedFilters.viewMode === "all";
   // Guard against overnight ART month rollovers advancing `selectedMonth` outside the stored window.
   const effectiveProjectionStartMonth = isMonthInWindow(
     selectedMonth,
@@ -170,16 +168,9 @@ export function CardsAndFixedPage() {
   return (
     <section className="space-y-6">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            Tarjetas y fijos
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isShowingAllFixedVersions
-              ? "Resúmenes de tarjetas, gastos fijos y cuotas · Todas las vigencias."
-              : `Resúmenes de tarjetas, gastos fijos y cuotas · ${monthLabel}.`}
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          Tarjetas y fijos
+        </h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <MonthSelector

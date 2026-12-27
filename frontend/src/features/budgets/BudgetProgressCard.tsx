@@ -377,11 +377,10 @@ export function BudgetProgressCard({
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground">
-                Sin tope de gasto ni presupuestos activos
+                Sin presupuestos configurados
               </p>
               <p className="text-xs text-muted-foreground">
-                Definí un tope global mensual o por categoría para seguir tu progreso y proyección
-                de cierre.
+                Definí un tope mensual o por categoría para seguir tu avance.
               </p>
             </div>
           </div>
@@ -414,23 +413,23 @@ export function BudgetProgressCard({
     : null;
 
   const periodMeta = esMesActual
-    ? `Día ${diasTranscurridos} de ${diasMes} · proyección activa`
+    ? `Día ${diasTranscurridos} de ${diasMes}`
     : diasTranscurridos === diasMes
-      ? "Mes cerrado · valores reales"
-      : "Mes futuro · gastos comprometidos";
+      ? "Mes cerrado"
+      : "Mes futuro · solo comprometidos";
 
   return (
     <Card>
-      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0 pb-3">
         <div>
           <CardTitle className="flex items-center gap-2 text-base">
             <Target className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-            Presupuestos de {monthLabel}
+            Presupuestos
           </CardTitle>
           <CardDescription>
             {periodMeta}
             {variant === "analytics" && categories.length > 0
-              ? " · Hacé clic en una categoría para filtrar el tablero."
+              ? " · Clic en una categoría para filtrar"
               : ""}
           </CardDescription>
         </div>

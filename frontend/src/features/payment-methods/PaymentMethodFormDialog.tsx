@@ -18,7 +18,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -375,11 +374,6 @@ export function PaymentMethodFormDialog({
           <DialogTitle>
             {paymentMethod ? "Editar medio de pago" : "Nuevo medio de pago"}
           </DialogTitle>
-          <DialogDescription>
-            {paymentMethod
-              ? "Actualizá los datos de la tarjeta o medio sin alterar tus movimientos históricos."
-              : "Agregá tus tarjetas de crédito, débito o efectivo."}
-          </DialogDescription>
         </DialogHeader>
 
         {open && (

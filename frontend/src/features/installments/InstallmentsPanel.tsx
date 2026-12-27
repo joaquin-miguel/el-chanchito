@@ -191,7 +191,7 @@ export function InstallmentsPanel({
               })
             }
           >
-            Ver proyección 6m/12m en Tarjetas
+            Ver proyección en Tarjetas
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
         )}

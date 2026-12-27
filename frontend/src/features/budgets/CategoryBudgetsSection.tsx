@@ -132,8 +132,7 @@ export function CategoryBudgetsSection({
       <div>
         <h3 className="text-sm font-semibold text-foreground">Presupuestos por categoría</h3>
         <p className="text-xs text-muted-foreground">
-          Controlá rubros puntuales (ej. Comida, Salidas o Suscripciones en USD). Al filtrar esa
-          categoría en Análisis verás su línea de tope.
+          Cada tope se muestra como línea de referencia al filtrar la categoría en Análisis.
         </p>
       </div>
 

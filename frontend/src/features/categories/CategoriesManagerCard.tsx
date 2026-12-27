@@ -272,10 +272,7 @@ export function CategoriesManagerCard() {
       <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
         <div>
           <CardTitle className="text-base">Categorías de gastos</CardTitle>
-          <CardDescription>
-            Creá, renombrá o desactivá categorías sin perder el historial de movimientos ni
-            análisis.
-          </CardDescription>
+          <CardDescription>Desactivar una categoría no afecta el historial.</CardDescription>
         </div>
         {categories.length > 0 && (
           <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium tabular-nums text-muted-foreground">

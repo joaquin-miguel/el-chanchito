@@ -191,14 +191,15 @@ export function AnalyticsPage() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Análisis</h1>
-          <p className="text-sm text-muted-foreground">
-            Tablero conectado · {monthLabel}
-            {summary?.cotizacion_usd
-              ? ` · ${rateLabel} ${formatRate(summary.cotizacion_usd)}`
-              : summary
-                ? " · Sin cotización registrada en este mes"
-                : ""}
-          </p>
+          {(summaryQuery.isLoading || summary) && (
+            <p className="min-h-5 text-sm text-muted-foreground">
+              {summary?.cotizacion_usd
+                ? `${rateLabel} ${formatRate(summary.cotizacion_usd)}`
+                : summary
+                  ? "Sin cotización USD en este mes"
+                  : ""}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

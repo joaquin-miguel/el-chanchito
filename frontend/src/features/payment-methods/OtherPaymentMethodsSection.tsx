@@ -75,8 +75,8 @@ export function OtherPaymentMethodsSection({
 
   const headerLabel =
     items.length > 0
-      ? `Otros medios de pago (Débito y efectivo · ${items.length}${unassigned ? " + sin asignar" : ""})`
-      : `Gastos sin medio asignado en ${monthLabel}`;
+      ? `Otros medios · Débito y efectivo (${items.length}${unassigned ? " + sin asignar" : ""})`
+      : `Sin medio asignado (${monthLabel})`;
 
   return (
     <div className="rounded-lg border border-border/70 bg-secondary/35 px-3.5 py-1.5">
@@ -86,9 +86,7 @@ export function OtherPaymentMethodsSection({
         onClick={() => setIsExpanded((prev) => !prev)}
         className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 text-left text-xs font-medium text-muted-foreground transition-colors hover:text-foreground sm:min-h-9"
       >
-        <span>
-          {headerLabel} — consultá sus totales o editalos sin salir de Tarjetas
-        </span>
+        <span>{headerLabel}</span>
         <ChevronDown
           className={cn("h-4 w-4 shrink-0 transition-transform", isExpanded && "rotate-180")}
           aria-hidden="true"

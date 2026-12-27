@@ -32,6 +32,19 @@ export interface SharePercentBoundary {
   kind: "exceeded" | "below_goal";
 }
 
+export interface DashboardThresholdStatus {
+  fixedBadge: string | null;
+  fixedTitle: string | null;
+  variableBadge: string | null;
+  variableTitle: string | null;
+  savingsBadge: string | null;
+  savingsTitle: string | null;
+  fixedExceeded: boolean;
+  variableExceeded: boolean;
+  savingsMetGoal: boolean;
+  savingsNegative: boolean;
+}
+
 /**
  * Format `part / total * 100` to 1 decimal strictly in `bigint`, guarding both
  * threshold boundaries (`>40%`, `<20%`, `>100%`) and non-zero values near `0%`.

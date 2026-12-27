@@ -88,20 +88,18 @@ function buildEvolutionCardMeta(
     return {
       title:
         currency === "ARS"
-          ? `Evolución mensual · ${selectedCategoryName} (ARS)`
-          : `Evolución mensual · ${selectedCategoryName} (USD ${rateLabel})`,
-      description:
-        "Gasto mensual del rubro sin recortar la ventana · Hacé clic en un mes para inspeccionarlo.",
+          ? `Evolución · ${selectedCategoryName} (ARS)`
+          : `Evolución · ${selectedCategoryName} (USD ${rateLabel})`,
+      description: "Clic en un mes para verlo en el tablero.",
       emptyMessage: `Sin gastos en ${selectedCategoryName} en este período (${months}m).`,
     };
   }
   return {
     title:
       currency === "ARS"
-        ? "Evolución mensual de flujo y ahorro (ARS)"
-        : `Evolución mensual de ahorro valuado en USD (${rateLabel})`,
-    description:
-      "Hacé clic en cualquier mes del gráfico para sincronizar el tablero sin cambiar la ventana.",
+        ? "Flujo y ahorro mensual (ARS)"
+        : `Ahorro mensual (USD ${rateLabel})`,
+    description: "Clic en un mes para verlo en el tablero.",
     emptyMessage: `Sin movimientos registrados en este período (${months}m).`,
   };
 }

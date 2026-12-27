@@ -22,7 +22,6 @@ import { Button } from "@/shared/components/ui/button";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -307,11 +306,6 @@ export function ExpenseFormDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{expense ? "Editar gasto variable" : "Nuevo gasto variable"}</DialogTitle>
-          <DialogDescription>
-            {expense
-              ? "Actualizá los datos del movimiento seleccionado."
-              : "Cargá un gasto variable en pesos argentinos."}
-          </DialogDescription>
         </DialogHeader>
 
         {open && (

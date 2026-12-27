@@ -18,7 +18,6 @@ import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/shared/components/ui/dialog";
@@ -31,12 +30,6 @@ const MODE_OPTIONS = [
   { value: "installment" as const, label: "Cuotas" },
   { value: "income" as const, label: "Ingreso" },
 ] as const;
-
-const MODE_DESCRIPTIONS: Record<QuickEntryMode, string> = {
-  expense: "Monto y categoría alcanzan para registrar un gasto variable en segundos.",
-  installment: "Cargá una compra en cuotas; el cronograma al centavo se calcula al vuelo.",
-  income: "Registrá un ingreso en ARS o USD en pocos pasos.",
-};
 
 interface QuickMovementDialogProps {
   open: boolean;
@@ -119,7 +112,6 @@ function QuickMovementDialogBody({
     <div className="space-y-4">
       <DialogHeader>
         <DialogTitle>Carga rápida</DialogTitle>
-        <DialogDescription>{MODE_DESCRIPTIONS[mode]}</DialogDescription>
       </DialogHeader>
 
       <SegmentedToggle

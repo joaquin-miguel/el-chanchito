@@ -264,12 +264,7 @@ export function MovementsPage() {
     <section className="space-y-6">
       {/* Header + Month Selector + Primary Create Action */}
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Movimientos</h1>
-          <p className="text-sm text-muted-foreground">
-            Consultá, editá y filtrá tus gastos variables e ingresos · {monthLabel}.
-          </p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Movimientos</h1>
 
         <div className="flex flex-wrap items-center gap-2">
           <MonthSelector

@@ -71,10 +71,9 @@ export function GlobalBudgetFormSection({
     <div className="space-y-3 rounded-lg border border-border bg-secondary/25 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-semibold text-foreground">Tope de gasto global mensual</h3>
+          <h3 className="text-sm font-semibold text-foreground">Tope global mensual</h3>
           <p className="text-xs text-muted-foreground">
-            Incluye gastos fijos, cuotas y variables del mes. Se muestra como línea de referencia en
-            Análisis y con proyección en Inicio.
+            Incluye gastos fijos, cuotas y variables del mes.
           </p>
         </div>
         {globalBudget && (
