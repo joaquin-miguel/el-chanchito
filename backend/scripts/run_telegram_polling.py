@@ -61,7 +61,7 @@ def run_polling(argv: Sequence[str] | None = None) -> int:
     if settings.telegram_bot_token is None or settings.telegram_allowed_chat_id is None:
         print(
             "[FAIL] Configure TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_CHAT_ID in .env "
-            "(see .env.example and docs/operacion.md).",
+            "(see .env.example and docs/implementacion-y-uso.md).",
             file=sys.stderr,
         )
         return 1
