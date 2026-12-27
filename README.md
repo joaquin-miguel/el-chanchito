@@ -1,93 +1,103 @@
-# el-chanchito (v2)
+<p align="center">
+  <img src="frontend/public/logo-chanchito.png" alt="Logo de el-chanchito" width="110" />
+</p>
 
-Gestor de finanzas personales open-source, self-hosted y de **un solo dueño por instancia** (sin multiusuario ni base compartida).
+<h1 align="center">el-chanchito</h1>
 
-## Stack principal
+<p align="center">
+  <strong>Gestor de finanzas personales open-source, self-hosted y de un solo dueño por instancia.</strong><br />
+  Pensado para reemplazar la planilla de Excel y llevar el control real de tus gastos, cuotas, tarjetas y viajes desde cualquier lugar del mundo.
+</p>
 
-- **Base de datos:** PostgreSQL 18.7 (Docker local o nube vía `.env`), esquema `negocio` y roles de mínimo privilegio (`owner` solo para migraciones Alembic; `chanchito_app` sin DDL para la API).
-- **Backend:** Python 3.15+ (`uv`), FastAPI, Pydantic v2, SQLAlchemy 2.0 (síncrono + `psycopg` 3), Alembic, Argon2id (`argon2-cffi`), `ruff`, `mypy --strict`, `pytest`.
-- **Frontend:** React + TypeScript + Vite (PWA instalable con `vite-plugin-pwa`), Tailwind CSS, shadcn/ui, TanStack Query, React Router, Recharts y cliente tipado generado desde OpenAPI (`openapi-typescript` + `openapi-fetch`).
+<p align="center">
+  <a href="https://el-chanchito-demo-web.onrender.com"><strong>Probar Demo en vivo</strong></a> ·
+  <a href="docs/implementacion-y-uso.md"><strong>Cómo implementarlo y usarlo</strong></a> ·
+  <a href="docs/arquitectura.md"><strong>Documentación técnica</strong></a>
+</p>
 
-## Arranque rápido (Docker completo · 1 comando)
+---
 
-Para levantar PostgreSQL 18.7, FastAPI y Nginx/React en un único puerto local (`http://127.0.0.1:8080`, sin exponer Postgres ni la API):
+## Probá la Demo en vivo
 
-```bash
-cp .env.example .env
-# Editá contraseñas y JWT_SECRET_KEY en .env (por defecto apunta a @db:5432)
-docker compose up --build -d
-docker compose --profile tools run --rm migrate
-docker compose exec api python scripts/create_owner.py --username tu_usuario
-```
+Podés recorrer la aplicación completa sin instalar nada en:
 
-- Aplicación web + proxy `/api`: `http://127.0.0.1:8080` (configurable vía `WEB_PORT`).
-- Si usás **Neon** en vez de Postgres local: `docker compose up --build --no-deps -d api web`.
-- Para desplegar **Demo y Personal en Render + Neon**, seguí la guía paso a paso en [docs/operacion.md](docs/operacion.md#13-despliegue-en-la-nube-con-render--neon-demo-y-personal).
+👉 **[https://el-chanchito-demo-web.onrender.com](https://el-chanchito-demo-web.onrender.com)**
 
-## Arranque en desarrollo local (host con hot-reload)
+- Las credenciales de acceso aparecen directamente en la pantalla de inicio de sesión.
+- Corre con **8 meses de datos sintéticos** que se reinician automáticamente los días **1 y 15 de cada mes**, así que podés cargar, editar y probar todo libremente.
+- Como la demo está alojada en un plan gratuito, si estuvo inactiva puede demorar **entre 30 y 60 segundos** en despertar la primera vez.
 
-### 1. Configurar variables de entorno y PostgreSQL (puerto `5432` solo en dev)
-```bash
-cp .env.example .env
-# Editá contraseñas y cambiá `@db:5432` por `@localhost:5432` en DATABASE_URL / MIGRATIONS_DATABASE_URL
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
-```
+---
 
-### 2. Instalar dependencias del backend y verificar la base
-```bash
-cd backend
-uv sync
-uv run python scripts/check_db.py
-```
+## ¿Por qué existe el-chanchito?
 
-### 3. Aplicar migraciones e inicializar la cuenta única del dueño
-```bash
-uv run alembic upgrade head
-uv run python scripts/create_owner.py --username tu_usuario
-```
-*(Para rotar la contraseña más adelante y revocar sesiones activas: `uv run python scripts/create_owner.py --rotate-password`.)*
+Este es un proyecto personal nacido de una necesidad concreta: **dejar atrás la planilla de Excel** donde anotaba mis finanzas y tener una herramienta propia para cargar y seguir mis gastos reales desde cualquier parte del mundo —en la compu, en el celular o desde Telegram— sin depender de apps cerradas, suscripciones ni regalar mis datos financieros a terceros.
 
-### 4. Levantar la API y verificar `/health`
-```bash
-uv run uvicorn main:app --app-dir src --reload
-```
-- Health check: `http://127.0.0.1:8000/health`
-- OpenAPI / Swagger UI: `http://127.0.0.1:8000/docs`
+Con el tiempo terminó tomando forma de aplicación completa pensada específicamente para cómo se manejan las finanzas personales en el día a día (sobre todo en un contexto bimonetario y con compras en cuotas): rápida para anotar un café en 5 segundos, pero lo suficientemente prolija como para proyectar resúmenes de tarjeta, cuidar un presupuesto mensual y ver con claridad cuánto ahorrás de verdad cada mes.
 
-### 5. Levantar el frontend y sincronizar tipos OpenAPI
-Con la API corriendo en `http://127.0.0.1:8000`:
-```bash
-cd frontend
-npm install
-npm run api:gen   # regenera src/shared/api/schema.d.ts cuando cambien schemas en FastAPI
-npm run dev
-```
-- Aplicación web local: `http://localhost:5173` (el proxy de Vite reenvía `/api` a `http://127.0.0.1:8000`).
+---
 
-## Verificación de calidad e Integración Continua (CI)
+## Capturas de la aplicación
 
-El workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) ejecuta automáticamente esta misma batería en cada Pull Request y push a `main` (con un servicio PostgreSQL `18.7` inicializado con mínimo privilegio y Node `22`). Para correr los mismos chequeos en local:
+> **Próximamente:** esta sección está lista para sumar capturas reales de la app. Para agregarlas, guardá las imágenes en `docs/screenshots/` y descomentá el bloque de abajo.
 
-### Backend
-```bash
-cd backend
-uv run ruff check .
-uv run ruff format --check .
-uv run mypy src tests scripts
-uv run pytest -v
-```
-*(Con tu `.env` apuntando a tu PostgreSQL **local** de desarrollo, también podés validar esquema y mínimo privilegio con `uv run python scripts/check_db.py`, `uv run alembic upgrade head` y `uv run alembic check`; evitá correr `upgrade head` sin confirmar antes contra qué base apunta `.env`.)*
+<!--
+| Inicio (resumen mensual y modo privacidad) | Tarjetas, fijos y cuotas |
+| --- | --- |
+| ![Inicio](docs/screenshots/inicio.png) | ![Tarjetas y fijos](docs/screenshots/tarjetas-y-fijos.png) |
 
-### Frontend
-```bash
-cd frontend
-npm run typecheck
-npm run lint
-npm run build
-```
+| Análisis interactivo con filtro cruzado | Experiencia móvil (PWA) |
+| --- | --- |
+| ![Análisis](docs/screenshots/analisis.png) | ![Vista móvil](docs/screenshots/movil-pwa.png) |
+-->
+
+---
+
+## ¿Qué podés hacer con la app?
+
+- **Panel de Inicio en vivo:** resumí tu mes de un vistazo con KPIs de ingresos, gastos fijos y cuotas, gastos variables y sobrante; incluye barra de distribución según tus reglas (por defecto `40% / 40% / 20%`), gráfico compacto de ingresos vs. egresos, progreso de tu tope mensual, listas interactivas de gastos recientes y cuotas activas, y un **modo privacidad ("ojito")** para ocultar los montos si abrís la app en público.
+- **Carga rápida desde cualquier pantalla:** desde el botón `+` central en el celular (o el botón en la barra lateral en escritorio) podés registrar un **gasto variable**, una **compra en cuotas** o un **ingreso** en segundos, sin navegar por menús.
+- **Movimientos del mes:** listado completo de ingresos (`ARS` / `USD`) y gastos variables con búsqueda, filtros por categoría o medio de pago, edición y borrado.
+- **Tarjetas, gastos fijos y cuotas unificados:**
+  - **Medios de pago y tarjetas:** resumen mensual por tarjeta (combinando fijos, cuotas y consumos en 1 pago) y **proyección de resúmenes futuros** hasta 24 meses.
+  - **Gastos fijos con historial de vigencias:** cuando cambia el valor de un alquiler, prepaga o servicio, registrás la nueva vigencia y **los meses anteriores conservan exactamente lo que pagaste en su momento**.
+  - **Compras en cuotas:** soporta compras sin interés, con recargo porcentual o con valor de cuota real; calcula el cronograma al centavo y muestra el avance mes a mes.
+- **Análisis interactivo:** evolución mensual (`6m` / `12m`), desglose de gastos por categoría y **filtro cruzado dinámico** —hacés clic en una categoría o en un mes del gráfico y todo el tablero se actualiza al instante.
+- **Presupuestos y topes de gasto:** definí un tope global mensual (para obligarte a ahorrar) y topes por categoría en `ARS` o `USD`, con alertas por umbral, margen diario disponible y una **proyección de cierre de mes** que extrapola tus variables sin inflar los fijos ni cuotas ya comprometidos.
+- **Viajes multimoneda:** planificador separado de tus gastos diarios para presupuestar viajes en `ARS`, `USD`, `EUR`, `BRL`, `CLP` o `UYU` (separando *estimado*, *reservado* y *pagado*) y saber cuánto deberías ahorrar por mes según tu capacidad de ahorro real.
+- **Cotizaciones USD automáticas:** toma el dólar **MEP** u **Oficial** desde DolarAPI, guarda un snapshot diario y valúa cada mes pasado con la cotización de cierre de *ese* mes (no con el dólar de hoy). Si la API externa falla, sigue funcionando usando el último valor guardado.
+- **PWA instalable + Bot de Telegram opcional:** podés instalarla en la pantalla de inicio del celular como una app más y, si querés, conectar tu propio bot de Telegram para anotar gastos escribiendo algo tan simple como `2500 comida café` o consultar `/saldo`.
+
+---
+
+## El por qué de las decisiones
+
+| Decisión | Por qué está hecho así |
+| --- | --- |
+| **Un solo dueño por instancia (sin multiusuario)** | No hay registro público ni base de datos compartida. Cada persona despliega su propia instancia y mantiene el **100% de control y privacidad** sobre sus datos financieros. |
+| **100% self-hosted y portátil** | Levanta en tu computadora con un comando de Docker o en la nube gratis (Render + Neon) cambiando únicamente las variables de `.env`. |
+| **Realidad bimonetaria (`ARS` + `USD`) y cuotas exactas** | Pensado para convivir con gastos/ingresos en pesos y dólares, cuotas con o sin interés y precios de abonos que cambian durante el año sin romper el histórico. |
+| **Precisión monetaria estricta** | Toda la aritmética de plata trabaja con `Decimal` y `NUMERIC(14, 2)` en PostgreSQL (nunca `float`) y con zona horaria única `America/Argentina/Buenos_Aires`. |
+| **Sin scraping bancario ni servicios pagos obligatorios** | En vez de depender de integraciones bancarias frágiles que se rompen cada semana, prioriza una carga manual ultra rápida (PWA + Telegram) y datos 100% tuyos. |
+
+---
+
+## Stack en resumen
+
+- **Frontend:** React 19, TypeScript, Vite (PWA instalable), Tailwind CSS, shadcn/ui, TanStack Query, Recharts y cliente tipado generado automáticamente desde OpenAPI.
+- **Backend:** Python 3.15 (`uv`), FastAPI, Pydantic v2, SQLAlchemy 2.0, Alembic y autenticación segura con Argon2id + JWT/Refresh rotativo en cookie `HttpOnly`.
+- **Base de datos:** PostgreSQL 18.7 (esquema `negocio`, roles de mínimo privilegio y vistas SQL nativas para analítica en tiempo real).
+- **Infraestructura y calidad:** Docker Compose + Nginx (reverse proxy *same-origin*), GitHub Actions (`ruff`, `mypy --strict`, `pytest`, `alembic check`, `tsc`, `eslint` y chequeo de drift OpenAPI ↔ TypeScript).
+
+---
 
 ## Documentación del proyecto
 
-- [docs/architecture_v2.md](docs/architecture_v2.md): arquitectura modular, modelo de datos y reglas de negocio.
-- [docs/operacion.md](docs/operacion.md): operación de PostgreSQL local/Neon, mínimo privilegio, migraciones, Docker Compose productivo, despliegue en Render + Neon y CI en GitHub Actions.
-- [docs/prompt_guide_v2.md](docs/prompt_guide_v2.md): hoja de ruta de tickets por fase.
+- **[Guía de implementación y uso (`docs/implementacion-y-uso.md`)](docs/implementacion-y-uso.md):** paso a paso para clonar el repositorio, levantar tu propia instancia (en local con Docker o en la nube gratis con Render + Neon), usar la app en el día a día, configurar el bot de Telegram y gestionar backups.
+- **[Arquitectura y documentación técnica (`docs/arquitectura.md`)](docs/arquitectura.md):** diseño del monolito modular, diagrama de componentes, modelo de datos en PostgreSQL, reglas de negocio, medidas de seguridad, contrato OpenAPI ↔ TypeScript e Integración Continua.
+
+---
+
+## Licencia
+
+Distribuido bajo licencia **MIT**. Consultá [LICENSE](LICENSE) para más detalles.
