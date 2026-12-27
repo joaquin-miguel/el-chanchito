@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 
 import type { Income, IncomeType, MovementCurrency } from "@/features/movements/api";
-import { DateRangeWarning } from "@/features/movements/DateRangeWarning";
+import { DateRangeWarning } from "@/shared/components/DateRangeWarning";
 import {
   useCreateIncomeMutation,
   useUpdateIncomeMutation,

@@ -7,7 +7,7 @@ import {
   type Category,
 } from "@/features/categories";
 import type { VariableExpense } from "@/features/movements/api";
-import { DateRangeWarning } from "@/features/movements/DateRangeWarning";
+import { DateRangeWarning } from "@/shared/components/DateRangeWarning";
 import {
   useCreateExpenseMutation,
   useUpdateExpenseMutation,

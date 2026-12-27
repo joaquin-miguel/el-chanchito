@@ -12,7 +12,6 @@ export type {
   VariableExpenseCreate,
   VariableExpenseUpdate,
 } from "@/features/movements/api";
-export { DateRangeWarning } from "@/features/movements/DateRangeWarning";
 export {
   movementKeys,
   useCreateExpenseMutation,

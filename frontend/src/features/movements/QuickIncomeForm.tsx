@@ -2,7 +2,7 @@ import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { AlertCircle, Loader2 } from "lucide-react";
 
 import type { IncomeCreate, IncomeType, MovementCurrency } from "@/features/movements/api";
-import { DateRangeWarning } from "@/features/movements/DateRangeWarning";
+import { DateRangeWarning } from "@/shared/components/DateRangeWarning";
 import { QuickDateEditor, QuickDateToggle } from "@/features/movements/QuickDateControls";
 import { getApiErrorMessage } from "@/shared/api/errors";
 import { SegmentedToggle } from "@/shared/components/SegmentedToggle";
