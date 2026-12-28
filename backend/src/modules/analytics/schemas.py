@@ -44,6 +44,11 @@ class MonthlyEvolutionPointResponse(BaseModel):
     mes: date
     ingresos_ars: Decimal
     ingresos_usd: Decimal
+    gastos_fijos_ars: Decimal
+    gastos_fijos_usd: Decimal
+    gastos_variables_ars: Decimal
+    cuotas_ars: Decimal
+    cuotas_usd: Decimal
     egresos_ars: Decimal
     egresos_usd: Decimal
     ahorro_ars: Decimal

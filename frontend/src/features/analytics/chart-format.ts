@@ -7,6 +7,21 @@ import {
 
 export { formatCompactMoneyTick as formatCompactAxisTick, REFERENCE_DOLLAR_LABELS };
 
+export const EVOLUTION_HORIZON_OPTIONS = [
+  { value: 6, label: "6m" },
+  { value: 12, label: "12m" },
+] as const;
+
+/** Format integer tenths of a percent (`245n -> "24,5%"`, `200n -> "20%"`) with zero float math. */
+export function formatTenthsPercent(tenths: bigint, showPlus = false): string {
+  const isNegative = tenths < 0n;
+  const abs = isNegative ? -tenths : tenths;
+  const whole = abs / 10n;
+  const frac = abs % 10n;
+  const sign = isNegative ? "-" : showPlus && tenths > 0n ? "+" : "";
+  return frac === 0n ? `${sign}${whole}%` : `${sign}${whole},${frac}%`;
+}
+
 const RATE_SCALE = 10_000n;
 const UNSIGNED_DECIMAL_PATTERN = /^\d+(?:\.\d+)?$/;
 

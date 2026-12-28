@@ -18,6 +18,7 @@ import { ChartCard, ChartTooltipBox, type TooltipRow } from "@/features/analytic
 import {
   centsToChartNumber,
   convertArsCentsToUsdCents,
+  EVOLUTION_HORIZON_OPTIONS,
   formatCompactAxisTick,
   REFERENCE_DOLLAR_LABELS,
   resolveChartClickIndex,
@@ -38,11 +39,6 @@ import {
   parseAmountToCents,
   type CurrencyCode,
 } from "@/shared/lib/money";
-
-const HORIZON_OPTIONS = [
-  { value: 6, label: "6m" },
-  { value: 12, label: "12m" },
-] as const;
 
 interface SavingsEvolutionCardProps {
   evolution: MonthlyEvolution | undefined;
@@ -406,7 +402,7 @@ export function SavingsEvolutionCard({
       headerControl={
         <SegmentedToggle
           value={months}
-          options={HORIZON_OPTIONS}
+          options={EVOLUTION_HORIZON_OPTIONS}
           ariaLabel="Horizonte de evolución"
           onChange={onChangeMonths}
         />

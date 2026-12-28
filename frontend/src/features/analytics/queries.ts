@@ -24,16 +24,24 @@ export function useAnalyticsSummaryQuery(params: SummaryParams) {
   });
 }
 
-export function useAnalyticsEvolutionQuery(params: EvolutionParams) {
+export function useAnalyticsEvolutionQuery(
+  params: EvolutionParams,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: analyticsKeys.evolution(params),
     queryFn: () => fetchAnalyticsEvolution(params),
+    enabled: options.enabled ?? true,
   });
 }
 
-export function useAnalyticsCategoriesQuery(params: CategoryBreakdownParams) {
+export function useAnalyticsCategoriesQuery(
+  params: CategoryBreakdownParams,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: analyticsKeys.categories(params),
     queryFn: () => fetchAnalyticsCategories(params),
+    enabled: options.enabled ?? true,
   });
 }
