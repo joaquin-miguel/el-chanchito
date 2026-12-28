@@ -9,7 +9,7 @@ import { getCardsTabPath } from "@/shared/lib/routes";
 
 // Keep LoginPage and DashboardPage eager for fast PWA launch; lazy-load secondary routes on demand.
 const AnalyticsPage = lazy(() =>
-  import("@/features/analytics/AnalyticsPage").then((mod) => ({ default: mod.AnalyticsPage })),
+  import("@/app/pages/AnalyticsPage").then((mod) => ({ default: mod.AnalyticsPage })),
 );
 const MovementsPage = lazy(() =>
   import("@/features/movements/MovementsPage").then((mod) => ({ default: mod.MovementsPage })),

@@ -1522,6 +1522,16 @@ export interface components {
             ingresos_ars: string;
             /** Ingresos Usd */
             ingresos_usd: string;
+            /** Gastos Fijos Ars */
+            gastos_fijos_ars: string;
+            /** Gastos Fijos Usd */
+            gastos_fijos_usd: string;
+            /** Gastos Variables Ars */
+            gastos_variables_ars: string;
+            /** Cuotas Ars */
+            cuotas_ars: string;
+            /** Cuotas Usd */
+            cuotas_usd: string;
             /** Egresos Ars */
             egresos_ars: string;
             /** Egresos Usd */

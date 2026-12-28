@@ -1,5 +1,5 @@
-// Intentionally omits `AnalyticsPage` (lazy-loaded in `app/router.tsx`) so other features can
-// import query keys, hooks, and types from this barrel without pulling Recharts into the main chunk.
+// Intentionally omits chart panels (composed lazily in `app/pages/AnalyticsPage`) so other
+// features can import query keys, hooks, and types without pulling Recharts into the main chunk.
 export type {
   CategoryBreakdown,
   CategoryExpenseItem,

@@ -81,9 +81,19 @@ export function getCurrentArtMonth(referenceDate: Date = new Date()): YearMonth 
   return { year: parts.year, month: parts.month };
 }
 
+/** Convert `{ year, month }` into a monotonic zero-based month index for calendar comparisons. */
+export function toMonthIndex({ year, month }: YearMonth): number {
+  return year * 12 + (month - 1);
+}
+
+/** Return the exact number of calendar days (`28..31`) in `{ year, month }` in UTC (leap-year safe). */
+export function getDaysInMonth({ year, month }: YearMonth): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
 /** Shift `{ year, month }` forward or backward while clamping to backend `1900..2100` bounds. */
 export function shiftYearMonth(current: YearMonth, deltaMonths: number): YearMonth {
-  const zeroBasedMonth = current.year * 12 + (current.month - 1) + deltaMonths;
+  const zeroBasedMonth = toMonthIndex(current) + deltaMonths;
   const minMonthIndex = MIN_MOVEMENT_YEAR * 12;
   const maxMonthIndex = MAX_MOVEMENT_YEAR * 12 + 11;
   const clamped = Math.min(maxMonthIndex, Math.max(minMonthIndex, zeroBasedMonth));
@@ -148,11 +158,25 @@ export function formatShortIsoMonthLabel(isoDate: string): string {
   return `${shortName} ${parsed.year}`;
 }
 
-/** Return the ISO first day of `{ year, month }` (e.g. `"2026-11-01"`). */
-export function formatYearMonthStartIso({ year, month }: YearMonth): string {
+/** Return the ISO date string for a specific day inside `{ year, month }` (e.g. `"2026-11-05"`). */
+export function formatYearMonthDayIso({ year, month }: YearMonth, day: number): string {
   const paddedYear = String(year).padStart(4, "0");
   const paddedMonth = String(month).padStart(2, "0");
-  return `${paddedYear}-${paddedMonth}-01`;
+  const paddedDay = String(day).padStart(2, "0");
+  return `${paddedYear}-${paddedMonth}-${paddedDay}`;
+}
+
+/** Return the ISO first day of `{ year, month }` (e.g. `"2026-11-01"`). */
+export function formatYearMonthStartIso(yearMonth: YearMonth): string {
+  return formatYearMonthDayIso(yearMonth, 1);
+}
+
+/** Parse and validate the day of month (`1..31`) from a strict `YYYY-MM-DD` calendar date. */
+export function parseIsoDayOfMonth(isoDate: string): number | null {
+  if (isoDateToUtcDayNumber(isoDate) === null) {
+    return null;
+  }
+  return parseIsoDateParts(isoDate)?.day ?? null;
 }
 
 /** Shift a valid ISO calendar date (`YYYY-MM-DD`) by `deltaDays` without local timezone drift. */

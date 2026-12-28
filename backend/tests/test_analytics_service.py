@@ -13,6 +13,7 @@ from core.clock import ensure_aware_art
 from core.errors import NotFoundError
 from modules.analytics import repository, service
 from modules.analytics.repository import CategoryExpenseRow, MonthlyFlowRow
+from modules.analytics.schemas import MonthlyEvolutionResponse
 from modules.categories import service as categories_service
 from modules.rates import service as rates_service
 from modules.rates.service import RateQuote
@@ -323,3 +324,122 @@ def test_get_monthly_summary_rejects_unknown_categoria_id_before_fetching_rates(
         service.get_monthly_summary(Session(), categoria_id=999)
 
     assert exc_info.value.code == "category_not_found"
+
+
+def test_get_monthly_evolution_exposes_expense_breakdown_matching_totals(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange: 2-month series (Nov closing rate 1100, Dec live rate 1200) with all expense buckets.
+    now = ensure_aware_art(datetime(2026, 12, 11, 18, 0, tzinfo=UTC))
+    monkeypatch.setattr(clock, "now_art", lambda: now)
+    monkeypatch.setattr(settings_service, "get_reference_dollar", lambda _s: "mep")
+    monkeypatch.setattr(
+        rates_service,
+        "get_current_rate",
+        lambda _s, **_kw: _fake_quote(Decimal("1200.0000"), now=now),
+    )
+    monkeypatch.setattr(
+        repository,
+        "fetch_monthly_flows",
+        lambda _s, **_kw: [
+            MonthlyFlowRow(
+                mes=date(2026, 11, 1),
+                ingresos_ars=Decimal("900000.00"),
+                ingresos_usd=Decimal("0.00"),
+                gastos_fijos_ars=Decimal("250000.00"),
+                gastos_fijos_usd=Decimal("15.00"),
+                gastos_variables_ars=Decimal("180000.00"),
+                cuotas_ars=Decimal("70000.00"),
+                cuotas_usd=Decimal("25.00"),
+                cotizacion_usd=Decimal("1100.0000"),
+            ),
+            MonthlyFlowRow(
+                mes=date(2026, 12, 1),
+                ingresos_ars=Decimal("1000000.00"),
+                ingresos_usd=Decimal("200.00"),
+                gastos_fijos_ars=Decimal("300000.00"),
+                gastos_fijos_usd=Decimal("20.00"),
+                gastos_variables_ars=Decimal("220000.00"),
+                cuotas_ars=Decimal("80000.00"),
+                cuotas_usd=Decimal("10.00"),
+                cotizacion_usd=Decimal("1180.0000"),
+            ),
+        ],
+    )
+
+    # Act: compute the 2-month evolution and validate against the HTTP response schema.
+    evolution = service.get_monthly_evolution(Session(), months=2)
+    serialized = MonthlyEvolutionResponse.model_validate(evolution)
+
+    # Assert: each month exposes exact native buckets reconciling cent-for-cent with total egress.
+    nov_pt, dec_pt = serialized.items
+    assert nov_pt.gastos_fijos_ars == Decimal("250000.00")
+    assert nov_pt.gastos_fijos_usd == Decimal("15.00")
+    assert nov_pt.gastos_variables_ars == Decimal("180000.00")
+    assert nov_pt.cuotas_ars == Decimal("70000.00")
+    assert nov_pt.cuotas_usd == Decimal("25.00")
+    assert (
+        nov_pt.gastos_fijos_ars + nov_pt.gastos_variables_ars + nov_pt.cuotas_ars
+        == nov_pt.egresos_ars
+    )
+    assert nov_pt.gastos_fijos_usd + nov_pt.cuotas_usd == nov_pt.egresos_usd
+
+    assert dec_pt.gastos_fijos_ars == Decimal("300000.00")
+    assert dec_pt.gastos_fijos_usd == Decimal("20.00")
+    assert dec_pt.gastos_variables_ars == Decimal("220000.00")
+    assert dec_pt.cuotas_ars == Decimal("80000.00")
+    assert dec_pt.cuotas_usd == Decimal("10.00")
+    assert (
+        dec_pt.gastos_fijos_ars + dec_pt.gastos_variables_ars + dec_pt.cuotas_ars
+        == dec_pt.egresos_ars
+    )
+    assert dec_pt.gastos_fijos_usd + dec_pt.cuotas_usd == dec_pt.egresos_usd
+
+
+def test_get_monthly_evolution_keeps_native_breakdown_when_past_snapshot_missing(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Arrange: past month (Oct 2026) with mixed ARS+USD expenses, no FX snapshot, and filter.
+    now = ensure_aware_art(datetime(2026, 12, 11, 18, 0, tzinfo=UTC))
+    monkeypatch.setattr(clock, "now_art", lambda: now)
+    monkeypatch.setattr(settings_service, "get_reference_dollar", lambda _s: "mep")
+    monkeypatch.setattr(categories_service, "ensure_category_exists", lambda _s, **_kw: None)
+    monkeypatch.setattr(
+        repository,
+        "fetch_monthly_flows",
+        lambda _s, **_kw: [
+            MonthlyFlowRow(
+                mes=date(2026, 10, 1),
+                ingresos_ars=Decimal("0.00"),
+                ingresos_usd=Decimal("0.00"),
+                gastos_fijos_ars=Decimal("50000.00"),
+                gastos_fijos_usd=Decimal("12.50"),
+                gastos_variables_ars=Decimal("35000.00"),
+                cuotas_ars=Decimal("15000.00"),
+                cuotas_usd=Decimal("7.50"),
+                cotizacion_usd=None,
+            )
+        ],
+    )
+
+    # Act: request 1-month past evolution filtered to category 5.
+    evolution = service.get_monthly_evolution(
+        Session(),
+        months=1,
+        year=2026,
+        month=10,
+        categoria_id=5,
+    )
+
+    # Assert: native breakdown stays exact while consolidated equivalents remain honestly None.
+    point = evolution.items[0]
+    assert point.gastos_fijos_ars == Decimal("50000.00")
+    assert point.gastos_fijos_usd == Decimal("12.50")
+    assert point.gastos_variables_ars == Decimal("35000.00")
+    assert point.cuotas_ars == Decimal("15000.00")
+    assert point.cuotas_usd == Decimal("7.50")
+    assert point.egresos_ars == Decimal("100000.00")
+    assert point.egresos_usd == Decimal("20.00")
+    assert point.cotizacion_usd is None
+    assert point.ahorro_ars_eq is None
+    assert point.ahorro_usd_eq is None
