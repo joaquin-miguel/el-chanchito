@@ -4,6 +4,7 @@ import { BudgetsManagerCard } from "@/features/budgets/BudgetsManagerCard";
 import { CategoriesManagerCard } from "@/features/categories/CategoriesManagerCard";
 import { RatesOverviewCard } from "@/features/rates/RatesOverviewCard";
 import { AlertRulesCard } from "@/features/settings/AlertRulesCard";
+import { AppearanceCard } from "@/features/settings/AppearanceCard";
 import { ReferenceDollarCard } from "@/features/settings/ReferenceDollarCard";
 import type { SettingsTab } from "@/features/settings/routes";
 import { PageTabPanel, PageTabs, type PageTabItem } from "@/shared/components/PageTabs";
@@ -54,6 +55,7 @@ export function SettingsPage() {
         {activeTab === "general" && (
           <div className="space-y-6">
             <ReferenceDollarCard />
+            <AppearanceCard />
             <RatesOverviewCard />
           </div>
         )}

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/features/auth";
 import { ApiError } from "@/shared/api/errors";
 import { Toaster } from "@/shared/components/Toaster";
+import { ThemeProvider } from "@/shared/context/ThemeProvider";
 
 const QUERY_STALE_TIME_MS = 30_000;
 const MAX_TRANSIENT_RETRIES = 1;
@@ -38,9 +39,11 @@ export function AppProviders({ children }: AppProvidersProps) {
   );
 
   return (
-    <QueryClientProvider client={queryClient}>
-      <AuthProvider>{children}</AuthProvider>
-      <Toaster />
-    </QueryClientProvider>
+    <ThemeProvider>
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider>{children}</AuthProvider>
+        <Toaster />
+      </QueryClientProvider>
+    </ThemeProvider>
   );
 }
