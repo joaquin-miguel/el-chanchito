@@ -25,6 +25,7 @@ import {
 import { BudgetProgressCard, useBudgetStatusQuery } from "@/features/budgets";
 import { useCategoriesQuery } from "@/features/categories";
 import { IncomeVsExpensesCard } from "@/features/dashboard/IncomeVsExpensesCard";
+import { NextMonthForecastCard } from "@/features/dashboard/NextMonthForecastCard";
 import {
   formatMaskedCents,
   formatMaskedMoney,
@@ -50,7 +51,13 @@ import {
   CardTitle,
 } from "@/shared/components/ui/card";
 import { useArtToday } from "@/shared/hooks/useArtToday";
-import { formatDisplayDate, formatMonthLabel, formatShortDisplayDate } from "@/shared/lib/dates";
+import {
+  formatDisplayDate,
+  formatMonthLabel,
+  formatShortDisplayDate,
+  isAtMaxMovementMonth,
+  shiftYearMonth,
+} from "@/shared/lib/dates";
 import { formatMoney, formatRate, parseAmountToCents } from "@/shared/lib/money";
 import { getCardsTabPath } from "@/shared/lib/routes";
 import { cn } from "@/shared/lib/utils";
@@ -290,6 +297,9 @@ function DashboardFeedCard({
 export function DashboardPage() {
   const { currentMonth } = useArtToday();
   const monthLabel = formatMonthLabel(currentMonth);
+  const canQueryNextMonth = !isAtMaxMovementMonth(currentMonth);
+  const nextMonth = useMemo(() => shiftYearMonth(currentMonth, 1), [currentMonth]);
+  const nextMonthLabel = formatMonthLabel(nextMonth);
   const [isKpiPrivate, setIsKpiPrivate] = useState<boolean>(readStoredKpiPrivacy);
   const [editingExpense, setEditingExpense] = useState<VariableExpense | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<VariableExpense | null>(null);
@@ -306,6 +316,9 @@ export function DashboardPage() {
   }
 
   const summaryQuery = useAnalyticsSummaryQuery(currentMonth);
+  const nextMonthSummaryQuery = useAnalyticsSummaryQuery(nextMonth, {
+    enabled: canQueryNextMonth,
+  });
   const budgetStatusQuery = useBudgetStatusQuery(currentMonth);
   const settingsQuery = useSettingsQuery();
   const categoriesQuery = useCategoriesQuery();
@@ -532,6 +545,18 @@ export function DashboardPage() {
           isError={summaryQuery.isError}
           masked={isKpiPrivate}
         />
+
+        {canQueryNextMonth && (
+          <NextMonthForecastCard
+            currentSummary={summary}
+            nextSummary={nextMonthSummaryQuery.data}
+            nextMonthLabel={nextMonthLabel}
+            fixedRulePct={budgetRules?.regla_fijos_pct ?? null}
+            isLoading={summaryQuery.isLoading || nextMonthSummaryQuery.isLoading}
+            isError={summaryQuery.isError || nextMonthSummaryQuery.isError}
+            masked={isKpiPrivate}
+          />
+        )}
       </div>
 
       <BudgetProgressCard

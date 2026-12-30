@@ -17,10 +17,14 @@ export const analyticsKeys = {
     [...analyticsKeys.all, "categories", params] as const,
 };
 
-export function useAnalyticsSummaryQuery(params: SummaryParams) {
+export function useAnalyticsSummaryQuery(
+  params: SummaryParams,
+  options: { enabled?: boolean } = {},
+) {
   return useQuery({
     queryKey: analyticsKeys.summary(params),
     queryFn: () => fetchAnalyticsSummary(params),
+    enabled: options.enabled ?? true,
   });
 }
 
