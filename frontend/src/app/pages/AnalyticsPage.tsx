@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   Activity,
   AlertCircle,
+  CalendarRange,
   Filter,
   Gauge,
   Layers,
@@ -12,7 +13,12 @@ import {
   X,
 } from "lucide-react";
 
+import {
+  FORECAST_HISTORY_MONTHS,
+  FORECAST_HORIZON_MONTHS,
+} from "@/features/analytics/analytics-forecast";
 import { buildAnalyticsKpis, type KpiTone } from "@/features/analytics/analytics-kpis";
+import { AnalyticsForecastTab } from "@/features/analytics/AnalyticsForecastTab";
 import { AnalyticsStructureTab } from "@/features/analytics/AnalyticsStructureTab";
 import type { MonthlyEvolution, MonthlySummary } from "@/features/analytics/api";
 import {
@@ -33,6 +39,7 @@ import {
 } from "@/features/analytics/queries";
 import { SavingsEvolutionCard } from "@/features/analytics/SavingsEvolutionCard";
 import { BudgetProgressCard, useBudgetStatusQuery, type MonthlyBudgetStatus } from "@/features/budgets";
+import { useInstallmentsQuery } from "@/features/installments";
 import { useExpensesQuery } from "@/features/movements";
 import { DEFAULT_BUDGET_RULES, useSettingsQuery } from "@/features/settings";
 import { KpiCard } from "@/shared/components/KpiCard";
@@ -45,20 +52,21 @@ import { useUrlTab } from "@/shared/hooks/useUrlTab";
 import {
   formatMonthLabel,
   formatYearMonthStartIso,
+  isAtMaxMovementMonth,
   shiftYearMonth,
   toMonthIndex,
   type YearMonth,
 } from "@/shared/lib/dates";
 import { formatMoney, formatRate, type CurrencyCode } from "@/shared/lib/money";
+import type { AnalyticsTab } from "@/shared/lib/routes";
 
 const DEFAULT_EVOLUTION_MONTHS = 6;
-
-type AnalyticsTab = "summary" | "structure" | "pace";
 
 const ANALYTICS_TABS: readonly PageTabItem<AnalyticsTab>[] = [
   { value: "summary", label: "Resumen", icon: LayoutGrid },
   { value: "structure", label: "Estructura", icon: Layers },
   { value: "pace", label: "Ritmo del mes", mobileLabel: "Ritmo", icon: Gauge },
+  { value: "forecast", label: "Proyección", icon: CalendarRange },
 ];
 
 const CURRENCY_OPTIONS = [
@@ -78,6 +86,7 @@ function parseAnalyticsTab(tabParam: string | null): AnalyticsTab {
     case "summary":
     case "structure":
     case "pace":
+    case "forecast":
       return tabParam;
     default:
       return "summary";
@@ -167,9 +176,67 @@ function ConnectedPaceTab({
   );
 }
 
+/** Mounted only when `?tab=forecast` is active so forward evolution and M+1 installments stay lazy. */
+function ConnectedForecastTab({
+  currentMonth,
+  currency,
+}: {
+  currentMonth: YearMonth;
+  currency: CurrencyCode;
+}) {
+  const canQueryNextMonth = !isAtMaxMovementMonth(currentMonth);
+  const nextMonth = useMemo(() => shiftYearMonth(currentMonth, 1), [currentMonth]);
+  const forecastStart = useMemo(
+    () => shiftYearMonth(currentMonth, -FORECAST_HISTORY_MONTHS),
+    [currentMonth],
+  );
+  const forecastEnd = useMemo(
+    () => shiftYearMonth(currentMonth, FORECAST_HORIZON_MONTHS),
+    [currentMonth],
+  );
+  const forecastMonths = toMonthIndex(forecastEnd) - toMonthIndex(forecastStart) + 1;
+
+  const forecastEvolutionQuery = useAnalyticsEvolutionQuery({
+    ...forecastEnd,
+    months: forecastMonths,
+  });
+  const currentInstallmentsQuery = useInstallmentsQuery({
+    year: currentMonth.year,
+    month: currentMonth.month,
+    includeAll: false,
+  });
+  const nextInstallmentsQuery = useInstallmentsQuery(
+    {
+      year: nextMonth.year,
+      month: nextMonth.month,
+      includeAll: false,
+    },
+    { enabled: canQueryNextMonth },
+  );
+
+  return (
+    <AnalyticsForecastTab
+      currentMonth={currentMonth}
+      evolution={forecastEvolutionQuery.data}
+      currentMonthInstallments={currentInstallmentsQuery.data ?? []}
+      nextMonthInstallments={canQueryNextMonth ? (nextInstallmentsQuery.data ?? []) : []}
+      currency={currency}
+      isEvolutionLoading={forecastEvolutionQuery.isLoading}
+      isEvolutionError={forecastEvolutionQuery.isError}
+      isInstallmentsLoading={
+        currentInstallmentsQuery.isLoading ||
+        (canQueryNextMonth && nextInstallmentsQuery.isLoading)
+      }
+      isInstallmentsError={
+        currentInstallmentsQuery.isError || (canQueryNextMonth && nextInstallmentsQuery.isError)
+      }
+    />
+  );
+}
+
 /**
- * App-level composition page uniting `analytics` panels with `budgets`, `settings`, and
- * `movements` under `/analytics` without introducing cross-feature dependency cycles.
+ * App-level composition page uniting `analytics` panels with `budgets`, `settings`, `installments`,
+ * and `movements` under `/analytics` without introducing cross-feature dependency cycles.
  */
 export function AnalyticsPage() {
   const { currentMonth, todayIsoDate } = useArtToday();
@@ -216,21 +283,24 @@ export function AnalyticsPage() {
   const activeSummaryCategory = activeTab === "summary" ? selectedCategory : null;
   const categoryFilterParam = activeSummaryCategory ? { categoriaId: activeSummaryCategory.id } : {};
 
-  const summaryQuery = useAnalyticsSummaryQuery({ ...selectedMonth, ...categoryFilterParam });
+  const summaryQuery = useAnalyticsSummaryQuery(
+    { ...selectedMonth, ...categoryFilterParam },
+    { enabled: activeTab !== "forecast" },
+  );
   const evolutionQuery = useAnalyticsEvolutionQuery(
     {
       ...effectiveEvolutionAnchorMonth,
       months: evolutionMonths,
       ...categoryFilterParam,
     },
-    { enabled: activeTab !== "pace" },
+    { enabled: activeTab === "summary" || activeTab === "structure" },
   );
   const categoriesQuery = useAnalyticsCategoriesQuery(
     categoryScope === "month" ? selectedMonth : { year: selectedMonth.year },
     { enabled: activeTab === "summary" },
   );
   const budgetStatusQuery = useBudgetStatusQuery(selectedMonth, {
-    enabled: activeTab !== "structure",
+    enabled: activeTab === "summary" || activeTab === "pace",
   });
 
   const summary = summaryQuery.data;
@@ -318,24 +388,32 @@ export function AnalyticsPage() {
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">Análisis</h1>
-          {(summaryQuery.isLoading || summary) && (
+          {activeTab === "forecast" ? (
             <p className="min-h-5 text-sm text-muted-foreground">
-              {summary?.cotizacion_usd
-                ? `${rateLabel} ${formatRate(summary.cotizacion_usd)}`
-                : summary
-                  ? "Sin cotización USD en este mes"
-                  : ""}
+              Base: {formatMonthLabel(currentMonth)} · Próximos 6 meses
             </p>
+          ) : (
+            (summaryQuery.isLoading || summary) && (
+              <p className="min-h-5 text-sm text-muted-foreground">
+                {summary?.cotizacion_usd
+                  ? `${rateLabel} ${formatRate(summary.cotizacion_usd)}`
+                  : summary
+                    ? "Sin cotización USD en este mes"
+                    : ""}
+              </p>
+            )
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <MonthSelector
-            selectedMonth={selectedMonth}
-            todayMonth={currentMonth}
-            onChange={handleSelectMonthFromSelector}
-            todayButtonPosition="left"
-          />
+          {activeTab !== "forecast" && (
+            <MonthSelector
+              selectedMonth={selectedMonth}
+              todayMonth={currentMonth}
+              onChange={handleSelectMonthFromSelector}
+              todayButtonPosition="left"
+            />
+          )}
           <SegmentedToggle
             value={currency}
             options={CURRENCY_OPTIONS}
@@ -539,6 +617,10 @@ export function AnalyticsPage() {
             isSummaryLoading={summaryQuery.isLoading}
             isSummaryError={summaryQuery.isError}
           />
+        )}
+
+        {activeTab === "forecast" && (
+          <ConnectedForecastTab currentMonth={currentMonth} currency={currency} />
         )}
       </PageTabPanel>
     </section>

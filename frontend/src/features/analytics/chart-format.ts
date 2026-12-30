@@ -39,6 +39,11 @@ function parseRateScaled(rate: string | null): bigint | null {
   return scaled > 0n ? scaled : null;
 }
 
+/** Return the absolute value of a `bigint` without floating-point conversion. */
+export function absBigInt(value: bigint): bigint {
+  return value < 0n ? -value : value;
+}
+
 /** Round `numerator / denominator` half-away-from-zero strictly in `bigint`. */
 export function divRoundHalfUp(numerator: bigint, denominator: bigint): bigint {
   const isNegative = numerator < 0n;
