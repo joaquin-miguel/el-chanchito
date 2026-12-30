@@ -1,6 +1,8 @@
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { Toaster as SonnerToaster } from "sonner";
 
+import { useTheme } from "@/shared/context/theme-context";
+
 const DESKTOP_MEDIA_QUERY = "(min-width: 768px)";
 const MOBILE_TOP_OFFSET = { top: "calc(4.25rem + env(safe-area-inset-top))" };
 
@@ -23,10 +25,11 @@ function getIsDesktopSnapshot(): boolean {
 
 export function Toaster() {
   const isDesktop = useSyncExternalStore(subscribeDesktopMedia, getIsDesktopSnapshot, () => true);
+  const { resolvedTheme } = useTheme();
 
   return (
     <SonnerToaster
-      theme="light"
+      theme={resolvedTheme}
       position={isDesktop ? "bottom-right" : "top-center"}
       offset={isDesktop ? "1.5rem" : MOBILE_TOP_OFFSET}
       mobileOffset={MOBILE_TOP_OFFSET}
